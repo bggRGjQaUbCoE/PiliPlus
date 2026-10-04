@@ -26,6 +26,7 @@ import 'package:PiliPlus/pages/danmaku/view.dart';
 import 'package:PiliPlus/pages/episode_panel/view.dart';
 import 'package:PiliPlus/pages/video/ai_conclusion/view.dart';
 import 'package:PiliPlus/pages/video/controller.dart';
+import 'package:PiliPlus/pages/video/interactive/interactive_overlay.dart';
 import 'package:PiliPlus/pages/video/introduction/local/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/local/view.dart';
 import 'package:PiliPlus/pages/video/introduction/pgc/controller.dart';
@@ -247,19 +248,11 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     }
 
     if (status.isCompleted) {
-      try {
-        if (videoDetailController
-                .steinEdgeInfo
-                ?.edges
-                ?.questions
-                ?.firstOrNull
-                ?.choices
-                ?.isNotEmpty ==
-            true) {
-          videoDetailController.showSteinEdgeInfo.value = true;
-          return;
-        }
-      } catch (_) {}
+      // 互动视频：由 InteractiveCoordinator 决定展示选项 / 自动推进 /
+      // 结束态；返回 true 表示已接管，抑制普通连播逻辑。
+      if (videoDetailController.onPlaybackCompleted()) {
+        return;
+      }
 
       bool exitFlag = true;
 
@@ -1296,10 +1289,12 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         //     child: const Text('index'),
         //   ),
         // ),
-
-        Obx(_buildSteinEdge),
-
         ?overlay,
+
+        SteinOverlay(
+          coordinator: videoDetailController.interactive,
+          plPlayerController: videoDetailController.plPlayerController,
+        ),
       ],
     );
   }

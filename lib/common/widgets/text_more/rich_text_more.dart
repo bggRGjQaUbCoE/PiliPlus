@@ -9,7 +9,6 @@ class RichTextMore extends RichText {
     super.textDirection,
     super.softWrap,
     super.overflow,
-    // ignore: deprecated_member_use
     super.textScaleFactor,
     super.textScaler,
     super.maxLines,
@@ -17,6 +16,7 @@ class RichTextMore extends RichText {
     super.strutStyle,
     super.textWidthBasis,
     super.textHeightBehavior,
+    super.hyphens,
     super.selectionRegistrar,
     super.selectionColor,
     required this.primary,
@@ -39,6 +39,7 @@ class RichTextMore extends RichText {
       maxLines: maxLines,
       strutStyle: strutStyle,
       textWidthBasis: textWidthBasis,
+      hyphens: hyphens,
       textHeightBehavior: textHeightBehavior,
       locale: locale ?? Localizations.maybeLocaleOf(context),
       registrar: selectionRegistrar,
@@ -64,6 +65,7 @@ class RichTextMore extends RichText {
       ..strutStyle = strutStyle
       ..textWidthBasis = textWidthBasis
       ..textHeightBehavior = textHeightBehavior
+      ..hyphens = hyphens
       ..locale = locale ?? Localizations.maybeLocaleOf(context)
       ..registrar = selectionRegistrar
       ..selectionColor = selectionColor

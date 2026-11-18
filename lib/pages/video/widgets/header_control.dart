@@ -1030,10 +1030,12 @@ class HeaderControlState extends State<HeaderControl>
                         horizontal: 20,
                       ),
                       title: Text(item.quality),
-                      subtitle: Text(
-                        item.codecs!,
-                        style: subTitleStyle,
-                      ),
+                      subtitle: item.codecs == null
+                          ? null
+                          : Text(
+                              item.codecs!,
+                              style: subTitleStyle,
+                            ),
                       trailing: isCurr
                           ? Icon(
                               Icons.done,

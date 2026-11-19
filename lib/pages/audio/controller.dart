@@ -200,7 +200,8 @@ class AudioController extends GetxController
       ..onSeek = onSeek
       ..onSkipToNext = playNext
       ..onSkipToPrevious = playPrev
-      ..isPlaying = () => player?.state.playing ?? false;
+      ..isPlaying = (() => player?.state.playing ?? false)
+      ..hasEpisodes = (() => playlist != null && playlist!.length > 1);
 
     animController = AnimationController(
       vsync: this,
@@ -283,8 +284,11 @@ class AudioController extends GetxController
         final index = response.list.indexWhere((e) => e.item.oid == oid);
         if (index != -1) {
           this.index = index;
-          _updateCurrItem(response.list[index]);
           playlist = response.list;
+          _updateCurrItem(response.list[index]);
+          if (response.list.length > 1) {
+            _updatePlaybackState();
+          }
         }
       } else if (isLoadPrev) {
         _prev = response.reachStart ? null : response.paginationReply.prev;
@@ -844,6 +848,7 @@ class AudioController extends GetxController
       ..onSkipToNext = null
       ..onSkipToPrevious = null
       ..isPlaying = null
+      ..hasEpisodes = null
       ..onVideoDetailDispose(hashCode.toString())
       ..clearIfNeeded();
     _subscriptions?.forEach((e) => e.cancel());

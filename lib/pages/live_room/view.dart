@@ -231,11 +231,11 @@ class _LiveRoomPageState extends State<LiveRoomPage>
       if (!plPlayerController.showDanmaku) {
         liveController
           ..refreshMsgIfNeeded()
-          ..startService(startDM: false);
+          ..startService(startTrace: false, startDM: false);
         plPlayerController.showDanmaku = true;
       }
     } else if (state == .paused) {
-      liveController.stopService(stopDM: false);
+      liveController.stopService(stopTrace: false, stopDM: false);
       plPlayerController
         ..showDanmaku = false
         ..danmakuController?.clear();

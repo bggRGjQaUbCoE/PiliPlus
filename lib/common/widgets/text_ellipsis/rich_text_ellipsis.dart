@@ -9,7 +9,6 @@ class RichTextEllipsis extends RichText {
     super.textDirection,
     super.softWrap,
     super.overflow,
-    super.textScaleFactor,
     super.textScaler,
     super.maxLines,
     super.locale,

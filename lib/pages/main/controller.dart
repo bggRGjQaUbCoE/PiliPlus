@@ -279,7 +279,7 @@ class MainController extends GetxController
     } else {
       Get.to(
         const Material(
-          child: ViewSafeArea(
+          child: ViewSafeArea.horizontal(
             top: true,
             child: MinePage(showBackBtn: true),
           ),

@@ -4,6 +4,7 @@ import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart'
     show m3eLoading;
+import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/fav/fav_topic/topic_item.dart';
 import 'package:PiliPlus/pages/fav/topic/controller.dart';
@@ -37,13 +38,10 @@ class _FavTopicPageState extends State<FavTopicPage>
         controller: _controller.scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          SliverPadding(
-            padding: EdgeInsets.only(
-              left: Style.safeSpace,
-              right: Style.safeSpace,
-              top: Style.safeSpace,
-              bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
-            ),
+          ViewSliverSafeArea.bottom(
+            minLeft: Style.safeSpace,
+            minRight: Style.safeSpace,
+            minTop: Style.safeSpace,
             sliver: Obx(
               () => _buildBody(theme, _controller.loadingState.value),
             ),

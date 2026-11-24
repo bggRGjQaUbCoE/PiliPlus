@@ -4,6 +4,8 @@ import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
+import 'package:PiliPlus/common/widgets/view_safe_area.dart';
+import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/fav/fav_pgc/list.dart';
 import 'package:PiliPlus/pages/fav/pgc/controller.dart';
@@ -44,7 +46,6 @@ class _FavPgcChildPageState extends State<FavPgcChildPage>
   Widget build(BuildContext context) {
     super.build(context);
     final theme = Theme.of(context);
-    final padding = MediaQuery.viewPaddingOf(context);
     return PgcLayout(
       body: refreshIndicator(
         onRefresh: _favPgcController.onRefresh,
@@ -52,8 +53,7 @@ class _FavPgcChildPageState extends State<FavPgcChildPage>
           controller: _favPgcController.scrollController,
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-            SliverPadding(
-              padding: EdgeInsets.only(bottom: padding.bottom + 100),
+            ViewSliverSafeArea.bottom(
               sliver: Obx(
                 () => _buildBody(_favPgcController.loadingState.value),
               ),
@@ -67,8 +67,7 @@ class _FavPgcChildPageState extends State<FavPgcChildPage>
               ? const Offset(0, -1)
               : Offset.zero,
           duration: const Duration(milliseconds: 150),
-          child: Container(
-            padding: .only(bottom: padding.bottom),
+          child: DecoratedBox(
             decoration: BoxDecoration(
               color: theme.colorScheme.onInverseSurface,
               border: Border(
@@ -78,81 +77,83 @@ class _FavPgcChildPageState extends State<FavPgcChildPage>
                 ),
               ),
             ),
-            child: Row(
-              children: [
-                const SizedBox(width: 16),
-                iconButton(
-                  size: 32,
-                  tooltip: '取消',
-                  context: context,
-                  icon: const Icon(Icons.clear),
-                  onPressed: _favPgcController.onDisable,
-                ),
-                const SizedBox(width: 12),
-                Obx(
-                  () => Checkbox(
-                    value: _favPgcController.allSelected.value,
-                    onChanged: (value) {
-                      _favPgcController.handleSelect(
-                        checked: !_favPgcController.allSelected.value,
-                        disableSelect: false,
-                      );
-                    },
+            child: ViewSafeArea.bottom(
+              child: Row(
+                children: [
+                  const SizedBox(width: 16),
+                  iconButton(
+                    size: 32,
+                    tooltip: '取消',
+                    context: context,
+                    icon: const Icon(Icons.clear),
+                    onPressed: _favPgcController.onDisable,
                   ),
-                ),
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => _favPgcController.handleSelect(
-                    checked: !_favPgcController.allSelected.value,
-                    disableSelect: false,
-                  ),
-                  child: const Padding(
-                    padding: EdgeInsets.only(
-                      top: 14,
-                      bottom: 14,
-                      right: 12,
+                  const SizedBox(width: 12),
+                  Obx(
+                    () => Checkbox(
+                      value: _favPgcController.allSelected.value,
+                      onChanged: (value) {
+                        _favPgcController.handleSelect(
+                          checked: !_favPgcController.allSelected.value,
+                          disableSelect: false,
+                        );
+                      },
                     ),
-                    child: Text('全选'),
                   ),
-                ),
-                const Spacer(),
-                ...const [
-                      (followStatus: 1, title: '想看'),
-                      (followStatus: 2, title: '在看'),
-                      (followStatus: 3, title: '看过'),
-                    ]
-                    .where(
-                      (item) => item.followStatus != widget.followStatus,
-                    )
-                    .map(
-                      (item) => Padding(
-                        padding: const EdgeInsets.only(left: 25),
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () {
-                            if (_favPgcController.checkedCount != 0) {
-                              _favPgcController.onUpdateList(
-                                item.followStatus,
-                              );
-                            }
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 14,
-                              horizontal: 5,
-                            ),
-                            child: Text(
-                              '标记为${item.title}',
-                              style: TextStyle(
-                                color: theme.colorScheme.onSurfaceVariant,
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _favPgcController.handleSelect(
+                      checked: !_favPgcController.allSelected.value,
+                      disableSelect: false,
+                    ),
+                    child: const Padding(
+                      padding: EdgeInsets.only(
+                        top: 14,
+                        bottom: 14,
+                        right: 12,
+                      ),
+                      child: Text('全选'),
+                    ),
+                  ),
+                  const Spacer(),
+                  ...const [
+                        (followStatus: 1, title: '想看'),
+                        (followStatus: 2, title: '在看'),
+                        (followStatus: 3, title: '看过'),
+                      ]
+                      .where(
+                        (item) => item.followStatus != widget.followStatus,
+                      )
+                      .map(
+                        (item) => Padding(
+                          padding: const EdgeInsets.only(left: 25),
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () {
+                              if (_favPgcController.checkedCount != 0) {
+                                _favPgcController.onUpdateList(
+                                  item.followStatus,
+                                );
+                              }
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 14,
+                                horizontal: 5,
+                              ),
+                              child: Text(
+                                '标记为${item.title}',
+                                style: TextStyle(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                const SizedBox(width: 20),
-              ],
+                  const SizedBox(width: 20),
+                ],
+              ),
             ),
           ),
         ),

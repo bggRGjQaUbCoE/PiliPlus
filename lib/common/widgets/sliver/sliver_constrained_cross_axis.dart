@@ -5,14 +5,18 @@ import 'package:material_ui/material_ui.dart';
 class CenteredSliverConstrainedCrossAxis extends SliverConstrainedCrossAxis {
   const CenteredSliverConstrainedCrossAxis({
     super.key,
+    this.callback,
     required super.maxExtent,
     required super.sliver,
   });
+
+  final ValueChanged<bool>? callback;
 
   @override
   Widget build(BuildContext context) {
     return SliverZeroFlexParentDataWidget(
       sliver: _CenteredSliverConstrainedCrossAxis(
+        callback: callback,
         maxExtent: maxExtent,
         sliver: sliver,
       ),
@@ -22,31 +26,54 @@ class CenteredSliverConstrainedCrossAxis extends SliverConstrainedCrossAxis {
 
 class _CenteredSliverConstrainedCrossAxis extends SliverConstrainedCrossAxis_ {
   const _CenteredSliverConstrainedCrossAxis({
+    this.callback,
     required super.maxExtent,
     required super.sliver,
   });
+
+  final ValueChanged<bool>? callback;
 
   @override
   CenteredRenderSliverConstrainedCrossAxis createRenderObject(
     BuildContext context,
   ) {
-    return CenteredRenderSliverConstrainedCrossAxis(maxExtent: maxExtent);
+    return CenteredRenderSliverConstrainedCrossAxis(
+      callback: callback,
+      maxExtent: maxExtent,
+    );
+  }
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    CenteredRenderSliverConstrainedCrossAxis renderObject,
+  ) {
+    super.updateRenderObject(context, renderObject);
+    renderObject.callback = callback;
   }
 }
 
 class CenteredRenderSliverConstrainedCrossAxis
     extends RenderSliverConstrainedCrossAxis {
-  CenteredRenderSliverConstrainedCrossAxis({required super.maxExtent});
+  CenteredRenderSliverConstrainedCrossAxis({
+    this.callback,
+    required super.maxExtent,
+  });
 
   Offset _offset = .zero;
+
+  ValueChanged<bool>? callback;
 
   @override
   void performLayout() {
     super.performLayout();
-    _offset = Offset(
-      (constraints.crossAxisExtent - geometry!.crossAxisExtent!) / 2,
-      0.0,
-    );
+    if (constraints.crossAxisExtent > maxExtent) {
+      _offset = Offset((constraints.crossAxisExtent - maxExtent) / 2, 0.0);
+      callback?.call(true);
+    } else {
+      _offset = .zero;
+      callback?.call(false);
+    }
   }
 
   @override

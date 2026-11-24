@@ -98,7 +98,7 @@ class _SettingsSearchPageState
       body: ViewInsetsSafeArea(
         child: CustomScrollView(
           slivers: [
-            ViewSliverSafeArea(
+            ViewSliverSafeArea.all(
               sliver: Obx(
                 () => _list.isEmpty
                     ? const HttpError()

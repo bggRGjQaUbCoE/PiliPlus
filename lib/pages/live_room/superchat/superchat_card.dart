@@ -42,36 +42,49 @@ class SuperChatCard extends StatefulWidget {
 class _SuperChatCardState extends State<SuperChatCard> {
   Timer? _timer;
   RxInt? _remains;
+  late SuperChatItem item;
 
   @override
   void initState() {
     super.initState();
-    if (!widget.persistentSC) {
-      if (widget.item.expired) {
-        _remove();
-        return;
-      }
-      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-      final offset = widget.item.endTime - now;
-      if (offset > 0) {
-        _remains = offset.obs;
-        _startTimer();
-      } else {
-        _remove();
-      }
+    _init();
+  }
+
+  @override
+  void didUpdateWidget(SuperChatCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.item != oldWidget.item) {
+      _init();
+    }
+  }
+
+  void _init() {
+    item = widget.item;
+    if (widget.persistentSC) return;
+    _cancelTimer();
+    if (item.expired) {
+      _remove();
+      return;
+    }
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final offset = item.endTime - now;
+    if (offset > 0) {
+      _remains = offset.obs;
+      _startTimer();
+    } else {
+      _remove();
     }
   }
 
   void _remove() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      Timer(const Duration(seconds: 1), _onRemove);
-    });
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => Timer(const Duration(seconds: 1), _onRemove),
+    );
   }
 
   void _onRemove() {
-    widget
-      ..item.expired = true
-      ..onRemove?.call();
+    item.expired = true;
+    widget.onRemove?.call();
   }
 
   void _callback(_) {
@@ -153,7 +166,7 @@ class _SuperChatCardState extends State<SuperChatCard> {
 
   @override
   Widget build(BuildContext context) {
-    return _build(item: widget.item, remains: _remains, showMenu: _showMenu);
+    return _build(item: item, remains: _remains, showMenu: _showMenu);
   }
 }
 
@@ -328,7 +341,7 @@ Widget _avatar(String face, String? faceFrame) {
             width: pendantSize,
             height: pendantSize,
             src: faceFrame,
-            getPlaceHolder: () => const SizedBox.shrink(),
+            placeHolder: () => null,
           ),
         ),
       ],

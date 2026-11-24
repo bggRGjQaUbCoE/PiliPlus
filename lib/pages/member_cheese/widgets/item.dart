@@ -71,7 +71,28 @@ class MemberCheeseItem extends StatelessWidget {
         ],
       );
     }
+
     void onLongPress() => imageSaveDialog(title: item.title, cover: item.cover);
+
+    Widget cover = NetworkImgLayer(
+      width: 160,
+      height: 100,
+      src: item.cover,
+    );
+    if (item.marks?.isNotEmpty == true) {
+      cover = Stack(
+        clipBehavior: Clip.none,
+        children: [
+          cover,
+          PBadge(
+            right: 6,
+            top: 6,
+            text: item.marks!.join('|'),
+          ),
+        ],
+      );
+    }
+
     return Material(
       type: MaterialType.transparency,
       child: InkWell(
@@ -84,35 +105,10 @@ class MemberCheeseItem extends StatelessWidget {
             vertical: 5,
           ),
           child: Row(
+            spacing: 10,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              AspectRatio(
-                aspectRatio: Style.aspectRatio,
-                child: LayoutBuilder(
-                  builder: (context, boxConstraints) {
-                    Widget child = NetworkImgLayer(
-                      src: item.cover,
-                      width: boxConstraints.maxWidth,
-                      height: boxConstraints.maxHeight,
-                    );
-                    if (item.marks?.isNotEmpty == true) {
-                      return Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          child,
-                          PBadge(
-                            right: 6,
-                            top: 6,
-                            text: item.marks!.join('|'),
-                          ),
-                        ],
-                      );
-                    }
-                    return child;
-                  },
-                ),
-              ),
-              const SizedBox(width: 10),
+              cover,
               Expanded(child: child),
             ],
           ),

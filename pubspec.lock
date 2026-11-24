@@ -225,7 +225,7 @@ packages:
     description:
       path: cached_network_image
       ref: develop
-      resolved-ref: b1597d6d58ad3bc5bcf2d93022bc893add7ce66b
+      resolved-ref: "817f7d7e0568b29ab2cff26de524a72877c4c8e5"
       url: "https://github.com/bggRGjQaUbCoE/flutter_cached_network_image_ce.git"
     source: git
     version: "4.11.1"
@@ -233,8 +233,8 @@ packages:
     dependency: transitive
     description:
       path: cached_network_image_platform_interface
-      ref: b1597d6d58ad3bc5bcf2d93022bc893add7ce66b
-      resolved-ref: b1597d6d58ad3bc5bcf2d93022bc893add7ce66b
+      ref: "817f7d7e0568b29ab2cff26de524a72877c4c8e5"
+      resolved-ref: "817f7d7e0568b29ab2cff26de524a72877c4c8e5"
       url: "https://github.com/bggRGjQaUbCoE/flutter_cached_network_image_ce.git"
     source: git
     version: "5.2.0"
@@ -857,18 +857,18 @@ packages:
     dependency: "direct main"
     description:
       name: html
-      sha256: "43b67b8f43321ab066817dfac5619596c98bb1b61624e77203bb4351785f9699"
+      sha256: "14b94413ed6af755e3df5780fb148bb3280e2062fbe68864a9b7ca5f88bc89c8"
       url: "https://pub.dev"
     source: hosted
-    version: "0.15.7"
+    version: "0.15.8"
   http:
     dependency: transitive
     description:
       name: http
-      sha256: "87721a4a50b19c7f1d49001e51409bddc46303966ce89a65af4f4e6004896412"
+      sha256: "79f17b885a65319586e991fd2a5adaf1cb5d42e2a5c284ed9eb214fb7fa0346c"
       url: "https://pub.dev"
     source: hosted
-    version: "1.6.0"
+    version: "1.7.0"
   http2:
     dependency: "direct main"
     description:
@@ -889,10 +889,10 @@ packages:
     dependency: transitive
     description:
       name: http_parser
-      sha256: "178d74305e7866013777bab2c3d8726205dc5a4dd935297175b19a23a2e66571"
+      sha256: "4cd9cbf928bc9317e66a752acb5a2bc04b35a69d3297526d6e754eca29b672be"
       url: "https://pub.dev"
     source: hosted
-    version: "4.1.2"
+    version: "4.1.3"
   image:
     dependency: transitive
     description:
@@ -1323,7 +1323,7 @@ packages:
     description:
       path: "."
       ref: dev
-      resolved-ref: "78472680933ac632e2f1ee1eb5994ca2951d562c"
+      resolved-ref: "33377f9b1523605452e5e5ab1eb0d2ecd445fc10"
       url: "https://github.com/bggRGjQaUbCoE/octo_image.git"
     source: git
     version: "2.1.2"
@@ -1452,7 +1452,7 @@ packages:
     description:
       path: "."
       ref: main
-      resolved-ref: fc37242f67b2e96ed6da0c0d53f88fc5e0aee2cc
+      resolved-ref: "14322626d0d5cb4396829c4c6849e94b45bde82c"
       url: "https://github.com/bggRGjQaUbCoE/piliplus_share.git"
     source: git
     version: "1.0.0+1"
@@ -1754,10 +1754,10 @@ packages:
     dependency: "direct main"
     description:
       name: synchronized
-      sha256: "3f8b360310b57da8e8e01834f2a8d79568d55f0b14c2b150553830750692e03f"
+      sha256: "3a36b5dba31187941b52b68e13311f0d8c1b638b2864af50eaf2f91d249d072a"
       url: "https://pub.dev"
     source: hosted
-    version: "3.6.1+2"
+    version: "3.6.1+3"
   term_glyph:
     dependency: transitive
     description:
@@ -2049,4 +2049,4 @@ packages:
     version: "3.1.4"
 sdks:
   dart: ">=3.14.0 <4.0.0"
-  flutter: "3.50.2"
+  flutter: "3.50.3"

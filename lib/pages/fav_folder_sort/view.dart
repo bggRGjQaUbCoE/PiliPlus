@@ -26,6 +26,16 @@ class _FavFolderSortPageState extends State<FavFolderSortPage>
     _favController.loadingState.value.data!,
   );
 
+  late EdgeInsets padding;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    padding =
+        MediaQuery.viewPaddingOf(context).copyWith(top: 0) +
+        const .only(bottom: 100);
+  }
+
   @override
   Widget build(BuildContext context) {
     return SimpleScaffold(
@@ -73,9 +83,7 @@ class _FavFolderSortPageState extends State<FavFolderSortPage>
       proxyDecorator: proxyDecorator,
       physics: const AlwaysScrollableScrollPhysics(),
       itemCount: sortList.length,
-      padding:
-          MediaQuery.viewPaddingOf(context).copyWith(top: 0) +
-          const EdgeInsets.only(bottom: 100),
+      padding: padding,
       itemBuilder: (context, index) {
         final item = sortList[index];
         final key = item.id.toString();

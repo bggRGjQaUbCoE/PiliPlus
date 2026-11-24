@@ -9,6 +9,7 @@ import 'package:PiliPlus/models/dynamics/result.dart';
 import 'package:PiliPlus/models/dynamics/vote_model.dart';
 import 'package:PiliPlus/utils/color_utils.dart';
 import 'package:PiliPlus/utils/parse_int.dart';
+import 'package:PiliPlus/utils/parse_string.dart';
 import 'package:flutter/foundation.dart' show kDebugMode, Brightness;
 
 class ArticleContentModel {
@@ -62,18 +63,22 @@ class Pic {
   num? size;
   String? liveUrl;
   bool? isLongPic;
+  String? comment;
 
   Pic.fromJson(Map<String, dynamic> json) {
     url = json['url'];
     width = parseDimension(json['width']);
     height = parseDimension(json['height']);
-    size = parseDimension(json['size']);
+    if (json['size'] case num size) {
+      this.size = size * 1024;
+    }
     pics = (json['pics'] as List?)?.map((item) => Pic.fromJson(item)).toList();
     style = json['style'];
     liveUrl = json['live_url'];
     if (width != null && height != null) {
       isLongPic = (height! / width!) > common_style.Style.imgMaxRatio;
     }
+    comment = nonNullOrEmptyString(json['comment']);
   }
 }
 

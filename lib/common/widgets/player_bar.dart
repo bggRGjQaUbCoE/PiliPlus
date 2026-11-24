@@ -22,7 +22,7 @@ import 'package:flutter/rendering.dart'
     show BoxHitTestResult, TransformLayer, BoxParentData;
 import 'package:flutter/widgets.dart';
 
-enum PlayerBarType { left, right, title }
+enum PlayerBarType { left, right }
 
 class PlayerBar
     extends SlottedMultiChildRenderObjectWidget<PlayerBarType, RenderBox> {
@@ -30,12 +30,10 @@ class PlayerBar
     super.key,
     required this.left,
     required this.right,
-    this.title,
   });
 
   final Widget left;
   final Widget right;
-  final Widget? title;
 
   @override
   RenderPlayerBar createRenderObject(BuildContext context) {
@@ -46,7 +44,6 @@ class PlayerBar
   Widget? childForSlot(slot) => switch (slot) {
     .left => left,
     .right => right,
-    .title => title,
   };
 
   @override
@@ -59,7 +56,6 @@ class RenderPlayerBar extends RenderBox
         SlottedLayoutMixin<PlayerBarType> {
   RenderBox get left => childForSlot(.left)!;
   RenderBox get right => childForSlot(.right)!;
-  RenderBox? get title => childForSlot(.title);
 
   @override
   Iterable<PlayerBarType> get slots => PlayerBarType.values;
@@ -70,38 +66,6 @@ class RenderPlayerBar extends RenderBox
   void performLayout() {
     _transform = null;
     final maxWidth = constraints.maxWidth;
-
-    final title = this.title;
-    if (title != null) {
-      final c = constraints.loosen();
-      final left = this.left..layout(c, parentUsesSize: true);
-      final right = this.right..layout(c, parentUsesSize: true);
-      final leftSize = left.size;
-      final rightSize = right.size;
-
-      title.layout(
-        BoxConstraints(
-          maxWidth: math.max(0, maxWidth - leftSize.width - rightSize.width),
-        ),
-        parentUsesSize: true,
-      );
-
-      final titleSize = title.size;
-      final height = math.max(
-        math.max(leftSize.height, rightSize.height),
-        titleSize.height,
-      );
-
-      setOffset(left, Offset(0, (height - leftSize.height) / 2));
-      setOffset(
-        right,
-        Offset(maxWidth - rightSize.width, (height - rightSize.height) / 2),
-      );
-      setOffset(title, Offset(leftSize.width, (height - titleSize.height) / 2));
-
-      size = constraints.constrainDimensions(maxWidth, height);
-      return;
-    }
 
     final c = constraints.copyWith(maxWidth: .infinity);
     final left = this.left..layout(c, parentUsesSize: true);

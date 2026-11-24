@@ -1,0 +1,13 @@
+diff --git a/lib/src/app.dart b/lib/src/app.dart
+index dbc6918..9d7eff1 100644
+--- a/lib/src/app.dart
++++ b/lib/src/app.dart
+@@ -751,7 +751,7 @@ class MaterialApp extends StatefulWidget {
+   static HeroController createMaterialHeroController() {
+     return HeroController(
+       createRectTween: (Rect? begin, Rect? end) {
+-        return MaterialRectArcTween(begin: begin, end: end);
++        return RectTween(begin: begin, end: end);
+       },
+     );
+   }

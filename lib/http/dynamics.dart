@@ -410,11 +410,13 @@ abstract final class DynamicsHttp {
     bool anonymous = false,
     int? dynamicId,
   }) async {
-    final csrf = Accounts.main.csrf;
+    final main = Accounts.main;
+    if (!main.isLogin) return const Error('账号未登录');
+    final csrf = main.csrf;
     final data = {
       'vote_id': voteId,
       'votes': votes,
-      'voter_uid': Accounts.main.mid,
+      'voter_uid': main.mid,
       'status': anonymous ? 1 : 0,
       'op_bit': 0,
       'dynamic_id': dynamicId ?? 0,

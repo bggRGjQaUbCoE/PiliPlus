@@ -27,6 +27,16 @@ class _FavSortPageState extends State<FavSortPage> with ReorderMixin {
   );
   List<String> sort = <String>[];
 
+  late EdgeInsets padding;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    padding =
+        MediaQuery.viewPaddingOf(context).copyWith(top: 0) +
+        const .only(bottom: 100);
+  }
+
   void onLoadMore() {
     if (_favDetailController.isEnd) {
       return;
@@ -100,9 +110,7 @@ class _FavSortPageState extends State<FavSortPage> with ReorderMixin {
       onReorderItem: onReorderItem,
       proxyDecorator: proxyDecorator,
       physics: const AlwaysScrollableScrollPhysics(),
-      padding:
-          MediaQuery.viewPaddingOf(context).copyWith(top: 0) +
-          const EdgeInsets.only(bottom: 100),
+      padding: padding,
       itemCount: sortList.length,
       itemBuilder: (context, index) {
         final item = sortList[index];

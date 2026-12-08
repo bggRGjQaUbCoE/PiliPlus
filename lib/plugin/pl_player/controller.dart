@@ -30,6 +30,7 @@ import 'package:PiliPlus/plugin/pl_player/models/video_fit_type.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/danmaku_options.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/screenshot_layout.dart';
+import 'package:PiliPlus/plugin/pl_player/widgets/player_keyboard_focus.dart';
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/android/android_helper.dart';
@@ -1829,8 +1830,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
             Get.back();
           }
 
-          return Focus(
-            autofocus: true,
+          return PlayerKeyboardFocus(
             onKeyEvent: (node, event) {
               if (event is KeyDownEvent) {
                 final key = event.logicalKey;

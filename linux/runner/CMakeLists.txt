@@ -21,7 +21,11 @@ apply_standard_settings(${BINARY_NAME})
 add_definitions(-DAPPLICATION_ID="${APPLICATION_ID}")
 
 # Add dependency libraries. Add any application-specific dependencies here.
-target_link_libraries(${BINARY_NAME} PRIVATE flutter)
+# Flutter 3.50 的引擎 libflutter_linux_gtk.so 导出了 _Unwind_RaiseException/_Unwind_Resume；
+# libmpv 的 LuaJIT 用外部 unwinder，会解析到 Flutter 自带的那份 ⇒ 在 lua/stats 线程展开时 SIGSEGV
+# （3.47.9 引擎不导出这两个符号，所以只有升级后才复现）。把 libgcc_s 排到 DT_NEEDED 首位即可让
+# LuaJIT 找回系统 unwinder；实测最小复现 3.50.2 由必崩变为正常播放。
+target_link_libraries(${BINARY_NAME} PRIVATE gcc_s flutter)
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK)
 
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")

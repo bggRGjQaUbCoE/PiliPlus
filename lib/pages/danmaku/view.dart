@@ -185,7 +185,6 @@ class _PlDanmakuState extends State<PlDanmaku> {
             playerController.danmakuController = _controller = e;
           },
           option: option,
-          size: widget.size,
         ),
       ),
     );

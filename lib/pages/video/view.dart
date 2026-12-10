@@ -533,7 +533,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
             key: videoDetailController.scrollKey,
             controller: videoDetailController.scrollCtr,
             scrollBehavior: const NoOverscrollIndicator(),
-            pinnedHeaderSliverHeightBuilder: () {
+            pinnedHeaderSliverHeightBuilder: (viewportDimension) {
               double pinnedHeight = this.isFullScreen || !isPortrait
                   ? maxHeight - (isWindowMode && !isPortrait ? 0 : padding.top)
                   : videoDetailController.isExpanding ||

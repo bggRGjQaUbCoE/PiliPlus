@@ -162,8 +162,8 @@ class WindowController {
 
   void show() {
     _window
-      ?..focus()
-      ..show();
+      ?..show()
+      ..focus();
     _playIfNeeded();
   }
 

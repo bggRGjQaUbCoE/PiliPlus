@@ -107,9 +107,9 @@ abstract final class SponsorBlock {
       _api(SponsorBlockApi.uptimeStatus),
       options: options,
     );
+    final data = res.data;
     if (res.statusCode == 200 &&
-        res.data is String &&
-        Utils.isStringNumeric(res.data)) {
+        (data is num || (data is String && Utils.isStringNumeric(data)))) {
       return const Success(null);
     }
     return getErrMsg(res);

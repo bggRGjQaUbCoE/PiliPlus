@@ -23,13 +23,13 @@ class SegmentItemModel {
 
   factory SegmentItemModel.fromJson(Map<String, dynamic> json) =>
       SegmentItemModel(
-        cid: json["cid"],
+        cid: json["cid"]?.toString(),
         category: json["category"],
         actionType: json["actionType"],
         segment: (json["segment"] as List)
             .map((e) => ((e as num) * 1000).round())
             .toList(),
-        uuid: json["UUID"],
+        uuid: json["UUID"]?.toString() ?? json["uuid"]?.toString() ?? '',
         videoDuration: json["videoDuration"] == null
             ? null
             : (json["videoDuration"] as num) * 1000,

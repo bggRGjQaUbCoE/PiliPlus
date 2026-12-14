@@ -347,6 +347,9 @@ abstract final class Pref {
     defaultValue: HttpString.sponsorBlockBaseUrl,
   );
 
+  static String? get blockLocalJsonName =>
+      _setting.get(SettingBoxKey.blockLocalJsonName);
+
   static bool get blockTrack =>
       _setting.get(SettingBoxKey.blockTrack, defaultValue: !kDebugMode);
 

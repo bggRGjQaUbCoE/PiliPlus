@@ -16,12 +16,14 @@ import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:crypto/crypto.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as path;
 
 class SponsorBlockPage extends StatefulWidget {
   const SponsorBlockPage({super.key});
@@ -39,11 +41,18 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
   String _userId = Pref.blockUserID;
   bool _blockToast = Pref.blockToast;
   String _blockServer = Pref.blockServer;
+  String? _localJsonName = Pref.blockLocalJsonName;
   bool _blockTrack = Pref.blockTrack;
   final _serverStatus = Rxn<bool>();
   final _userInfo = LoadingState<UserInfo>.loading().obs;
 
   Box setting = GStorage.setting;
+
+  bool get _isLocalJson => _blockServer.startsWith(SponsorBlock.localJsonScheme);
+
+  String get _blockServerSubtitle => _isLocalJson
+      ? '本地JSON：${_localJsonName ?? path.basename(SponsorBlock.localJsonFilePath)}'
+      : _blockServer;
 
   @override
   void initState() {
@@ -68,6 +77,62 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
       'minutesSaved',
       'segmentCount',
     ], userId: _userId);
+  }
+
+  void _applyRemoteServer(BuildContext tileContext, String url) {
+    _blockServer = url;
+    _localJsonName = null;
+    setting
+      ..put(SettingBoxKey.blockServer, _blockServer)
+      ..delete(SettingBoxKey.blockLocalJsonName);
+    SponsorBlock.clearLocalJsonCache();
+    AccountManager.blockServer = _blockServer;
+    _serverStatus.value = null;
+    _userInfo.value = LoadingState.loading();
+    _checkServerStatus();
+    _getUserInfo();
+    if (tileContext.mounted) {
+      (tileContext as Element).markNeedsBuild();
+    }
+  }
+
+  Future<void> _pickLocalJson(BuildContext tileContext) async {
+    final result = await FilePicker.pickFile(
+      type: .custom,
+      allowedExtensions: const ['json'],
+    );
+    if (result == null) return;
+
+    try {
+      final file = result.xFile;
+      final content = await file.readAsString();
+      final imported = await SponsorBlock.importLocalJson(content);
+
+      if (imported.serverUrl case final serverUrl?) {
+        Get.back();
+        _applyRemoteServer(tileContext, serverUrl);
+        SmartDialog.showToast('已从JSON导入服务器地址');
+        return;
+      }
+
+      _blockServer = SponsorBlock.localJsonUri;
+      _localJsonName = file.name;
+      setting
+        ..put(SettingBoxKey.blockServer, _blockServer)
+        ..put(SettingBoxKey.blockLocalJsonName, _localJsonName);
+      AccountManager.blockServer = _blockServer;
+      Get.back();
+      _serverStatus.value = null;
+      _userInfo.value = LoadingState.loading();
+      _checkServerStatus();
+      _getUserInfo();
+      if (tileContext.mounted) {
+        (tileContext as Element).markNeedsBuild();
+      }
+      SmartDialog.showToast('已加载本地JSON（共 ${imported.segmentCount} 条片段）');
+    } catch (e) {
+      SmartDialog.showToast('导入JSON失败：$e');
+    }
   }
 
   Widget _blockLimitItem(
@@ -314,24 +379,43 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
       return ListTile(
         dense: true,
         onTap: () {
-          _textController.text = _blockServer;
+          _textController.text = _isLocalJson ? '' : _blockServer;
           showDialog(
             context: context,
             builder: (_) => AlertDialog(
-              title: Text('服务器地址', style: titleStyle),
-              content: TextFormField(
-                keyboardType: TextInputType.url,
-                controller: _textController,
-                autofocus: true,
+              title: Text('服务器地址 / 本地JSON', style: titleStyle),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextFormField(
+                    keyboardType: TextInputType.url,
+                    controller: _textController,
+                    autofocus: !_isLocalJson,
+                    decoration: const InputDecoration(
+                      hintText: '输入服务器 URL',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  if (_isLocalJson) ...[
+                    Text(
+                      '当前已加载：${_localJsonName ?? path.basename(SponsorBlock.localJsonFilePath)}',
+                      style: subTitleStyle,
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  OutlinedButton.icon(
+                    onPressed: () => _pickLocalJson(context),
+                    icon: const Icon(Icons.file_upload_outlined, size: 18),
+                    label: Text(_isLocalJson ? '重新上传 JSON 文件' : '上传 JSON 文件'),
+                  ),
+                ],
               ),
               actions: [
                 TextButton(
                   onPressed: () {
                     Get.back();
-                    _blockServer = HttpString.sponsorBlockBaseUrl;
-                    setting.put(SettingBoxKey.blockServer, _blockServer);
-                    AccountManager.blockServer = _blockServer;
-                    (context as Element).markNeedsBuild();
+                    _applyRemoteServer(context, HttpString.sponsorBlockBaseUrl);
                   },
                   child: const Text('重置'),
                 ),
@@ -346,13 +430,13 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
                 ),
                 TextButton(
                   onPressed: () {
+                    final url = _textController.text.trim();
+                    if (url.isEmpty) {
+                      SmartDialog.showToast('请输入有效的服务器地址，或点击上传JSON文件');
+                      return;
+                    }
                     Get.back();
-                    _blockServer = _textController.text;
-                    setting.put(SettingBoxKey.blockServer, _blockServer);
-                    AccountManager.blockServer = _blockServer;
-                    _checkServerStatus();
-                    _getUserInfo();
-                    (context as Element).markNeedsBuild();
+                    _applyRemoteServer(context, url);
                   },
                   child: const Text('确定'),
                 ),
@@ -361,11 +445,11 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
           );
         },
         title: Text(
-          '服务器地址',
+          '服务器地址 / 本地JSON',
           style: titleStyle,
         ),
         subtitle: Text(
-          _blockServer,
+          _blockServerSubtitle,
           style: subTitleStyle,
         ),
       );
@@ -380,10 +464,10 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
         case null:
           status = '——';
         case true:
-          status = '正常';
+          status = _isLocalJson ? '正常（本地JSON）' : '正常';
           color = theme.colorScheme.primary;
         case false:
-          status = '错误';
+          status = _isLocalJson ? '本地JSON异常' : '错误';
           color = theme.colorScheme.error;
       }
       return ListTile(

@@ -33,10 +33,23 @@ class _WebDavSettingPageState extends State<WebDavSettingPage> {
   bool _syncChanging = false;
 
   Future<void> _setAutoSync(bool value) async {
+    if (value && _uriCtr.text.trim().isEmpty) {
+      SmartDialog.showToast('请先填写 WebDAV 地址');
+      return;
+    }
+
     setState(() => _syncChanging = true);
     WebDav().disableAutoSync();
     try {
-      await GStorage.setting.put(SettingBoxKey.webdavAutoSync, value);
+      await GStorage.setting.putAll({
+        if (value) ...{
+          SettingBoxKey.webdavUri: _uriCtr.text,
+          SettingBoxKey.webdavUsername: _usernameCtr.text,
+          SettingBoxKey.webdavPassword: _passwordCtr.text,
+          SettingBoxKey.webdavDirectory: _directoryCtr.text,
+        },
+        SettingBoxKey.webdavAutoSync: value,
+      });
       if (mounted) setState(() => _autoSync = value);
       if (value) {
         final error = await WebDav().initAutoSync();
@@ -127,24 +140,33 @@ class _WebDavSettingPageState extends State<WebDavSettingPage> {
                             style: theme.textTheme.titleMedium,
                           ),
                         ),
-                        IconButton(
-                          tooltip: '同步说明',
-                          icon: const Icon(Icons.info_outline, size: 18),
-                          onPressed: () => showDialog<void>(
-                            context: context,
-                            builder: (context) => AlertDialog(
-                              title: const Text('自动同步说明'),
-                              content: const Text(
-                                '启用时及启动时拉取并覆盖本地设置，退出或进入后台时推送。'
-                                '使用已保存的配置，部分设置及保存配置后需重启应用。'
-                                '首次拉取失败时不会自动推送；移动端后台同步可能被系统中断。',
-                              ),
-                              actions: [
-                                TextButton(
-                                  onPressed: () => Navigator.pop(context),
-                                  child: const Text('知道了'),
+                        SizedBox.square(
+                          dimension: 24,
+                          child: IconButton(
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints.tightFor(
+                              width: 24,
+                              height: 24,
+                            ),
+                            visualDensity: VisualDensity.compact,
+                            tooltip: '同步说明',
+                            icon: const Icon(Icons.info_outline, size: 18),
+                            onPressed: () => showDialog<void>(
+                              context: context,
+                              builder: (context) => AlertDialog(
+                                title: const Text('自动同步说明'),
+                                content: const Text(
+                                  '启用时及启动时拉取并覆盖本地设置，退出或进入后台时推送。'
+                                  '启用时会保存当前填写的配置，部分设置需重启应用。'
+                                  '首次拉取失败时不会自动推送；移动端后台同步可能被系统中断。',
                                 ),
-                              ],
+                                actions: [
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(context),
+                                    child: const Text('知道了'),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),

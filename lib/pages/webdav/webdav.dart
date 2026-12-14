@@ -4,7 +4,10 @@ import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/widgets/pair.dart';
 import 'package:PiliPlus/utils/device_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:webdav_client/webdav_client.dart' as webdav;
 
@@ -18,6 +21,8 @@ typedef _WebDavConfig = ({
 class WebDav {
   _WebDavConfig? _clientConfig;
   webdav.Client? _client;
+  _WebDavConfig? _autoSyncConfig;
+  Future<void> _pendingAutoBackup = Future.value();
 
   WebDav._internal();
   static final WebDav _instance = WebDav._internal();
@@ -74,6 +79,75 @@ class WebDav {
 
   String _getFileName() {
     return 'piliplus_settings_${DeviceUtils.platformName}.json';
+  }
+
+  Future<String?> initAutoSync() async {
+    _autoSyncConfig = null;
+    if (!Pref.webdavAutoSync) return null;
+    final config = _getConfig();
+    try {
+      final client = await _connect(config);
+      final path = '${config.directory}/${_getFileName()}';
+      try {
+        final data = await client.read(path);
+        final map = jsonDecode(utf8.decode(data)) as Map<String, dynamic>;
+        final settings = Map<String, dynamic>.from(map[GStorage.setting.name]);
+        final video = Map<String, dynamic>.from(map[GStorage.video.name]);
+        for (final key in _localWebDavKeys) {
+          if (GStorage.setting.containsKey(key)) {
+            settings[key] = GStorage.setting.get(key);
+          } else {
+            settings.remove(key);
+          }
+        }
+        await GStorage.importAllJsonSettings({
+          GStorage.setting.name: settings,
+          GStorage.video.name: video,
+        });
+      } on DioException catch (e) {
+        if (e.response?.statusCode != 404 || e.requestOptions.method != 'GET') {
+          rethrow;
+        }
+      }
+      _autoSyncConfig = config;
+      return null;
+    } catch (e, stack) {
+      debugPrint('WebDAV 自动拉取失败: $e\n$stack');
+      return 'WebDAV 自动拉取失败，已暂停自动推送: $e';
+    }
+  }
+
+  static const _localWebDavKeys = [
+    SettingBoxKey.webdavUri,
+    SettingBoxKey.webdavUsername,
+    SettingBoxKey.webdavPassword,
+    SettingBoxKey.webdavDirectory,
+    SettingBoxKey.webdavAutoSync,
+  ];
+
+  void disableAutoSync() {
+    _autoSyncConfig = null;
+  }
+
+  Future<void> autoBackup() {
+    _pendingAutoBackup = _pendingAutoBackup.then((_) async {
+      try {
+        final config = _autoSyncConfig;
+        if (!Pref.webdavAutoSync || config == null || config != _getConfig()) {
+          return;
+        }
+        final data = GStorage.exportAllSettings();
+        final client = await _connect(config);
+        await client.write(
+          '${config.directory}/${_getFileName()}',
+          utf8.encode(data),
+        );
+      } catch (e, stack) {
+        debugPrint('WebDAV 自动推送失败: $e\n$stack');
+        SmartDialog.showToast('WebDAV 自动推送失败: $e');
+      }
+    });
+    return _pendingAutoBackup;
   }
 
   Future<void> backup() async {

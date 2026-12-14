@@ -46,6 +46,7 @@ class _SuperChatPanelState extends DebounceStreamState<SuperChatPanel, bool>
         itemBuilder: (context, index) {
           final item = widget.controller.superChatMsg[index];
           return SuperChatCard(
+            key: ValueKey(item.id),
             item: item,
             onRemove: () => ctr?.add(true),
             persistentSC: persistentSC,

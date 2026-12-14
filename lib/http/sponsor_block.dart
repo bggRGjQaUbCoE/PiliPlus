@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:PiliPlus/build_config.dart';
 import 'package:PiliPlus/common/constants.dart';
@@ -10,209 +9,14 @@ import 'package:PiliPlus/models/common/sponsor_block/post_segment_model.dart';
 import 'package:PiliPlus/models/common/sponsor_block/segment_type.dart';
 import 'package:PiliPlus/models_new/sponsor_block/segment_item.dart';
 import 'package:PiliPlus/models_new/sponsor_block/user_info.dart';
-import 'package:PiliPlus/utils/path_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
-import 'package:path/path.dart' as path;
 
 /// https://github.com/hanydd/BilibiliSponsorBlock/wiki/API
 abstract final class SponsorBlock {
-  static const String localJsonScheme = 'file://';
-  static const String _localJsonFileName = 'sponsor_block_local.json';
-
   static String get blockServer => Pref.blockServer;
-  static String get localJsonFilePath =>
-      path.join(appSupportDirPath, _localJsonFileName);
-  static String get localJsonUri => '$localJsonScheme$localJsonFilePath';
-  static bool get isLocalJson => blockServer.startsWith(localJsonScheme);
-  static String get _activeLocalJsonPath =>
-      blockServer.substring(localJsonScheme.length);
-
-  static dynamic _cachedLocalJson;
-  static String? _cachedLocalJsonPath;
-
-  static void clearLocalJsonCache() {
-    _cachedLocalJson = null;
-    _cachedLocalJsonPath = null;
-  }
-
-  /// Imports a local JSON file.
-  ///
-  /// Supports both:
-  /// 1. Server URL config JSON (e.g. `{"blockServer": "https://..."}`, `{"server": "..."}`, `{"url": "..."}`)
-  /// 2. Local SponsorBlock segment database JSON:
-  ///    - List of segment objects (optionally filtered by `videoID`/`bvid`/`bvID` and `cid`)
-  ///    - Map keyed by `bvid`, `bvid:cid`, or `bvid_cid` -> List of segments (or Map of `cid` -> List)
-  ///    - Wrapper Map containing `segments` or `data`
-  static Future<({String? serverUrl, int segmentCount})> importLocalJson(
-    String rawContent,
-  ) async {
-    final decoded = jsonDecode(rawContent);
-    if (decoded is! List && decoded is! Map<String, dynamic>) {
-      throw const FormatException('JSON 根节点必须为对象或数组');
-    }
-
-    if (decoded is Map<String, dynamic>) {
-      final candidateUrl =
-          decoded['blockServer'] ?? decoded['server'] ?? decoded['url'];
-      if (candidateUrl is String &&
-          !decoded.containsKey('segments') &&
-          !decoded.containsKey('data')) {
-        final trimmed = candidateUrl.trim();
-        if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-          clearLocalJsonCache();
-          return (serverUrl: trimmed, segmentCount: 0);
-        }
-      }
-    }
-
-    final file = File(localJsonFilePath);
-    if (!await file.parent.exists()) {
-      await file.parent.create(recursive: true);
-    }
-    await file.writeAsString(rawContent);
-    _cachedLocalJson = decoded;
-    _cachedLocalJsonPath = localJsonFilePath;
-
-    return (serverUrl: null, segmentCount: _countLocalSegments(decoded));
-  }
-
-  static Future<dynamic> _loadLocalJson() async {
-    final filePath = _activeLocalJsonPath;
-    if (_cachedLocalJson != null && _cachedLocalJsonPath == filePath) {
-      return _cachedLocalJson;
-    }
-    final file = File(filePath);
-    if (!await file.exists()) {
-      return null;
-    }
-    final content = await file.readAsString();
-    final decoded = jsonDecode(content);
-    _cachedLocalJson = decoded;
-    _cachedLocalJsonPath = filePath;
-    return decoded;
-  }
-
-  static SegmentItemModel? _tryParseSegment(dynamic item) {
-    if (item is! Map<String, dynamic>) return null;
-    if (item['category'] is! String || item['segment'] is! List) return null;
-    final seg = item['segment'] as List;
-    if (seg.length < 2 || seg[0] is! num || seg[1] is! num) return null;
-    try {
-      return SegmentItemModel.fromJson(item);
-    } catch (_) {
-      return null;
-    }
-  }
-
-  static int _countLocalSegments(dynamic data) {
-    if (data is List) {
-      int count = 0;
-      for (final item in data) {
-        if (_tryParseSegment(item) != null) {
-          count++;
-        }
-      }
-      return count;
-    }
-    if (data is Map<String, dynamic>) {
-      if (data['segments'] case final segments?) {
-        return _countLocalSegments(segments);
-      }
-      if (data['data'] case final innerData?) {
-        return _countLocalSegments(innerData);
-      }
-      int count = 0;
-      for (final value in data.values) {
-        if (value is List || value is Map<String, dynamic>) {
-          count += _countLocalSegments(value);
-        }
-      }
-      return count;
-    }
-    return 0;
-  }
-
-  static List<SegmentItemModel> _extractSegmentsFromList(
-    List list, {
-    required String bvid,
-    required int cid,
-    required bool checkVideoId,
-  }) {
-    final cidStr = cid.toString();
-    final result = <SegmentItemModel>[];
-    for (final item in list) {
-      if (item is! Map<String, dynamic>) continue;
-      if (checkVideoId) {
-        final itemVideoId =
-            (item['videoID'] ?? item['bvid'] ?? item['bvID'])?.toString();
-        if (itemVideoId != null &&
-            itemVideoId.isNotEmpty &&
-            itemVideoId != bvid) {
-          continue;
-        }
-      }
-      final itemCid = item['cid']?.toString();
-      if (itemCid != null && itemCid.isNotEmpty && itemCid != cidStr) {
-        continue;
-      }
-      final parsed = _tryParseSegment(item);
-      if (parsed != null) {
-        result.add(parsed);
-      }
-    }
-    return result;
-  }
-
-  static List<SegmentItemModel> _extractSegmentsFromLocalJson(
-    dynamic data, {
-    required String bvid,
-    required int cid,
-  }) {
-    if (data is List) {
-      return _extractSegmentsFromList(
-        data,
-        bvid: bvid,
-        cid: cid,
-        checkVideoId: true,
-      );
-    }
-    if (data is Map<String, dynamic>) {
-      if (data['segments'] case final segments?) {
-        return _extractSegmentsFromLocalJson(segments, bvid: bvid, cid: cid);
-      }
-      if (data['data'] case final innerData?) {
-        return _extractSegmentsFromLocalJson(innerData, bvid: bvid, cid: cid);
-      }
-      final cidStr = cid.toString();
-      final directKey =
-          data['$bvid:$cidStr'] ?? data['${bvid}_$cidStr'] ?? data[bvid];
-      if (directKey is List) {
-        return _extractSegmentsFromList(
-          directKey,
-          bvid: bvid,
-          cid: cid,
-          checkVideoId: false,
-        );
-      }
-      if (directKey is Map<String, dynamic>) {
-        final byCid =
-            directKey[cidStr] ?? directKey['*'] ?? directKey['default'];
-        if (byCid is List) {
-          return _extractSegmentsFromList(
-            byCid,
-            bvid: bvid,
-            cid: cid,
-            checkVideoId: false,
-          );
-        }
-      }
-    }
-    return const [];
-  }
-
   static final options = Options(
     followRedirects: true,
     // https://github.com/hanydd/BilibiliSponsorBlock/wiki/API#1-%E5%85%AC%E7%94%A8%E5%8F%82%E6%95%B0
@@ -223,6 +27,11 @@ abstract final class SponsorBlock {
             'x-ext-version': BuildConfig.versionName,
           },
     validateStatus: (status) => true,
+  );
+
+  static final pingOptions = options.copyWith(
+    sendTimeout: const Duration(seconds: 5),
+    receiveTimeout: const Duration(seconds: 5),
   );
 
   static Error getErrMsg(Response res) {
@@ -247,47 +56,62 @@ abstract final class SponsorBlock {
     return Error(statusMessage, code: res.statusCode);
   }
 
-  static String _api(String url) => '$blockServer/api/$url';
+  static String _api(String url, {String? server}) {
+    var base = (server ?? blockServer).trim();
+    while (base.endsWith('/')) {
+      base = base.substring(0, base.length - 1);
+    }
+    return '$base/api/$url';
+  }
+
+  static List<String> _candidateServers() {
+    final seen = <String>{};
+    final result = <String>[];
+    void addServer(String raw) {
+      var trimmed = raw.trim();
+      while (trimmed.endsWith('/')) {
+        trimmed = trimmed.substring(0, trimmed.length - 1);
+      }
+      if (trimmed.isNotEmpty && seen.add(trimmed)) {
+        result.add(trimmed);
+      }
+    }
+
+    addServer(blockServer);
+    for (final item in Pref.blockServerList) {
+      addServer(item.url);
+    }
+    return result;
+  }
 
   static Future<LoadingState<List<SegmentItemModel>>> getSkipSegments({
     required String bvid,
     required int cid,
   }) async {
-    if (isLocalJson) {
-      try {
-        final data = await _loadLocalJson();
-        if (data == null) {
-          return const Error('本地JSON文件不存在', code: 404);
-        }
-        final segments = _extractSegmentsFromLocalJson(
-          data,
-          bvid: bvid,
-          cid: cid,
-        );
-        if (segments.isNotEmpty) {
-          return Success(segments);
-        }
-        return const Error('未找到数据', code: 404);
-      } catch (e) {
-        return Error('解析本地JSON失败：$e');
-      }
-    }
+    Response? lastRes;
+    for (final server in _candidateServers()) {
+      final res = await Request().get(
+        _api(SponsorBlockApi.skipSegments, server: server),
+        queryParameters: {
+          'videoID': bvid,
+          'cid': cid,
+        },
+        options: options,
+      );
 
-    final res = await Request().get(
-      _api(SponsorBlockApi.skipSegments),
-      queryParameters: {
-        'videoID': bvid,
-        'cid': cid,
-      },
-      options: options,
-    );
-
-    if (res.statusCode == 200) {
-      if (res.data case final List list) {
-        return Success(list.map((i) => SegmentItemModel.fromJson(i)).toList());
+      if (res.statusCode == 200) {
+        if (res.data case final List list) {
+          return Success(
+            list.map((i) => SegmentItemModel.fromJson(i)).toList(),
+          );
+        }
       }
+      if (res.statusCode == 404) {
+        return getErrMsg(res);
+      }
+      lastRes = res;
     }
-    return getErrMsg(res);
+    return lastRes != null ? getErrMsg(lastRes) : const Error('未配置服务器地址');
   }
 
   static Future<LoadingState<void>> voteOnSponsorTime({
@@ -296,9 +120,6 @@ abstract final class SponsorBlock {
     SegmentType? category,
   }) async {
     assert((type == null) != (category == null));
-    if (isLocalJson) {
-      return const Error('本地JSON模式不支持投票');
-    }
     final res = await Request().post(
       _api(SponsorBlockApi.voteOnSponsorTime),
       queryParameters: {
@@ -313,9 +134,6 @@ abstract final class SponsorBlock {
   }
 
   static Future<LoadingState<void>> viewedVideoSponsorTime(String uuid) async {
-    if (isLocalJson) {
-      return const Success(null);
-    }
     final res = await Request().post(
       _api(SponsorBlockApi.viewedVideoSponsorTime),
       data: {'UUID': uuid},
@@ -324,21 +142,13 @@ abstract final class SponsorBlock {
     return res.statusCode == 200 ? const Success(null) : getErrMsg(res);
   }
 
-  static Future<LoadingState<void>> uptimeStatus() async {
-    if (isLocalJson) {
-      try {
-        final data = await _loadLocalJson();
-        if (data != null) {
-          return const Success(null);
-        }
-        return const Error('本地JSON文件不存在');
-      } catch (e) {
-        return Error('本地JSON解析失败：$e');
-      }
-    }
+  static Future<LoadingState<void>> uptimeStatus({
+    String? server,
+    Options? requestOptions,
+  }) async {
     final res = await Request().get(
-      _api(SponsorBlockApi.uptimeStatus),
-      options: options,
+      _api(SponsorBlockApi.uptimeStatus, server: server),
+      options: requestOptions ?? options,
     );
     if (res.statusCode == 200 &&
         res.data is String &&
@@ -348,13 +158,27 @@ abstract final class SponsorBlock {
     return getErrMsg(res);
   }
 
+  /// Pings a specific SponsorBlock server's uptime endpoint and returns
+  /// latency in milliseconds, or `null` if unavailable.
+  static Future<int?> pingServer(String server) async {
+    final sw = Stopwatch()..start();
+    try {
+      final res = await uptimeStatus(
+        server: server,
+        requestOptions: pingOptions,
+      );
+      sw.stop();
+      return res.isSuccess ? sw.elapsedMilliseconds : null;
+    } catch (_) {
+      sw.stop();
+      return null;
+    }
+  }
+
   static Future<LoadingState<UserInfo>> userInfo(
     List<String> query, {
     String? userId,
   }) async {
-    if (isLocalJson) {
-      return const Error('本地JSON模式不支持查询用户信息');
-    }
     final res = await Request().get(
       _api(SponsorBlockApi.userInfo),
       queryParameters: {
@@ -375,9 +199,6 @@ abstract final class SponsorBlock {
     required double videoDuration,
     required List<PostSegmentModel> segments,
   }) async {
-    if (isLocalJson) {
-      return const Error('本地JSON模式不支持提交片段');
-    }
     final res = await Request().post(
       _api(SponsorBlockApi.skipSegments),
       data: {
@@ -422,9 +243,6 @@ abstract final class SponsorBlock {
     required String bvid,
     required int cid,
   }) async {
-    if (isLocalJson) {
-      return const Error('本地JSON模式不支持查询搬运视频', code: 404);
-    }
     final res = await Request().get(
       _api(SponsorBlockApi.portVideo),
       queryParameters: {
@@ -450,9 +268,6 @@ abstract final class SponsorBlock {
     required String ytbId,
     required int videoDuration,
   }) async {
-    if (isLocalJson) {
-      return const Error('本地JSON模式不支持提交搬运视频');
-    }
     final res = await Request().post(
       _api(SponsorBlockApi.portVideo),
       data: {

@@ -1,3 +1,4 @@
+import 'dart:convert' show jsonDecode;
 import 'dart:io';
 
 import 'package:PiliPlus/common/widgets/gesture/horizontal_drag_gesture_recognizer.dart'
@@ -16,6 +17,7 @@ import 'package:PiliPlus/models/common/nav_bar_config.dart';
 import 'package:PiliPlus/models/common/rcmd_source.dart';
 import 'package:PiliPlus/models/common/reply/reply_sort_type.dart';
 import 'package:PiliPlus/models/common/sponsor_block/segment_type.dart';
+import 'package:PiliPlus/models/common/sponsor_block/server_item.dart';
 import 'package:PiliPlus/models/common/sponsor_block/skip_type.dart';
 import 'package:PiliPlus/models/common/super_chat_type.dart';
 import 'package:PiliPlus/models/common/super_resolution_type.dart';
@@ -347,8 +349,15 @@ abstract final class Pref {
     defaultValue: HttpString.sponsorBlockBaseUrl,
   );
 
-  static String? get blockLocalJsonName =>
-      _setting.get(SettingBoxKey.blockLocalJsonName);
+  static List<SponsorBlockServerItem> get blockServerList {
+    final raw = _setting.get(SettingBoxKey.blockServerList);
+    if (raw is String && raw.isNotEmpty) {
+      try {
+        return SponsorBlockServerItem.parseList(jsonDecode(raw));
+      } catch (_) {}
+    }
+    return const [];
+  }
 
   static bool get blockTrack =>
       _setting.get(SettingBoxKey.blockTrack, defaultValue: !kDebugMode);

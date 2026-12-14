@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:PiliPlus/common/widgets/pair.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
@@ -5,6 +7,7 @@ import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/sponsor_block.dart';
 import 'package:PiliPlus/models/common/sponsor_block/segment_type.dart';
+import 'package:PiliPlus/models/common/sponsor_block/server_item.dart';
 import 'package:PiliPlus/models/common/sponsor_block/skip_type.dart';
 import 'package:PiliPlus/models_new/sponsor_block/user_info.dart';
 import 'package:PiliPlus/pages/setting/slide_color_picker.dart';
@@ -23,7 +26,6 @@ import 'package:get/get.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path/path.dart' as path;
 
 class SponsorBlockPage extends StatefulWidget {
   const SponsorBlockPage({super.key});
@@ -41,18 +43,12 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
   String _userId = Pref.blockUserID;
   bool _blockToast = Pref.blockToast;
   String _blockServer = Pref.blockServer;
-  String? _localJsonName = Pref.blockLocalJsonName;
+  List<SponsorBlockServerItem> _serverList = Pref.blockServerList;
   bool _blockTrack = Pref.blockTrack;
   final _serverStatus = Rxn<bool>();
   final _userInfo = LoadingState<UserInfo>.loading().obs;
 
   Box setting = GStorage.setting;
-
-  bool get _isLocalJson => _blockServer.startsWith(SponsorBlock.localJsonScheme);
-
-  String get _blockServerSubtitle => _isLocalJson
-      ? '本地JSON：${_localJsonName ?? path.basename(SponsorBlock.localJsonFilePath)}'
-      : _blockServer;
 
   @override
   void initState() {
@@ -79,14 +75,28 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
     ], userId: _userId);
   }
 
-  void _applyRemoteServer(BuildContext tileContext, String url) {
+  void _applyBlockServer(
+    BuildContext tileContext,
+    String url, {
+    List<SponsorBlockServerItem>? serverList,
+    bool clearServerList = false,
+  }) {
     _blockServer = url;
-    _localJsonName = null;
-    setting
-      ..put(SettingBoxKey.blockServer, _blockServer)
-      ..delete(SettingBoxKey.blockLocalJsonName);
-    SponsorBlock.clearLocalJsonCache();
-    AccountManager.blockServer = _blockServer;
+    setting.put(SettingBoxKey.blockServer, _blockServer);
+    if (clearServerList) {
+      _serverList = const [];
+      setting.delete(SettingBoxKey.blockServerList);
+    } else if (serverList != null) {
+      _serverList = serverList;
+      setting.put(
+        SettingBoxKey.blockServerList,
+        jsonEncode(serverList.map((e) => e.toJson()).toList()),
+      );
+    }
+    AccountManager.updateBlockServers(
+      _blockServer,
+      _serverList.map((e) => e.url),
+    );
     _serverStatus.value = null;
     _userInfo.value = LoadingState.loading();
     _checkServerStatus();
@@ -96,7 +106,10 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
     }
   }
 
-  Future<void> _pickLocalJson(BuildContext tileContext) async {
+  Future<void> _pickServerListJson(
+    BuildContext tileContext,
+    ThemeData theme,
+  ) async {
     final result = await FilePicker.pickFile(
       type: .custom,
       allowedExtensions: const ['json'],
@@ -104,35 +117,186 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
     if (result == null) return;
 
     try {
-      final file = result.xFile;
-      final content = await file.readAsString();
-      final imported = await SponsorBlock.importLocalJson(content);
-
-      if (imported.serverUrl case final serverUrl?) {
-        Get.back();
-        _applyRemoteServer(tileContext, serverUrl);
-        SmartDialog.showToast('已从JSON导入服务器地址');
+      final content = await result.xFile.readAsString();
+      final decoded = jsonDecode(content);
+      final parsed = SponsorBlockServerItem.parseList(decoded);
+      if (parsed.isEmpty) {
+        SmartDialog.showToast('JSON 中未找到有效的服务器 URL');
         return;
       }
 
-      _blockServer = SponsorBlock.localJsonUri;
-      _localJsonName = file.name;
-      setting
-        ..put(SettingBoxKey.blockServer, _blockServer)
-        ..put(SettingBoxKey.blockLocalJsonName, _localJsonName);
-      AccountManager.blockServer = _blockServer;
+      final nextUrl = parsed.any((e) => e.url == _blockServer)
+          ? _blockServer
+          : parsed.first.url;
+
       Get.back();
-      _serverStatus.value = null;
-      _userInfo.value = LoadingState.loading();
-      _checkServerStatus();
-      _getUserInfo();
-      if (tileContext.mounted) {
-        (tileContext as Element).markNeedsBuild();
+      _applyBlockServer(tileContext, nextUrl, serverList: parsed);
+      SmartDialog.showToast('已导入 ${parsed.length} 个服务器节点');
+
+      if (parsed.length > 1 && tileContext.mounted) {
+        _showServerListDialog(tileContext, theme);
       }
-      SmartDialog.showToast('已加载本地JSON（共 ${imported.segmentCount} 条片段）');
     } catch (e) {
-      SmartDialog.showToast('导入JSON失败：$e');
+      SmartDialog.showToast('解析服务器列表 JSON 失败：$e');
     }
+  }
+
+  void _showServerListDialog(BuildContext tileContext, ThemeData theme) {
+    final latencies = <String, int?>{};
+    final tested = <String>{};
+    bool isTesting = false;
+
+    showDialog(
+      context: tileContext,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          Future<void> runSpeedTest() async {
+            if (isTesting || _serverList.isEmpty) return;
+            setDialogState(() {
+              isTesting = true;
+              latencies.clear();
+              tested.clear();
+            });
+
+            String? bestUrl;
+            int? bestLatency;
+
+            await Future.wait(
+              _serverList.map((item) async {
+                final ms = await SponsorBlock.pingServer(item.url);
+                latencies[item.url] = ms;
+                tested.add(item.url);
+                if (ms != null && (bestLatency == null || ms < bestLatency!)) {
+                  bestLatency = ms;
+                  bestUrl = item.url;
+                }
+                if (context.mounted) {
+                  setDialogState(() {});
+                }
+              }),
+            );
+
+            if (context.mounted) {
+              setDialogState(() {
+                isTesting = false;
+              });
+            }
+
+            if (bestUrl != null) {
+              _applyBlockServer(tileContext, bestUrl!);
+              SmartDialog.showToast('已自动切换至最快节点（${bestLatency}ms）');
+            } else {
+              SmartDialog.showToast('所有节点均不可用');
+            }
+          }
+
+          return AlertDialog(
+            title: Text(
+              '选择服务器节点（${_serverList.length}）',
+              style: const TextStyle(fontSize: 16),
+            ),
+            content: SizedBox(
+              width: double.maxFinite,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 420),
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: _serverList.length,
+                  separatorBuilder: (_, _) => Divider(
+                    height: 1,
+                    color: theme.colorScheme.outline.withValues(alpha: 0.12),
+                  ),
+                  itemBuilder: (_, index) {
+                    final item = _serverList[index];
+                    final selected = item.url == _blockServer;
+                    final hasTested = tested.contains(item.url);
+                    final ms = latencies[item.url];
+
+                    Widget? trailing;
+                    if (isTesting && !hasTested) {
+                      trailing = const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      );
+                    } else if (hasTested) {
+                      trailing = Text(
+                        ms != null ? '${ms}ms' : '不可用',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: ms != null
+                              ? theme.colorScheme.primary
+                              : theme.colorScheme.error,
+                        ),
+                      );
+                    }
+
+                    return ListTile(
+                      dense: true,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                      selected: selected,
+                      leading: Icon(
+                        selected
+                            ? Icons.radio_button_checked
+                            : Icons.radio_button_off,
+                        size: 18,
+                      ),
+                      title: Text(
+                        item.url,
+                        style: const TextStyle(fontSize: 13),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: item.subtitle.isNotEmpty
+                          ? Text(
+                              item.subtitle,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: theme.colorScheme.outline,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            )
+                          : null,
+                      trailing: trailing,
+                      onTap: () {
+                        _applyBlockServer(tileContext, item.url);
+                        setDialogState(() {});
+                      },
+                    );
+                  },
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Get.back();
+                  _applyBlockServer(
+                    tileContext,
+                    _blockServer,
+                    clearServerList: true,
+                  );
+                  SmartDialog.showToast('已清空导入的服务器列表');
+                },
+                child: Text(
+                  '清空列表',
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
+              ),
+              TextButton(
+                onPressed: isTesting ? null : runSpeedTest,
+                child: Text(isTesting ? '测速中...' : '测速优选'),
+              ),
+              TextButton(
+                onPressed: Get.back,
+                child: const Text('关闭'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
   }
 
   Widget _blockLimitItem(
@@ -376,14 +540,15 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
     TextStyle subTitleStyle,
   ) => Builder(
     builder: (context) {
+      final hasList = _serverList.isNotEmpty;
       return ListTile(
         dense: true,
         onTap: () {
-          _textController.text = _isLocalJson ? '' : _blockServer;
+          _textController.text = _blockServer;
           showDialog(
             context: context,
             builder: (_) => AlertDialog(
-              title: Text('服务器地址 / 本地JSON', style: titleStyle),
+              title: Text('服务器地址', style: titleStyle),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -391,31 +556,39 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
                   TextFormField(
                     keyboardType: TextInputType.url,
                     controller: _textController,
-                    autofocus: !_isLocalJson,
+                    autofocus: true,
                     decoration: const InputDecoration(
                       hintText: '输入服务器 URL',
                     ),
                   ),
                   const SizedBox(height: 12),
-                  if (_isLocalJson) ...[
-                    Text(
-                      '当前已加载：${_localJsonName ?? path.basename(SponsorBlock.localJsonFilePath)}',
-                      style: subTitleStyle,
-                    ),
-                    const SizedBox(height: 8),
-                  ],
                   OutlinedButton.icon(
-                    onPressed: () => _pickLocalJson(context),
+                    onPressed: () => _pickServerListJson(context, theme),
                     icon: const Icon(Icons.file_upload_outlined, size: 18),
-                    label: Text(_isLocalJson ? '重新上传 JSON 文件' : '上传 JSON 文件'),
+                    label: Text(hasList ? '重新上传服务器列表 JSON' : '上传服务器列表 JSON'),
                   ),
+                  if (hasList) ...[
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        Get.back();
+                        _showServerListDialog(context, theme);
+                      },
+                      icon: const Icon(Icons.dns_outlined, size: 18),
+                      label: Text('选择节点 / 测速优选（${_serverList.length}）'),
+                    ),
+                  ],
                 ],
               ),
               actions: [
                 TextButton(
                   onPressed: () {
                     Get.back();
-                    _applyRemoteServer(context, HttpString.sponsorBlockBaseUrl);
+                    _applyBlockServer(
+                      context,
+                      HttpString.sponsorBlockBaseUrl,
+                      clearServerList: true,
+                    );
                   },
                   child: const Text('重置'),
                 ),
@@ -430,13 +603,15 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
                 ),
                 TextButton(
                   onPressed: () {
-                    final url = _textController.text.trim();
-                    if (url.isEmpty) {
-                      SmartDialog.showToast('请输入有效的服务器地址，或点击上传JSON文件');
+                    final url = SponsorBlockServerItem.normalizeUrl(
+                      _textController.text,
+                    );
+                    if (url == null) {
+                      SmartDialog.showToast('请输入以 http:// 或 https:// 开头的服务器地址');
                       return;
                     }
                     Get.back();
-                    _applyRemoteServer(context, url);
+                    _applyBlockServer(context, url);
                   },
                   child: const Text('确定'),
                 ),
@@ -445,13 +620,22 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
           );
         },
         title: Text(
-          '服务器地址 / 本地JSON',
+          '服务器地址',
           style: titleStyle,
         ),
         subtitle: Text(
-          _blockServerSubtitle,
+          hasList
+              ? '$_blockServer（已导入 ${_serverList.length} 个节点，失败自动顺延）'
+              : _blockServer,
           style: subTitleStyle,
         ),
+        trailing: hasList
+            ? IconButton(
+                tooltip: '选择节点 / 测速优选',
+                icon: const Icon(Icons.dns_outlined, size: 20),
+                onPressed: () => _showServerListDialog(context, theme),
+              )
+            : null,
       );
     },
   );
@@ -464,10 +648,10 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
         case null:
           status = '——';
         case true:
-          status = _isLocalJson ? '正常（本地JSON）' : '正常';
+          status = '正常';
           color = theme.colorScheme.primary;
         case false:
-          status = _isLocalJson ? '本地JSON异常' : '错误';
+          status = '错误';
           color = theme.colorScheme.error;
       }
       return ListTile(

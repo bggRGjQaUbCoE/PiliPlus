@@ -225,6 +225,10 @@ class _RenderHeaderLayout extends RenderBox
         onHitTest(subactions, result, position: position)) {
       return true;
     }
+    final subtitle = this.subtitle;
+    if (subtitle != null && onHitTest(subtitle, result, position: position)) {
+      return true;
+    }
     return false;
   }
 

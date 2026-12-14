@@ -296,22 +296,27 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
                   );
                 }
               },
-              icon: const Icon(
-                Icons.view_comfortable_outlined,
-                size: 22,
-              ),
+              icon: const Icon(Icons.view_comfortable_outlined, size: 22),
               color: colorScheme.outline,
               tooltip: '线程化展示',
             ),
             Expanded(
               child: Obx(
-                () => LinearProgressIndicator(
-                  // ignore: deprecated_member_use
-                  year2023: true,
-                  borderRadius: const .all(.circular(4)),
-                  value: controller.progress.value,
-                  stopIndicatorColor: Colors.transparent,
-                ),
+                () {
+                  final progress = controller.progress.value;
+                  if (controller.replyTree.rawValue != null ||
+                      progress == 0.0 ||
+                      progress == 1.0) {
+                    return const SizedBox.shrink();
+                  }
+                  return LinearProgressIndicator(
+                    // ignore: deprecated_member_use
+                    year2023: true,
+                    borderRadius: const .all(.circular(4)),
+                    value: progress,
+                    stopIndicatorColor: Colors.transparent,
+                  );
+                },
               ),
             ),
             TextButton.icon(

@@ -21,7 +21,7 @@ import 'dart:math' as math;
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/image_grid/image_grid_view.dart'
     show ImageModel;
-import 'package:flutter/foundation.dart' show kDebugMode, listEquals;
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/gestures.dart'
     show TapGestureRecognizer, LongPressGestureRecognizer;
 import 'package:flutter/rendering.dart'
@@ -485,7 +485,7 @@ class ImageGridRenderObjectElement extends RenderObjectElement {
   @override
   void unmount() {
     renderObject._callback = null;
-    _lastPicArr = null;
+    // _lastPicArr = null;
     super.unmount();
   }
 
@@ -539,33 +539,33 @@ class ImageGridRenderObjectElement extends RenderObjectElement {
     );
   }
 
-  List<ImageModel>? _lastPicArr;
-  BoxConstraints? _lastLayoutInfo;
+  // List<ImageModel>? _lastPicArr;
+  // BoxConstraints? _lastLayoutInfo;
 
-  static bool _isSameConstraints(
-    BoxConstraints? lastLayoutInfo,
-    BoxConstraints layoutInfo,
-  ) {
-    return lastLayoutInfo != null &&
-        (lastLayoutInfo == layoutInfo ||
-            (lastLayoutInfo.maxWidth >= _maxWidth &&
-                layoutInfo.maxWidth >= _maxWidth));
-  }
+  // static bool _isSameConstraints(
+  //   BoxConstraints? lastLayoutInfo,
+  //   BoxConstraints layoutInfo,
+  // ) {
+  //   return lastLayoutInfo != null &&
+  //       (lastLayoutInfo == layoutInfo ||
+  //           (lastLayoutInfo.maxWidth >= _maxWidth &&
+  //               layoutInfo.maxWidth >= _maxWidth));
+  // }
 
   void _rebuildWithConstraints(Constraints _) {
     final layoutInfo = renderObject.layoutInfo;
-    final lastLayoutInfo = _lastLayoutInfo;
-    _lastLayoutInfo = layoutInfo;
+    // final lastLayoutInfo = _lastLayoutInfo;
+    // _lastLayoutInfo = layoutInfo;
 
     final widget = this.widget as ImageGridBuilder;
     final picArr = widget.picArr;
-    final lastPicArr = _lastPicArr;
-    _lastPicArr = picArr;
+    // final lastPicArr = _lastPicArr;
+    // _lastPicArr = picArr;
 
-    if (_isSameConstraints(lastLayoutInfo, layoutInfo) &&
-        listEquals(lastPicArr, picArr)) {
-      return;
-    }
+    // if (_isSameConstraints(lastLayoutInfo, layoutInfo) &&
+    //     listEquals(lastPicArr, picArr)) {
+    //   return;
+    // }
 
     @pragma('vm:notify-debugger-on-exception')
     void updateChildCallback() {

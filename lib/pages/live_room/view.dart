@@ -184,10 +184,6 @@ class _LiveRoomPageState extends State<LiveRoomPage>
   @override
   void didPushNext() {
     removeObserverMobile(this);
-    videoPlayerServiceHandler?.onVideoDetailDispose(heroTag);
-    if (Platform.isAndroid && !plPlayerController.setSystemBrightness) {
-      ScreenBrightnessPlatform.instance.resetApplicationScreenBrightness();
-    }
     plPlayerController.removeStatusLister(playerListener);
     liveController
       ..danmakuController?.clear()
@@ -211,6 +207,10 @@ class _LiveRoomPageState extends State<LiveRoomPage>
   @override
   void dispose() {
     removeObserverMobile(this);
+    videoPlayerServiceHandler?.onVideoDetailDispose(heroTag);
+    if (Platform.isAndroid && !plPlayerController.setSystemBrightness) {
+      ScreenBrightnessPlatform.instance.resetApplicationScreenBrightness();
+    }
     PlPlayerController.setPlayCallBack(null);
     plPlayerController
       ..removeStatusLister(playerListener)
@@ -318,12 +318,12 @@ class _LiveRoomPageState extends State<LiveRoomPage>
         sc: liveController.enableFSSC && isFullScreen ? _buildFSSC() : null,
       ),
     );
-    if (kDebugMode) {
+    if (kDebugMode && liveController.enableFSSC) {
       player = Stack(
         clipBehavior: .none,
         children: [
           Positioned.fill(child: player),
-          if (liveController.enableFSSC && isFullScreen) ...[
+          if (isFullScreen) ...[
             Positioned(
               top: 50,
               right: 0,
@@ -332,7 +332,8 @@ class _LiveRoomPageState extends State<LiveRoomPage>
                   final item = SuperChatItem.random;
                   liveController
                     ..fsSC.value = item
-                    ..addDm(item);
+                    ..addDm(item)
+                    ..superChatMsg.insert(0, item);
                 },
                 child: const Text('add superchat'),
               ),
@@ -346,12 +347,6 @@ class _LiveRoomPageState extends State<LiveRoomPage>
               ),
             ),
           ],
-          // Positioned(
-          //   left: 25 + padding.left,
-          //   bottom: 25,
-          //   width: 255.0,
-          //   child: Obx(_buildFSSC),
-          // ),
         ],
       );
     }

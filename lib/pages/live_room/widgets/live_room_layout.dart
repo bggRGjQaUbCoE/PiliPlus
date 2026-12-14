@@ -333,7 +333,6 @@ class _RenderLiveRoomLayout extends RenderBox
     if (isFullScreen) {
       visitor(player);
       visitor(appBar);
-      visitor(chat);
     } else {
       children.forEach(visitor);
     }

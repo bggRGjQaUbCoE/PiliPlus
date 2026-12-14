@@ -24,17 +24,19 @@ import 'package:flutter/rendering.dart'
         RenderObjectWithLayoutCallbackMixin,
         BoxHitTestResult,
         Constraints;
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 
 class VideoLayoutBuilder extends AbstractLayoutBuilder<VideoLayoutConstraints> {
   const VideoLayoutBuilder({
     super.key,
+    required this.theme,
     required this.isVertical,
     required this.horizontalScreen,
     required this.padding,
     required this.builder,
   });
 
+  final int theme;
   final bool isVertical;
   final bool horizontalScreen;
   final EdgeInsets padding;
@@ -49,6 +51,7 @@ class VideoLayoutBuilder extends AbstractLayoutBuilder<VideoLayoutConstraints> {
   @override
   _RenderVideoLayoutBuilder createRenderObject(BuildContext context) =>
       _RenderVideoLayoutBuilder(
+        theme: theme,
         padding: padding,
         isVertical: isVertical,
         horizontalScreen: horizontalScreen,
@@ -60,6 +63,7 @@ class VideoLayoutBuilder extends AbstractLayoutBuilder<VideoLayoutConstraints> {
     _RenderVideoLayoutBuilder renderObject,
   ) {
     renderObject
+      ..theme = theme
       ..padding = padding
       ..isVertical = isVertical;
   }
@@ -74,6 +78,7 @@ class _LayoutBuilderElement
     VideoLayoutConstraints layoutInfo,
   ) {
     return lastLayoutInfo != null &&
+        lastLayoutInfo.theme == layoutInfo.theme &&
         lastLayoutInfo.padding == layoutInfo.padding &&
         lastLayoutInfo.layoutType == layoutInfo.layoutType &&
         lastLayoutInfo.isVertical == layoutInfo.isVertical;
@@ -98,10 +103,18 @@ class _RenderVideoLayoutBuilder extends RenderBox
         RenderObjectWithLayoutCallbackMixin,
         RenderAbstractLayoutBuilderMixin<VideoLayoutConstraints, RenderBox> {
   _RenderVideoLayoutBuilder({
+    required this._theme,
     required this._isVertical,
     required this._horizontalScreen,
     required this._padding,
   });
+
+  int _theme;
+  set theme(int value) {
+    if (_theme == value) return;
+    _theme = value;
+    markNeedsLayout();
+  }
 
   bool _isVertical;
   set isVertical(bool value) {
@@ -123,6 +136,7 @@ class _RenderVideoLayoutBuilder extends RenderBox
   void performLayout() {
     final constraints = this.constraints;
     layoutInfo = VideoLayoutConstraints.tightFor(
+      theme: _theme,
       padding: _padding,
       isVertical: _isVertical,
       layoutType: defineVideoLayoutType(

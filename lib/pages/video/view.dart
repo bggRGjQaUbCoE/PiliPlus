@@ -1256,6 +1256,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   Widget build(BuildContext context) {
     Widget child = VideoLayoutBuilder(
       padding: padding,
+      theme: theme.hashCode,
       isVertical: videoDetailController.isVertical.value,
       horizontalScreen: videoDetailController.horizontalScreen,
       builder: _layoutBuilder,

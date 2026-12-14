@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_insets_safe_area.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
@@ -8,7 +9,7 @@ import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide ListTile;
 
 class WebDavSettingPage extends StatefulWidget {
   const WebDavSettingPage({
@@ -31,6 +32,23 @@ class _WebDavSettingPageState extends State<WebDavSettingPage> {
   bool _autoSync = Pref.webdavAutoSync;
   bool _syncChanging = false;
 
+  Future<void> _setAutoSync(bool value) async {
+    setState(() => _syncChanging = true);
+    WebDav().disableAutoSync();
+    try {
+      await GStorage.setting.put(SettingBoxKey.webdavAutoSync, value);
+      if (mounted) setState(() => _autoSync = value);
+      if (value) {
+        final error = await WebDav().initAutoSync();
+        SmartDialog.showToast(error ?? '自动同步已启用');
+      }
+    } catch (e) {
+      SmartDialog.showToast('设置自动同步失败: $e');
+    } finally {
+      if (mounted) setState(() => _syncChanging = false);
+    }
+  }
+
   @override
   void dispose() {
     _uriCtr.dispose();
@@ -43,6 +61,7 @@ class _WebDavSettingPageState extends State<WebDavSettingPage> {
   @override
   Widget build(BuildContext context) {
     final showAppBar = widget.showAppBar;
+    final theme = Theme.of(context);
     return SimpleScaffold(
       appBar: showAppBar ? AppBar(title: const Text('WebDAV 设置')) : null,
       body: ViewInsetsSafeArea(
@@ -97,38 +116,57 @@ class _WebDavSettingPageState extends State<WebDavSettingPage> {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  SwitchListTile(
+                  ListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('自动同步设置'),
-                    subtitle: const Text(
-                      '启用时及启动时拉取并覆盖本地设置，退出或进入后台时推送。'
-                      '使用已保存的配置，部分设置及保存配置后需重启应用。'
-                      '首次拉取失败时不会自动推送；移动端后台同步可能被系统中断。',
+                    leading: const Icon(Icons.sync),
+                    title: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            '自动同步设置',
+                            style: theme.textTheme.titleMedium,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: '同步说明',
+                          icon: const Icon(Icons.info_outline, size: 18),
+                          onPressed: () => showDialog<void>(
+                            context: context,
+                            builder: (context) => AlertDialog(
+                              title: const Text('自动同步说明'),
+                              content: const Text(
+                                '启用时及启动时拉取并覆盖本地设置，退出或进入后台时推送。'
+                                '使用已保存的配置，部分设置及保存配置后需重启应用。'
+                                '首次拉取失败时不会自动推送；移动端后台同步可能被系统中断。',
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(context),
+                                  child: const Text('知道了'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    value: _autoSync,
-                    onChanged: _syncChanging
+                    subtitle: Text(
+                      '启动时拉取，退出或进入后台时推送',
+                      style: theme.textTheme.labelMedium!.copyWith(
+                        color: theme.colorScheme.outline,
+                      ),
+                    ),
+                    onTap: _syncChanging
                         ? null
-                        : (value) async {
-                            setState(() => _syncChanging = true);
-                            WebDav().disableAutoSync();
-                            try {
-                              await GStorage.setting.put(
-                                SettingBoxKey.webdavAutoSync,
-                                value,
-                              );
-                              if (mounted) setState(() => _autoSync = value);
-                              if (value) {
-                                final error = await WebDav().initAutoSync();
-                                SmartDialog.showToast(error ?? '自动同步已启用');
-                              }
-                            } catch (e) {
-                              SmartDialog.showToast('设置自动同步失败: $e');
-                            } finally {
-                              if (mounted) {
-                                setState(() => _syncChanging = false);
-                              }
-                            }
-                          },
+                        : () => _setAutoSync(!_autoSync),
+                    trailing: Transform.scale(
+                      scale: 0.8,
+                      alignment: Alignment.centerRight,
+                      child: Switch(
+                        value: _autoSync,
+                        onChanged: _syncChanging ? null : _setAutoSync,
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 20),
                   Row(

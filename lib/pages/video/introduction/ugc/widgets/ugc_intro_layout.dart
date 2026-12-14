@@ -144,16 +144,16 @@ class _RenderUgcIntroLayout extends RenderBox
       dy += actionsSize.height;
     }
 
-    if (part != null) {
-      final partSize = (part..layout(looseC, parentUsesSize: true)).size;
-      setOffset(part, Offset(0.0, dy));
-      dy += partSize.height;
-    }
-
     if (season != null) {
       final seasonSize = (season..layout(looseC, parentUsesSize: true)).size;
       setOffset(season, Offset(0.0, dy));
       dy += seasonSize.height;
+    }
+
+    if (part != null) {
+      final partSize = (part..layout(looseC, parentUsesSize: true)).size;
+      setOffset(part, Offset(0.0, dy));
+      dy += partSize.height;
     }
 
     size = constraints.constrainDimensions(maxWidth, dy);

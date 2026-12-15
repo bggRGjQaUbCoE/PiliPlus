@@ -171,7 +171,7 @@ class Request {
                       port: systemProxyPort,
                     )
                     ..onBadCertificate = (_) => true
-                : Pref.badCertificateCallback
+                : kDebugMode || Pref.badCertificateCallback
                 ? (_, config) => config.onBadCertificate = (_) => true
                 : null,
           )

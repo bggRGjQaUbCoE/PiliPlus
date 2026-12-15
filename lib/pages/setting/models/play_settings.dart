@@ -394,6 +394,20 @@ List<SettingsModel> get playSettings => [
         .put(SettingBoxKey.btmProgressBehavior, value.index)
         .whenComplete(setState),
   ),
+  if (Platform.isWindows)
+    SwitchModel(
+      title: 'Windows 系统媒体控件',
+      subtitle: '在系统媒体面板显示播放信息并响应媒体键',
+      leading: const Icon(Icons.volume_up_outlined),
+      setKey: SettingBoxKey.enableBackgroundPlay,
+      defaultVal: true,
+      onChanged: (value) {
+        final handler = videoPlayerServiceHandler;
+        if (handler == null) return;
+        if (!value) handler.clear();
+        handler.enableBackgroundPlay = value;
+      },
+    ),
   if (PlatformUtils.isMobile)
     SwitchModel(
       title: '后台音频服务',

@@ -29,6 +29,11 @@ abstract final class SponsorBlock {
     validateStatus: (status) => true,
   );
 
+  static final pingOptions = options.copyWith(
+    sendTimeout: const Duration(seconds: 5),
+    receiveTimeout: const Duration(seconds: 5),
+  );
+
   static Error getErrMsg(Response res) {
     String statusMessage = switch (res.statusCode) {
       200 => '意料之外的响应',
@@ -51,27 +56,62 @@ abstract final class SponsorBlock {
     return Error(statusMessage, code: res.statusCode);
   }
 
-  static String _api(String url) => '$blockServer/api/$url';
+  static String _api(String url, {String? server}) {
+    var base = (server ?? blockServer).trim();
+    while (base.endsWith('/')) {
+      base = base.substring(0, base.length - 1);
+    }
+    return '$base/api/$url';
+  }
+
+  static List<String> _candidateServers() {
+    final seen = <String>{};
+    final result = <String>[];
+    void addServer(String raw) {
+      var trimmed = raw.trim();
+      while (trimmed.endsWith('/')) {
+        trimmed = trimmed.substring(0, trimmed.length - 1);
+      }
+      if (trimmed.isNotEmpty && seen.add(trimmed)) {
+        result.add(trimmed);
+      }
+    }
+
+    addServer(blockServer);
+    for (final item in Pref.blockServerList) {
+      addServer(item.url);
+    }
+    return result;
+  }
 
   static Future<LoadingState<List<SegmentItemModel>>> getSkipSegments({
     required String bvid,
     required int cid,
   }) async {
-    final res = await Request().get(
-      _api(SponsorBlockApi.skipSegments),
-      queryParameters: {
-        'videoID': bvid,
-        'cid': cid,
-      },
-      options: options,
-    );
+    Response? lastRes;
+    for (final server in _candidateServers()) {
+      final res = await Request().get(
+        _api(SponsorBlockApi.skipSegments, server: server),
+        queryParameters: {
+          'videoID': bvid,
+          'cid': cid,
+        },
+        options: options,
+      );
 
-    if (res.statusCode == 200) {
-      if (res.data case final List list) {
-        return Success(list.map((i) => SegmentItemModel.fromJson(i)).toList());
+      if (res.statusCode == 200) {
+        if (res.data case final List list) {
+          return Success(
+            list.map((i) => SegmentItemModel.fromJson(i)).toList(),
+          );
+        }
       }
+      if (res.statusCode == 404) {
+        return getErrMsg(res);
+      }
+      lastRes = res;
     }
-    return getErrMsg(res);
+    return lastRes != null ? getErrMsg(lastRes) : const Error('未配置服务器地址');
   }
 
   static Future<LoadingState<void>> voteOnSponsorTime({
@@ -102,10 +142,13 @@ abstract final class SponsorBlock {
     return res.statusCode == 200 ? const Success(null) : getErrMsg(res);
   }
 
-  static Future<LoadingState<void>> uptimeStatus() async {
+  static Future<LoadingState<void>> uptimeStatus({
+    String? server,
+    Options? requestOptions,
+  }) async {
     final res = await Request().get(
-      _api(SponsorBlockApi.uptimeStatus),
-      options: options,
+      _api(SponsorBlockApi.uptimeStatus, server: server),
+      options: requestOptions ?? options,
     );
     if (res.statusCode == 200 &&
         res.data is String &&
@@ -113,6 +156,23 @@ abstract final class SponsorBlock {
       return const Success(null);
     }
     return getErrMsg(res);
+  }
+
+  /// Pings a specific SponsorBlock server's uptime endpoint and returns
+  /// latency in milliseconds, or `null` if unavailable.
+  static Future<int?> pingServer(String server) async {
+    final sw = Stopwatch()..start();
+    try {
+      final res = await uptimeStatus(
+        server: server,
+        requestOptions: pingOptions,
+      );
+      sw.stop();
+      return res.isSuccess ? sw.elapsedMilliseconds : null;
+    } catch (_) {
+      sw.stop();
+      return null;
+    }
   }
 
   static Future<LoadingState<UserInfo>> userInfo(

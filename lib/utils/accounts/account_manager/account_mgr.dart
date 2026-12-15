@@ -23,6 +23,21 @@ class AccountManager extends Interceptor {
   AccountManager();
 
   static String blockServer = Pref.blockServer;
+  static Set<String> blockServerUrls = {
+    if (blockServer.isNotEmpty) blockServer,
+    ...Pref.blockServerList.map((e) => e.url),
+  };
+
+  static void updateBlockServers(
+    String server, [
+    Iterable<String>? extraServers,
+  ]) {
+    blockServer = server;
+    blockServerUrls = {
+      if (server.isNotEmpty) server,
+      ...?extraServers?.where((e) => e.isNotEmpty),
+    };
+  }
 
   static String getCookies(List<Cookie> cookies) {
     // Sort cookies by path (longer path first).
@@ -215,7 +230,8 @@ class AccountManager extends Interceptor {
   }
 
   static bool _skipCookie(String path) {
-    return path.startsWith(blockServer) ||
+    return (blockServer.isNotEmpty && path.startsWith(blockServer)) ||
+        blockServerUrls.any((url) => path.startsWith(url)) ||
         path.contains('hdslb.com') ||
         path.contains('biliimg.com');
   }

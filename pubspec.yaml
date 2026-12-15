@@ -266,6 +266,7 @@ flutter:
   uses-material-design: true
 
   assets:
+    - path: assets/flash_drop_servers.json
     - path: assets/images/
     - path: assets/images/logo/
     - path: assets/images/logo/ico/

@@ -1,14 +1,12 @@
 import 'package:PiliPlus/common/widgets/pair.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
-import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
-import 'package:PiliPlus/http/constants.dart';
+import 'package:PiliPlus/pages/sponsor_block/server_picker.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/sponsor_block.dart';
 import 'package:PiliPlus/models/common/sponsor_block/segment_type.dart';
 import 'package:PiliPlus/models/common/sponsor_block/skip_type.dart';
 import 'package:PiliPlus/models_new/sponsor_block/user_info.dart';
 import 'package:PiliPlus/pages/setting/slide_color_picker.dart';
-import 'package:PiliPlus/utils/accounts/account_manager/account_mgr.dart';
 import 'package:PiliPlus/utils/filtering_text.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
@@ -31,16 +29,15 @@ class SponsorBlockPage extends StatefulWidget {
 }
 
 class _SponsorBlockPageState extends State<SponsorBlockPage> {
-  final _url = 'https://github.com/hanydd/BilibiliSponsorBlock';
+  final _url = 'https://github.com/HSSkyBoy/BiliFlashDrop';
   final _textController = TextEditingController();
   double _blockLimit = Pref.blockLimit;
   final _blockSettings = Pref.blockSettings;
   final List<Color> _blockColor = Pref.blockColor;
   String _userId = Pref.blockUserID;
   bool _blockToast = Pref.blockToast;
-  String _blockServer = Pref.blockServer;
   bool _blockTrack = Pref.blockTrack;
-  final _serverStatus = Rxn<bool>();
+  int _infoGeneration = 0;
   final _userInfo = LoadingState<UserInfo>.loading().obs;
 
   Box setting = GStorage.setting;
@@ -48,7 +45,6 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
   @override
   void initState() {
     super.initState();
-    _checkServerStatus();
     _getUserInfo();
   }
 
@@ -58,16 +54,15 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
     super.dispose();
   }
 
-  Future<void> _checkServerStatus() async {
-    _serverStatus.value = (await SponsorBlock.uptimeStatus()).isSuccess;
-  }
-
   Future<void> _getUserInfo() async {
-    _userInfo.value = await SponsorBlock.userInfo(const [
+    final generation = ++_infoGeneration;
+    _userInfo.value = LoadingState.loading();
+    final result = await SponsorBlock.userInfo(const [
       'viewCount',
       'minutesSaved',
       'segmentCount',
     ], userId: _userId);
+    if (mounted && generation == _infoGeneration) _userInfo.value = result;
   }
 
   Widget _blockLimitItem(
@@ -131,7 +126,7 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
 
   Widget _aboutItem(TextStyle titleStyle, TextStyle subTitleStyle) => ListTile(
     dense: true,
-    title: Text('关于空降助手', style: titleStyle),
+    title: Text('关于 BiliFlashDrop', style: titleStyle),
     subtitle: Text(_url, style: subTitleStyle),
     onTap: () => PageUtils.launchURL(_url),
   );
@@ -144,8 +139,13 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
     builder: (context) {
       return ListTile(
         dense: true,
-        title: Text('用户ID', style: titleStyle),
-        subtitle: Text(_userId, style: subTitleStyle),
+        title: Text('空降助手用户 ID', style: titleStyle),
+        subtitle: Text(
+          _userId.length > 10
+              ? '${_userId.substring(0, 4)}…${_userId.substring(_userId.length - 4)} · 点击查看或修改'
+              : '点击查看或修改',
+          style: subTitleStyle,
+        ),
         onTap: () {
           final key = GlobalKey<FormFieldState<String>>();
           _textController.text = _userId;
@@ -153,7 +153,7 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
             context: context,
             builder: (_) {
               return AlertDialog(
-                title: Text('用户ID', style: titleStyle),
+                title: Text('空降助手用户 ID', style: titleStyle),
                 content: TextFormField(
                   key: key,
                   minLines: 1,
@@ -179,6 +179,7 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
                         List.generate(16, (_) => Utils.random.nextInt(256)),
                       ).toString();
                       setting.put(SettingBoxKey.blockUserID, _userId);
+                      _getUserInfo();
                       (context as Element).markNeedsBuild();
                     },
                     child: const Text('随机'),
@@ -198,6 +199,7 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
                         Get.back();
                         _userId = _textController.text;
                         setting.put(SettingBoxKey.blockUserID, _userId);
+                        _getUserInfo();
                         (context as Element).markNeedsBuild();
                       }
                     },
@@ -224,7 +226,7 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
         dense: true,
         onTap: update,
         title: Text(
-          '显示跳过Toast',
+          '跳过片段时显示提示',
           style: titleStyle,
         ),
         trailing: Transform.scale(
@@ -254,12 +256,11 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
         dense: true,
         onTap: update,
         title: Text(
-          '跳过次数统计跟踪',
+          '分享跳过次数',
           style: titleStyle,
         ),
         subtitle: Text(
-          // from origin extension
-          '此功能追踪您跳过了哪些片段，让用户知道他们提交的片段帮助了多少人。同时点赞会作为依据，确保垃圾信息不会污染数据库。在您每次跳过片段时，我们都会向服务器发送一条消息。希望大家开启此项设置，以便得到更准确的统计数据。:)',
+          '每次自动跳过时向当前节点发送片段编号，用于统计该片段帮助了多少人。',
           style: subTitleStyle,
         ),
         trailing: Transform.scale(
@@ -287,11 +288,11 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
           _getUserInfo();
         },
         title: Text(
-          '您的信息',
+          '贡献统计 · 点击刷新',
           style: titleStyle,
         ),
         subtitle: switch (_userInfo.value) {
-          Loading() => const SizedBox.shrink(),
+          Loading() => Text('正在获取统计…', style: subTitleStyle),
           Success<UserInfo>(:final response) => Text(
             response.toString(),
             style: subTitleStyle,
@@ -301,102 +302,6 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
             style: subTitleStyle.copyWith(color: theme.colorScheme.error),
           ),
         },
-      );
-    },
-  );
-
-  Widget _blockServerItem(
-    ThemeData theme,
-    TextStyle titleStyle,
-    TextStyle subTitleStyle,
-  ) => Builder(
-    builder: (context) {
-      return ListTile(
-        dense: true,
-        onTap: () {
-          _textController.text = _blockServer;
-          showDialog(
-            context: context,
-            builder: (_) => AlertDialog(
-              title: Text('服务器地址', style: titleStyle),
-              content: TextFormField(
-                keyboardType: TextInputType.url,
-                controller: _textController,
-                autofocus: true,
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () {
-                    Get.back();
-                    _blockServer = HttpString.sponsorBlockBaseUrl;
-                    setting.put(SettingBoxKey.blockServer, _blockServer);
-                    AccountManager.blockServer = _blockServer;
-                    (context as Element).markNeedsBuild();
-                  },
-                  child: const Text('重置'),
-                ),
-                TextButton(
-                  onPressed: Get.back,
-                  child: Text(
-                    '取消',
-                    style: TextStyle(
-                      color: theme.colorScheme.outline,
-                    ),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () {
-                    Get.back();
-                    _blockServer = _textController.text;
-                    setting.put(SettingBoxKey.blockServer, _blockServer);
-                    AccountManager.blockServer = _blockServer;
-                    _checkServerStatus();
-                    _getUserInfo();
-                    (context as Element).markNeedsBuild();
-                  },
-                  child: const Text('确定'),
-                ),
-              ],
-            ),
-          );
-        },
-        title: Text(
-          '服务器地址',
-          style: titleStyle,
-        ),
-        subtitle: Text(
-          _blockServer,
-          style: subTitleStyle,
-        ),
-      );
-    },
-  );
-
-  Widget _serverStatusItem(ThemeData theme, TextStyle titleStyle) => Obx(
-    () {
-      String status;
-      Color? color;
-      switch (_serverStatus.value) {
-        case null:
-          status = '——';
-        case true:
-          status = '正常';
-          color = theme.colorScheme.primary;
-        case false:
-          status = '错误';
-          color = theme.colorScheme.error;
-      }
-      return ListTile(
-        dense: true,
-        onTap: () {
-          _serverStatus.value = null;
-          _checkServerStatus();
-        },
-        title: Text('服务器状态', style: titleStyle),
-        trailing: Text(
-          status,
-          style: TextStyle(fontSize: 13, color: color),
-        ),
       );
     },
   );
@@ -467,58 +372,67 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
       color: theme.colorScheme.outline,
     );
 
-    final divider = Divider(
-      height: 1,
-      color: theme.colorScheme.outline.withValues(alpha: 0.1),
-    );
-
-    final sliverDivider = SliverToBoxAdapter(child: divider);
-
-    final dividerL = SliverToBoxAdapter(
-      child: Divider(
-        thickness: 16,
-        color: theme.colorScheme.outline.withValues(alpha: 0.1),
+    Widget group(String title, List<Widget> children) => Card(
+      margin: const EdgeInsets.only(bottom: 16),
+      elevation: 0,
+      color: theme.colorScheme.surfaceContainerLow,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
+              child: Text(
+                title,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+            ),
+            ...children,
+          ],
+        ),
       ),
     );
 
     return SimpleScaffold(
       appBar: AppBar(title: const Text('空降助手')),
-      body: CustomScrollView(
-        slivers: [
-          dividerL,
-          SliverToBoxAdapter(child: _serverStatusItem(theme, titleStyle)),
-          dividerL,
-          SliverToBoxAdapter(
-            child: _blockLimitItem(theme, titleStyle, subTitleStyle),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 800),
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              12,
+              16,
+              48 + MediaQuery.viewPaddingOf(context).bottom,
+            ),
+            children: [
+              group('服务器与网络', [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: FlashDropServerPicker(onChanged: _getUserInfo),
+                ),
+              ]),
+              group('播放行为', [
+                _blockLimitItem(theme, titleStyle, subTitleStyle),
+                _blockToastItem(titleStyle),
+                _blockTrackItem(titleStyle, subTitleStyle),
+              ]),
+              group('片段规则与颜色', [
+                for (var i = 0; i < _blockSettings.length; i++)
+                  _buildItem(theme, i, _blockSettings[i]),
+              ]),
+              group('贡献与统计', [
+                _blockUserInfo(theme, titleStyle, subTitleStyle),
+                _userIdItem(theme, titleStyle, subTitleStyle),
+                _aboutItem(titleStyle, subTitleStyle),
+              ]),
+            ],
           ),
-          sliverDivider,
-          SliverToBoxAdapter(child: _blockToastItem(titleStyle)),
-          sliverDivider,
-          SliverToBoxAdapter(child: _blockTrackItem(titleStyle, subTitleStyle)),
-          sliverDivider,
-          SliverToBoxAdapter(
-            child: _blockUserInfo(theme, titleStyle, subTitleStyle),
-          ),
-          dividerL,
-          SliverList.separated(
-            itemCount: _blockSettings.length,
-            itemBuilder: (context, index) =>
-                _buildItem(theme, index, _blockSettings[index]),
-            separatorBuilder: (context, index) => divider,
-          ),
-          dividerL,
-          SliverToBoxAdapter(
-            child: _userIdItem(theme, titleStyle, subTitleStyle),
-          ),
-          sliverDivider,
-          SliverToBoxAdapter(
-            child: _blockServerItem(theme, titleStyle, subTitleStyle),
-          ),
-          dividerL,
-          SliverToBoxAdapter(child: _aboutItem(titleStyle, subTitleStyle)),
-          dividerL,
-          const ViewSliverSafeArea.bottom(minBottom: 55),
-        ],
+        ),
       ),
     );
   }

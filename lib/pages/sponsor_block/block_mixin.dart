@@ -36,6 +36,7 @@ mixin BlockConfigMixin {
 }
 
 mixin BlockMixin on GetxController {
+  int _blockGeneration = 0;
   int? _lastBlockPos;
   BlockConfigMixin get blockConfig;
   StreamSubscription<Duration>? _blockListener;
@@ -64,8 +65,9 @@ mixin BlockMixin on GetxController {
     required int cid,
   }) async {
     resetBlock();
-
+    final generation = _blockGeneration;
     final result = await SponsorBlock.getSkipSegments(bvid: bvid, cid: cid);
+    if (isClosed || generation != _blockGeneration) return;
     switch (result) {
       case Success<List<SegmentItemModel>>(:final response):
         handleSBData(response);
@@ -77,12 +79,11 @@ mixin BlockMixin on GetxController {
     }
   }
 
-  Future<void> initSkip() async {
+  void initSkip() {
     if (isClosed) return;
     if (_segmentList.isNotEmpty) {
       _blockListener?.cancel();
-      await player?.stream.buffer.first;
-      if (isClosed) return;
+      // Cached playback may never emit another buffer event.
       _blockListener = player?.stream.position.listen(_onPosChanged);
     }
   }
@@ -134,43 +135,46 @@ mixin BlockMixin on GetxController {
 
     if (list.isNotEmpty) {
       try {
-        final duration = list.first.videoDuration ?? timeLength!;
+        final duration = list.first.videoDuration ?? timeLength ?? 0;
         // segmentList
-        _segmentList.addAll(
-          list
-              .where(
-                (item) =>
-                    blockConfig.enableList.contains(item.category) &&
-                    item.segment[1] >= item.segment[0],
-              )
-              .map(
-                (item) {
-                  final segmentModel = SegmentModel.fromItemModel(
-                    item,
-                    isBlock ? blockConfig : null,
-                  );
-                  if (segmentModel.segment == const (0, 0)) {
-                    videoLabel?.value +=
-                        '${videoLabel!.value.isNotEmpty ? '/' : ''}${segmentModel.segmentType.title}';
-                  }
+        final additions = list
+            .where(
+              (item) =>
+                  blockConfig.enableList.contains(item.category) &&
+                  item.segment.length == 2 &&
+                  item.segment[1] >= item.segment[0],
+            )
+            .map(
+              (item) {
+                final segmentModel = SegmentModel.fromItemModel(
+                  item,
+                  isBlock ? blockConfig : null,
+                );
+                if (segmentModel.segment == const (0, 0)) {
+                  videoLabel?.value +=
+                      '${videoLabel!.value.isNotEmpty ? '/' : ''}${segmentModel.segmentType.title}';
+                }
 
-                  return segmentModel;
-                },
-              ),
-        );
+                return segmentModel;
+              },
+            )
+            .toList();
+        _segmentList.addAll(additions);
 
         // _segmentProgressList
-        segmentProgressList.addAll(
-          _segmentList.map((e) {
-            double start = (e.segment.$1 / duration).clamp(0.0, 1.0);
-            double end = (e.segment.$2 / duration).clamp(0.0, 1.0);
-            return Segment(
-              start: start,
-              end: end,
-              color: blockConfig._getColor(e.segmentType),
-            );
-          }),
-        );
+        if (duration > 0) {
+          segmentProgressList.addAll(
+            additions.map((e) {
+              double start = (e.segment.$1 / duration).clamp(0.0, 1.0);
+              double end = (e.segment.$2 / duration).clamp(0.0, 1.0);
+              return Segment(
+                start: start,
+                end: end,
+                color: blockConfig._getColor(e.segmentType),
+              );
+            }),
+          );
+        }
 
         if (_blockListener == null && (autoPlay || preInitPlayer)) {
           initSkip();
@@ -233,8 +237,10 @@ mixin BlockMixin on GetxController {
   }
 
   Future<void> onSkip(SegmentModel item, {bool isSkip = true}) async {
+    final generation = _blockGeneration;
     try {
       await onSeek(Duration(milliseconds: item.segment.$2));
+      if (isClosed || generation != _blockGeneration) return;
       if (isSkip) {
         _skipToast(item);
       } else {
@@ -444,7 +450,22 @@ mixin BlockMixin on GetxController {
   }
 
   void resetBlock() {
+    _blockGeneration++;
     cancelBlockListener();
+    // Dismiss manual skip prompts for the previous part without removing
+    // unrelated player actions that share this animated list.
+    for (var i = listData.length - 1; i >= 0; i--) {
+      if (listData[i] is SegmentModel) {
+        listData.removeAt(i);
+        if (isClosed) continue;
+        listKey.currentState?.removeItem(
+          i,
+          (_, _) => const SizedBox.shrink(),
+          duration: Duration.zero,
+        );
+      }
+    }
+    if (listData.isEmpty) _stopSkipTimer();
     _lastBlockPos = null;
     videoLabel?.value = '';
     _segmentList.clear();

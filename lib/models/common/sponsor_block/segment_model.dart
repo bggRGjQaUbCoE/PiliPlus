@@ -27,7 +27,9 @@ class SegmentModel implements Comparable<SegmentModel> {
     if (config != null) {
       skipType = config.blockSettings[segmentType.index].second;
       if (skipType != SkipType.showOnly) {
-        if (segment.isEq || segment.length < config.blockLimit) {
+        if ((model.actionType != null && model.actionType != 'skip') ||
+            segment.isEq ||
+            segment.length < config.blockLimit) {
           skipType = SkipType.showOnly;
         }
       }

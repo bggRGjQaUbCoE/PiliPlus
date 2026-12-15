@@ -23,7 +23,7 @@ class SegmentItemModel {
 
   factory SegmentItemModel.fromJson(Map<String, dynamic> json) =>
       SegmentItemModel(
-        cid: json["cid"],
+        cid: json["cid"]?.toString(),
         category: json["category"],
         actionType: json["actionType"],
         segment: (json["segment"] as List)
@@ -65,7 +65,7 @@ class SegmentItemModel {
 
   factory SegmentItemModel.fromNormalizedJson(Map<String, dynamic> json) =>
       SegmentItemModel(
-        cid: json["cid"],
+        cid: json["cid"]?.toString(),
         category: json["category"],
         actionType: json["actionType"],
         segment: (json["segment"] as List).fromCast<int>(),

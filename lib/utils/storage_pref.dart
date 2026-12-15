@@ -342,10 +342,18 @@ abstract final class Pref {
   static bool get blockToast =>
       _setting.get(SettingBoxKey.blockToast, defaultValue: true);
 
-  static String get blockServer => _setting.get(
-    SettingBoxKey.blockServer,
-    defaultValue: HttpString.sponsorBlockBaseUrl,
-  );
+  static String get blockServer {
+    final saved = _setting.get(SettingBoxKey.blockServer);
+    if (saved is String &&
+        saved.isNotEmpty &&
+        !RegExp(
+          r'^https?://(www\.)?bsbsb\.top(/api)?/?$',
+          caseSensitive: false,
+        ).hasMatch(saved)) {
+      return saved;
+    }
+    return HttpString.sponsorBlockBaseUrl;
+  }
 
   static bool get blockTrack =>
       _setting.get(SettingBoxKey.blockTrack, defaultValue: !kDebugMode);

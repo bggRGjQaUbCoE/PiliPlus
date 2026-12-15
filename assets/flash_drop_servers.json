@@ -1,0 +1,229 @@
+{
+  "$schema": "https://raw.githubusercontent.com/BilibiliSponsorBlock/server_list/main/schema/server-list.schema.json",
+  "schemaVersion": 4,
+  "updatedAt": "2026-12-15",
+  "source": "https://raw.githubusercontent.com/BilibiliSponsorBlock/server_list/main/data/servers.json",
+  "servers": [
+    {
+      "owner": "BilibiliSponsorBlock",
+      "url": "https://bsb.prts.cc",
+      "upstreamUrl": "",
+      "role": "primary",
+      "region": "SG",
+      "mode": "read-write",
+      "ipStack": "All",
+      "provider": {
+        "name": "Re:BilibiliSponsorBlock",
+        "url": "https://t.me/ReBiliSponsorBlock"
+      }
+    },
+    {
+      "owner": "BilibiliSponsorBlock",
+      "url": "https://bsb.mugendaimewtype.com",
+      "upstreamUrl": "",
+      "role": "primary",
+      "region": "Cloudflare",
+      "mode": "read-write",
+      "ipStack": "All",
+      "provider": {
+        "name": "Re:BilibiliSponsorBlock",
+        "url": "https://t.me/ReBiliSponsorBlock"
+      }
+    },
+    {
+      "owner": "RAINighty",
+      "url": "https://120-25-171-215.sslip.io",
+      "upstreamUrl": "https://bsb.prts.cc",
+      "role": "mirror",
+      "region": "CN-GZ",
+      "mode": "upstream-first",
+      "ipStack": "IPv4",
+      "provider": {
+        "name": "RAINighty",
+        "url": ""
+      }
+    },
+    {
+      "owner": "nord-mirror-node",
+      "url": "https://bsb.958008.xyz",
+      "upstreamUrl": "https://bsb.prts.cc",
+      "role": "mirror",
+      "region": "Cloudflare",
+      "mode": "read-write",
+      "ipStack": "All",
+      "provider": {
+        "name": "",
+        "url": ""
+      }
+    },
+    {
+      "owner": "Nekoha149",
+      "url": "https://bsb.nekoha149.dpdns.org",
+      "upstreamUrl": "https://bsb.prts.cc",
+      "role": "mirror",
+      "region": "HK",
+      "mode": "read-write",
+      "ipStack": "IPv4",
+      "provider": {
+        "name": "Nekoha149",
+        "url": ""
+      }
+    },
+    {
+      "owner": "Pzufhegfe",
+      "url": "https://bsb.yqu.moe",
+      "upstreamUrl": "https://bsb.prts.cc",
+      "role": "mirror",
+      "region": "TW",
+      "mode": "read-write",
+      "ipStack": "IPv4",
+      "provider": {
+        "name": "Pzufhegfe",
+        "url": ""
+      }
+    },
+    {
+      "owner": "lanyi233",
+      "url": "https://bsb.9612306.xyz",
+      "upstreamUrl": "https://bsb.prts.cc",
+      "role": "mirror",
+      "region": "Cloudflare",
+      "mode": "upstream-first",
+      "ipStack": "All",
+      "provider": {
+        "name": "lanyi233",
+        "url": ""
+      }
+    },
+    {
+      "owner": "lanyi233",
+      "url": "https://eo.bsb.9612306.xyz",
+      "upstreamUrl": "https://bsb.prts.cc",
+      "role": "mirror",
+      "region": "EdgeOne",
+      "mode": "upstream-first",
+      "ipStack": "All",
+      "provider": {
+        "name": "lanyi233",
+        "url": ""
+      }
+    },
+    {
+      "owner": "HSSkyBoy",
+      "url": "https://bsb.nkbe.top",
+      "upstreamUrl": "https://bsb.prts.cc",
+      "role": "mirror",
+      "region": "TW",
+      "mode": "upstream-first",
+      "ipStack": "IPv6",
+      "provider": {
+        "name": "NkBe",
+        "url": "https://nkbe.top"
+      }
+    },
+    {
+      "owner": "JCdomt",
+      "url": "https://bili.vps-hz2-ali.wzjer.com",
+      "upstreamUrl": "https://bsb.prts.cc",
+      "role": "mirror",
+      "region": "CN",
+      "mode": "upstream-first",
+      "ipStack": "IPv4",
+      "provider": {
+        "name": "JCdomt",
+        "url": "https://bili.vps-hz2-ali.wzjer.com"
+      }
+    },
+    {
+      "owner": "ekishion",
+      "url": "https://bsb.0doo.dev",
+      "upstreamUrl": "https://bsb.prts.cc",
+      "role": "mirror",
+      "region": "HK",
+      "mode": "upstream-first",
+      "ipStack": "IPv4",
+      "provider": {
+        "name": "ekishion",
+        "url": "https://eki.ink"
+      }
+    },
+    {
+      "owner": "Nekoha149",
+      "url": "https://bsbvc.nekoha149.dpdns.org",
+      "upstreamUrl": "https://bsb.prts.cc",
+      "role": "mirror",
+      "region": "Vercel",
+      "mode": "read-write",
+      "ipStack": "IPv4",
+      "provider": {
+        "name": "Nekoha149",
+        "url": ""
+      }
+    },
+    {
+      "owner": "Summer-Tail",
+      "url": "https://bsb.konfan.cn",
+      "upstreamUrl": "https://bsb.prts.cc",
+      "role": "mirror",
+      "region": "CN",
+      "mode": "upstream-first",
+      "ipStack": "All",
+      "provider": {
+        "name": "Summer-Tail",
+        "url": "https://github.com/Summer-Tail"
+      }
+    },
+    {
+      "owner": "1molCu",
+      "url": "https://bsb.zengjt.com",
+      "upstreamUrl": "https://bsb.prts.cc",
+      "role": "mirror",
+      "region": "CN",
+      "mode": "upstream-first",
+      "ipStack": "All",
+      "provider": {
+        "name": "zengjt",
+        "url": ""
+      }
+    },
+    {
+      "owner": "cartethyia4396",
+      "url": "https://bsb.rhinelab.top",
+      "upstreamUrl": "https://bsb.prts.cc",
+      "role": "mirror",
+      "region": "Aliyun-ESA-Global",
+      "mode": "",
+      "ipStack": "All",
+      "provider": {
+        "name": "hsin",
+        "url": ""
+      }
+    },
+    {
+      "owner": "wufeng5702",
+      "url": "https://bsb.wufeng.site",
+      "upstreamUrl": "https://bsb.prts.cc",
+      "role": "mirror",
+      "region": "Cloudflare",
+      "mode": "upstream-first",
+      "ipStack": "All",
+      "provider": {
+        "name": "wufeng5702",
+        "url": ""
+      }
+    },
+    {
+      "owner": "magicdan3688",
+      "url": "https://bsb.cerha.cc.cd",
+      "upstreamUrl": "https://bsb.prts.cc",
+      "role": "mirror",
+      "region": "Cloudflare",
+      "mode": "upstream-first",
+      "ipStack": "All",
+      "provider": {
+        "name": "magicdan3688",
+        "url": "https://github.com/magicdan3688"
+      }
+    }
+  ]
+}

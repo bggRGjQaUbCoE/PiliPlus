@@ -1,4 +1,5 @@
-import 'package:PiliPlus/common/widgets/custom_icon.dart';
+import 'package:PiliPlus/common/widgets/icon/custom_icons.dart';
+import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/http/fav.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/user.dart';
@@ -30,6 +31,8 @@ import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
+typedef MineAction = ({IconData icon, String title, VoidCallback onTap});
+
 class MineController extends GetxController with AccountMixin {
   @override
   AccountService accountService = Get.find<AccountService>();
@@ -47,7 +50,7 @@ class MineController extends GetxController with AccountMixin {
   static RxBool anonymity =
       (Accounts.account.isNotEmpty && !Accounts.heartbeat.isLogin).obs;
 
-  late final list = <({IconData icon, String title, VoidCallback onTap})>[
+  late final list = <MineAction>[
     (
       icon: CustomIcons.folderDownloadOutline,
       title: '离线缓存',
@@ -181,13 +184,11 @@ class MineController extends GetxController with AccountMixin {
           );
           return ColoredBox(
             color: theme.colorScheme.secondaryContainer,
-            child: Padding(
-              padding: EdgeInsets.only(
-                top: 15,
-                left: 20,
-                right: 20,
-                bottom: MediaQuery.viewPaddingOf(context).bottom + 15,
-              ),
+            child: ViewSafeArea.bottom(
+              minTop: 15,
+              minLeft: 20,
+              minRight: 20,
+              minBottom: 15,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -255,13 +256,11 @@ class MineController extends GetxController with AccountMixin {
           final theme = Theme.of(context);
           return ColoredBox(
             color: theme.colorScheme.secondaryContainer,
-            child: Padding(
-              padding: EdgeInsets.only(
-                top: 15,
-                left: 20,
-                right: 20,
-                bottom: MediaQuery.viewPaddingOf(context).bottom + 15,
-              ),
+            child: ViewSafeArea.bottom(
+              minTop: 15,
+              minLeft: 20,
+              minRight: 20,
+              minBottom: 15,
               child: Row(
                 children: [
                   const Icon(MdiIcons.incognitoOff, size: 20),

@@ -1,0 +1,38 @@
+diff --git a/packages/flutter/lib/src/widgets/heroes.dart b/packages/flutter/lib/src/widgets/heroes.dart
+index 9e027220846..e9d87f24e01 100644
+--- a/packages/flutter/lib/src/widgets/heroes.dart
++++ b/packages/flutter/lib/src/widgets/heroes.dart
+@@ -1021,7 +1021,7 @@ class HeroController extends NavigatorObserver {
+               shuttleBuilder:
+                   toHero.widget.flightShuttleBuilder ??
+                   fromHero.widget.flightShuttleBuilder ??
+-                  _defaultHeroFlightShuttleBuilder,
++                  (flightContext, animation, flightDirection, fromHeroContext, toHeroContext) => _defaultHeroFlightShuttleBuilder(flightContext, animation, flightDirection, fromHeroContext, toHeroContext, toHero),
+               isUserGestureTransition: isUserGestureTransition,
+               isDiverted: existingFlight != null,
+             );
+@@ -1061,6 +1061,7 @@ class HeroController extends NavigatorObserver {
+     HeroFlightDirection flightDirection,
+     BuildContext fromHeroContext,
+     BuildContext toHeroContext,
++    _HeroState toHeroState,
+   ) {
+     final toHero = toHeroContext.widget as Hero;
+ 
+@@ -1076,6 +1077,7 @@ class HeroController extends NavigatorObserver {
+ 
+     return AnimatedBuilder(
+       animation: animation,
++      child: KeyedSubtree(key: toHeroState._key, child: toHero.child),
+       builder: (BuildContext context, Widget? child) {
+         return MediaQuery(
+           data: toMediaQueryData.copyWith(
+@@ -1083,7 +1085,7 @@ class HeroController extends NavigatorObserver {
+                 ? EdgeInsetsTween(begin: fromHeroPadding, end: toHeroPadding).evaluate(animation)
+                 : EdgeInsetsTween(begin: toHeroPadding, end: fromHeroPadding).evaluate(animation),
+           ),
+-          child: toHero.child,
++          child: child!,
+         );
+       },
+     );

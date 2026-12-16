@@ -5,6 +5,7 @@ import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -132,105 +133,109 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
     return switch (_loadingState) {
       Loading() => m3eLoading,
-      Success(:final response) => ListView(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewPaddingOf(context).bottom + 25,
-        ),
-        children: [
-          divider1,
-          _item(
-            title: '头像',
-            widget: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 5),
-              child: NetworkImgLayer(
-                width: 55,
-                height: 55,
-                type: .avatar,
-                src: response.face,
-              ),
-            ),
-            onTap: () => EasyThrottle.throttle(
-              'imagePicker',
-              const Duration(milliseconds: 500),
-              _pickImg,
-            ),
-          ),
-          divider,
-          _item(
-            title: '昵称',
-            text: response.name,
-            onTap: () {
-              if (response.coins! < 6) {
-                SmartDialog.showToast('硬币不足');
-              } else {
-                _editDialog(
-                  type: ProfileType.uname,
+      Success(:final response) => CustomScrollView(
+        slivers: [
+          ViewSliverSafeArea.bottom(
+            minBottom: 25,
+            sliver: SliverList.list(
+              children: [
+                divider1,
+                _item(
+                  title: '头像',
+                  widget: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 5),
+                    child: NetworkImgLayer(
+                      width: 55,
+                      height: 55,
+                      type: .avatar,
+                      src: response.face,
+                    ),
+                  ),
+                  onTap: () => EasyThrottle.throttle(
+                    'imagePicker',
+                    const Duration(milliseconds: 500),
+                    _pickImg,
+                  ),
+                ),
+                divider,
+                _item(
                   title: '昵称',
-                  text: response.name!,
-                );
-              }
-            },
-          ),
-          divider,
-          _item(
-            title: '性别',
-            text: _sex(response.sex!),
-            onTap: () => showDialog(
-              context: context,
-              builder: (context_) => _sexDialog(response.sex!),
+                  text: response.name,
+                  onTap: () {
+                    if (response.coins! < 6) {
+                      SmartDialog.showToast('硬币不足');
+                    } else {
+                      _editDialog(
+                        type: ProfileType.uname,
+                        title: '昵称',
+                        text: response.name!,
+                      );
+                    }
+                  },
+                ),
+                divider,
+                _item(
+                  title: '性别',
+                  text: _sex(response.sex!),
+                  onTap: () => showDialog(
+                    context: context,
+                    builder: (context_) => _sexDialog(response.sex!),
+                  ),
+                ),
+                divider,
+                _item(
+                  title: '出生年月',
+                  text: response.birthday,
+                  onTap: () =>
+                      showDatePicker(
+                        context: context,
+                        initialDate: DateTime.parse(response.birthday!),
+                        firstDate: DateTime(0001, 1, 1),
+                        lastDate: DateTime.now(),
+                      ).then((res) {
+                        if (res != null) {
+                          _update(
+                            type: ProfileType.birthday,
+                            datum: DateFormatUtils.longFormat.format(res),
+                          );
+                        }
+                      }),
+                ),
+                divider,
+                _item(
+                  title: '个性签名',
+                  text: response.sign,
+                  onTap: () => _editDialog(
+                    type: ProfileType.sign,
+                    title: '个性签名',
+                    text: response.sign ?? '',
+                  ),
+                ),
+                divider1,
+                _item(
+                  title: '头像挂件',
+                  onTap: () => PageUtils.inAppWebview(
+                    'https://www.bilibili.com/h5/mall/pendant/home',
+                  ),
+                ),
+                divider1,
+                _item(
+                  title: 'UID',
+                  needIcon: false,
+                  text: response.mid.toString(),
+                  onTap: () => Utils.copyText(response.mid.toString()),
+                ),
+                divider1,
+                _item(
+                  title: '哔哩哔哩认证',
+                  onTap: () => PageUtils.inAppWebview(
+                    'https://account.bilibili.com/official/mobile/home',
+                  ),
+                ),
+                divider1,
+              ],
             ),
           ),
-          divider,
-          _item(
-            title: '出生年月',
-            text: response.birthday,
-            onTap: () =>
-                showDatePicker(
-                  context: context,
-                  initialDate: DateTime.parse(response.birthday!),
-                  firstDate: DateTime(0001, 1, 1),
-                  lastDate: DateTime.now(),
-                ).then((res) {
-                  if (res != null) {
-                    _update(
-                      type: ProfileType.birthday,
-                      datum: DateFormatUtils.longFormat.format(res),
-                    );
-                  }
-                }),
-          ),
-          divider,
-          _item(
-            title: '个性签名',
-            text: response.sign,
-            onTap: () => _editDialog(
-              type: ProfileType.sign,
-              title: '个性签名',
-              text: response.sign ?? '',
-            ),
-          ),
-          divider1,
-          _item(
-            title: '头像挂件',
-            onTap: () => PageUtils.inAppWebview(
-              'https://www.bilibili.com/h5/mall/pendant/home',
-            ),
-          ),
-          divider1,
-          _item(
-            title: 'UID',
-            needIcon: false,
-            text: response.mid.toString(),
-            onTap: () => Utils.copyText(response.mid.toString()),
-          ),
-          divider1,
-          _item(
-            title: '哔哩哔哩认证',
-            onTap: () => PageUtils.inAppWebview(
-              'https://account.bilibili.com/official/mobile/home',
-            ),
-          ),
-          divider1,
         ],
       ),
       Error(:final errMsg) => scrollErrorWidget(

@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/common/widgets/view_safe_area.dart';
+import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:collection/collection.dart';
@@ -67,10 +69,10 @@ class _SetDisplayModeState extends State<SetDisplayMode> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding:
-                MediaQuery.viewPaddingOf(context).copyWith(top: 0, bottom: 0) +
-                const EdgeInsets.only(left: 25, top: 10, bottom: 5),
+          ViewSafeArea.horizontal(
+            minTop: 10,
+            minLeft: 25,
+            minBottom: 5,
             child: Text(
               '没有生效？重启app试试',
               style: TextStyle(color: Theme.of(context).colorScheme.outline),
@@ -84,20 +86,23 @@ class _SetDisplayModeState extends State<SetDisplayMode> {
                 );
               },
               groupValue: preferred,
-              child: ListView.builder(
-                itemCount: modes.length,
-                padding: .only(
-                  bottom: MediaQuery.viewPaddingOf(context).bottom,
-                ),
-                itemBuilder: (context, index) {
-                  final DisplayMode mode = modes[index];
-                  return RadioListTile<DisplayMode>(
-                    value: mode,
-                    title: mode == DisplayMode.auto
-                        ? const Text('自动')
-                        : Text('$mode${mode == active ? '  [系统]' : ''}'),
-                  );
-                },
+              child: CustomScrollView(
+                slivers: [
+                  ViewSliverSafeArea.bottom(
+                    sliver: SliverList.builder(
+                      itemCount: modes.length,
+                      itemBuilder: (context, index) {
+                        final DisplayMode mode = modes[index];
+                        return RadioListTile<DisplayMode>(
+                          value: mode,
+                          title: mode == DisplayMode.auto
+                              ? const Text('自动')
+                              : Text('$mode${mode == active ? '  [系统]' : ''}'),
+                        );
+                      },
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

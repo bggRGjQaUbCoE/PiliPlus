@@ -5,6 +5,8 @@ import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/common/widgets/view_safe_area.dart';
+import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/http/fav.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/fav_order_type.dart';
@@ -49,12 +51,9 @@ class _FavDetailPageState extends State<FavDetailPage>
     );
   }
 
-  late EdgeInsets padding;
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    padding = MediaQuery.viewPaddingOf(context);
     return Obx(
       () {
         final enableMultiSelect = controller.enableMultiSelect.value;
@@ -66,38 +65,12 @@ class _FavDetailPageState extends State<FavDetailPage>
             }
           },
           child: SimpleScaffold(
-            fab: Padding(
-              padding: .only(
-                right: kFloatingActionButtonMargin + padding.right,
-                bottom: kFloatingActionButtonMargin + padding.bottom,
-              ),
+            fab: ViewSafeArea.fab(
+              minRight: kFloatingActionButtonMargin,
+              minBottom: kFloatingActionButtonMargin,
               child: Obx(
                 () => controller.folderInfo.value.mediaCount > 0
-                    ? AnimatedSlide(
-                        offset: controller.isPlayAll.value
-                            ? Offset.zero
-                            : const Offset(0.75, 0),
-                        duration: const Duration(milliseconds: 120),
-                        child: GestureDetector(
-                          onHorizontalDragDown: (details) =>
-                              controller.dx = details.localPosition.dx,
-                          onHorizontalDragStart: (details) =>
-                              controller.setIsPlayAll(
-                                details.localPosition.dx < controller.dx,
-                              ),
-                          child: FloatingActionButton.extended(
-                            onPressed: () {
-                              if (controller.isPlayAll.value) {
-                                controller.toViewPlayAll();
-                              } else {
-                                controller.setIsPlayAll(true);
-                              }
-                            },
-                            label: const Text('播放全部'),
-                            icon: const Icon(Icons.playlist_play),
-                          ),
-                        ),
-                      )
+                    ? controller.playAllBtn(controller.toViewPlayAll)
                     : const SizedBox.shrink(),
               ),
             ),
@@ -108,12 +81,8 @@ class _FavDetailPageState extends State<FavDetailPage>
                 controller: controller.scrollController,
                 slivers: [
                   _buildHeader(enableMultiSelect, theme),
-                  SliverPadding(
-                    padding: EdgeInsets.only(
-                      left: padding.left,
-                      right: padding.right,
-                      bottom: padding.bottom + 100,
-                    ),
+                  ViewSliverSafeArea.horizontal(
+                    bottom: true,
                     sliver: Obx(
                       () => _buildBody(
                         enableMultiSelect,
@@ -361,13 +330,13 @@ class _FavDetailPageState extends State<FavDetailPage>
       color: theme.colorScheme.outline,
     );
     return FlexibleSpaceBar(
-      background: Padding(
-        padding: EdgeInsets.only(
-          top: kToolbarHeight + padding.top + 10,
-          left: 12 + padding.left,
-          right: 12,
-          bottom: 7,
-        ),
+      background: ViewSafeArea.only(
+        top: true,
+        left: true,
+        minTop: kToolbarHeight + 10,
+        minLeft: 12,
+        minRight: 12,
+        minBottom: 7,
         child: SizedBox(
           height: 110,
           child: Obx(

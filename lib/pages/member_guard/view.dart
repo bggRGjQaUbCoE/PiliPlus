@@ -63,7 +63,7 @@ class _MemberGuardState extends State<MemberGuard> {
         onRefresh: _controller.onRefresh,
         child: CustomScrollView(
           slivers: [
-            ViewSliverSafeArea(
+            ViewSliverSafeArea.all(
               sliver: Obx(() => _buildBody(_controller.loadingState.value)),
             ),
           ],
@@ -190,7 +190,7 @@ class _MemberGuardState extends State<MemberGuard> {
           width: pendentSize,
           height: pendentSize,
           src: BiliUtils.liveGuardPendant(guardLevel),
-          getPlaceHolder: () => const SizedBox.shrink(),
+          placeHolder: () => null,
         ),
       ],
     );

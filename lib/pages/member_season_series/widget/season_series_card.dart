@@ -34,34 +34,25 @@ class SeasonSeriesCard extends StatelessWidget {
             vertical: 5,
           ),
           child: Row(
+            spacing: 10,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              AspectRatio(
-                aspectRatio: Style.aspectRatio,
-                child: LayoutBuilder(
-                  builder: (BuildContext context, BoxConstraints boxConstraints) {
-                    final double maxWidth = boxConstraints.maxWidth;
-                    final double maxHeight = boxConstraints.maxHeight;
-                    return Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        NetworkImgLayer(
-                          src: item.meta!.cover,
-                          width: maxWidth,
-                          height: maxHeight,
-                        ),
-                        PBadge(
-                          text:
-                              '${item.meta!.seasonId != null ? '合集' : '列表'}: ${item.meta!.total}',
-                          bottom: 6.0,
-                          right: 6.0,
-                        ),
-                      ],
-                    );
-                  },
-                ),
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  NetworkImgLayer(
+                    width: 160,
+                    height: 100,
+                    src: item.meta!.cover,
+                  ),
+                  PBadge(
+                    text:
+                        '${item.meta!.seasonId != null ? '合集' : '列表'}: ${item.meta!.total}',
+                    bottom: 6.0,
+                    right: 6.0,
+                  ),
+                ],
               ),
-              const SizedBox(width: 10),
               content(context),
             ],
           ),

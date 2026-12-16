@@ -20,8 +20,8 @@ publish_to: "none" # Remove this line if you wish to publish to pub.dev
 version: 2.2.1+1
 
 environment:
-  sdk: ">=3.13.0"
-  flutter: 3.47.9
+  sdk: ">=3.14.0"
+  flutter: 3.50.3
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions
@@ -120,7 +120,7 @@ dependencies:
   hive_ce: ^2.19.3
   html: ^0.15.4
   http2: ^2.3.1
-  image_cropper: ^13.0.0
+  image_cropper: ^14.0.0
   image_picker: ^1.1.2
   intl: ^0.20.2
   jni: ^1.0.0
@@ -138,7 +138,7 @@ dependencies:
   media_kit_libs_video: 1.0.5
   media_kit_video: 1.2.5
   mime: ^2.0.0
-  nativeapi: ^0.5.2
+  nativeapi: ^0.6.3
   native_device_orientation:
     git:
       url: https://github.com/bggRGjQaUbCoE/flutter_native_device_orientation.git
@@ -151,12 +151,16 @@ dependencies:
   permission_handler_android: ^14.0.0
   permission_handler_apple: ^9.4.7
   permission_handler_platform_interface: ^4.4.0
+  piliplus_share:
+    git:
+      url: https://github.com/bggRGjQaUbCoE/piliplus_share.git
+      ref: main
   pretty_qr_code: ^3.3.0
   protobuf: ^6.0.0
   re_highlight: ^0.0.3
   saver_gallery: ^5.0.2
   screen_brightness_platform_interface: ^2.1.0
-  screen_retriever: ^0.3.0
+  screen_retriever: ^0.4.2
   share_plus: ^13.1.0
   stream_transform: ^2.1.1
   super_sliver_list:
@@ -164,7 +168,7 @@ dependencies:
       url: https://github.com/bggRGjQaUbCoE/super_sliver_list.git
       ref: mod
   synchronized: ^3.3.0
-  tray_manager: ^0.8.0
+  tray_manager: ^0.9.2
   url_launcher: ^6.3.1
   uuid: ^4.5.1
   vector_math: ^2.2.0
@@ -177,7 +181,7 @@ dependencies:
   webview_all_linux: ^1.4.9
   webview_platform_interface: ^1.4.9
   win32: ^6.3.0
-  window_manager: ^0.6.0
+  window_manager: ^0.7.2
 
 dependency_overrides:
   flutter_inappwebview_android:

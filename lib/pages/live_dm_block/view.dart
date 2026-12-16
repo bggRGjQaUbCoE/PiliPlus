@@ -3,6 +3,7 @@ import 'package:PiliPlus/common/widgets/keep_alive_wrapper.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
+import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/models_new/live/live_info_by_user/shield_user_list.dart';
 import 'package:PiliPlus/pages/live_dm_block/controller.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
@@ -24,11 +25,9 @@ class _LiveDmBlockPageState extends State<LiveDmBlockPage> {
     LiveDmBlockController(),
     tag: Utils.generateRandomString(8),
   );
-  late EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) {
-    padding = MediaQuery.viewPaddingOf(context);
     Widget tabBar = TabBar(
       controller: _controller.tabController,
       tabs: const [
@@ -52,8 +51,7 @@ class _LiveDmBlockPageState extends State<LiveDmBlockPage> {
 
     return SimpleScaffold(
       appBar: AppBar(title: const Text('弹幕屏蔽')),
-      body: Padding(
-        padding: .only(left: padding.left, right: padding.right),
+      body: ViewSafeArea.horizontal(
         child: Column(
           children: [
             tabBar,
@@ -61,11 +59,9 @@ class _LiveDmBlockPageState extends State<LiveDmBlockPage> {
           ],
         ),
       ),
-      fab: Padding(
-        padding: .only(
-          right: kFloatingActionButtonMargin + padding.right,
-          bottom: kFloatingActionButtonMargin + padding.bottom,
-        ),
+      fab: ViewSafeArea.fab(
+        minRight: kFloatingActionButtonMargin,
+        minBottom: kFloatingActionButtonMargin,
         child: FloatingActionButton(
           tooltip: '添加',
           onPressed: _addShieldKeyword,
@@ -80,27 +76,26 @@ class _LiveDmBlockPageState extends State<LiveDmBlockPage> {
       return scrollableError;
     }
     return SingleChildScrollView(
-      padding: EdgeInsets.only(
-        top: 12,
-        left: 12,
-        right: 12,
-        bottom: padding.bottom + 100,
-      ),
-      child: Wrap(
-        spacing: 12,
-        runSpacing: 12,
-        children: list.mapIndexed(
-          (i, e) {
-            return SearchText(
-              text: e is ShieldUserList ? e.uname : e as String,
-              onTap: (value) => showConfirmDialog(
-                context: context,
-                title: const Text('确定删除该规则？'),
-                onConfirm: () => _controller.onRemove(i, e),
-              ),
-            );
-          },
-        ).toList(),
+      child: ViewSafeArea.bottom(
+        minTop: 12,
+        minLeft: 12,
+        minRight: 12,
+        child: Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: list.mapIndexed(
+            (i, e) {
+              return SearchText(
+                text: e is ShieldUserList ? e.uname : e as String,
+                onTap: (value) => showConfirmDialog(
+                  context: context,
+                  title: const Text('确定删除该规则？'),
+                  onConfirm: () => _controller.onRemove(i, e),
+                ),
+              );
+            },
+          ).toList(),
+        ),
       ),
     );
   }

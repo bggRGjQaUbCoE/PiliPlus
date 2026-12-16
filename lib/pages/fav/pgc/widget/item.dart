@@ -57,45 +57,37 @@ class FavPgcItem extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  AspectRatio(
-                    aspectRatio: Style.aspectRatio3x4,
-                    child: LayoutBuilder(
-                      builder: (context, boxConstraints) {
-                        return Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            NetworkImgLayer(
-                              src: item.cover,
-                              width: boxConstraints.maxWidth,
-                              height: boxConstraints.maxHeight,
-                              borderRadius: const BorderRadius.all(
-                                Radius.circular(4),
-                              ),
-                            ),
-                            PBadge(
-                              right: 4,
-                              top: 4,
-                              text: item.badge,
-                              size: PBadgeSize.small,
-                              fontSize: 10,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 2,
-                                vertical: 1,
-                              ),
-                            ),
-                            Positioned.fill(
-                              child: selectMask(
-                                colorScheme,
-                                item.checked,
-                                borderRadius: const BorderRadius.all(
-                                  Radius.circular(4),
-                                ),
-                              ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      AspectRatio(
+                        aspectRatio: Style.aspectRatio3x4,
+                        child: NetworkImgLayer.adaptive(
+                          src: item.cover,
+                          borderRadius: const .all(.circular(4)),
+                        ),
+                      ),
+                      PBadge(
+                        right: 4,
+                        top: 4,
+                        text: item.badge,
+                        size: PBadgeSize.small,
+                        fontSize: 10,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 2,
+                          vertical: 1,
+                        ),
+                      ),
+                      Positioned.fill(
+                        child: selectMask(
+                          colorScheme,
+                          item.checked,
+                          borderRadius: const BorderRadius.all(
+                            Radius.circular(4),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(width: 10),
                   Expanded(

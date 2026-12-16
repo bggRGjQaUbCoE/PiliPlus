@@ -66,34 +66,27 @@ class ReplySearchItem extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              AspectRatio(
-                aspectRatio: Style.aspectRatio,
-                child: LayoutBuilder(
-                  builder: (context, boxConstraints) {
-                    return Stack(
-                      children: [
-                        NetworkImgLayer(
-                          src: cover,
-                          width: boxConstraints.maxWidth,
-                          height: boxConstraints.maxHeight,
-                        ),
-                        if (category != null)
-                          PBadge(
-                            right: 6,
-                            top: 6,
-                            text: category,
-                          ),
-                        if (duration != null)
-                          PBadge(
-                            right: 6,
-                            bottom: 6,
-                            text: DurationUtils.formatDuration(duration),
-                            type: PBadgeType.gray,
-                          ),
-                      ],
-                    );
-                  },
-                ),
+              Stack(
+                children: [
+                  NetworkImgLayer(
+                    width: 160,
+                    height: 100,
+                    src: cover,
+                  ),
+                  if (category != null)
+                    PBadge(
+                      right: 6,
+                      top: 6,
+                      text: category,
+                    ),
+                  if (duration != null)
+                    PBadge(
+                      right: 6,
+                      bottom: 6,
+                      text: DurationUtils.formatDuration(duration),
+                      type: PBadgeType.gray,
+                    ),
+                ],
               ),
               const SizedBox(width: 10),
               Expanded(

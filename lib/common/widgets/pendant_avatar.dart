@@ -65,7 +65,7 @@ class PendantAvatar extends StatelessWidget {
             width: pendantSize,
             height: pendantSize,
             src: pendantImage,
-            getPlaceHolder: () => const SizedBox.shrink(),
+            placeHolder: () => null,
           ),
         ),
       );

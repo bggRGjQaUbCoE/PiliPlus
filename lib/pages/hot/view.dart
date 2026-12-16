@@ -88,7 +88,9 @@ class _HotPageState extends State<HotPage>
                             Get.to(
                               SimpleScaffold(
                                 appBar: AppBar(title: const Text('排行榜')),
-                                body: const ViewSafeArea(child: RankPage()),
+                                body: const ViewSafeArea.horizontal(
+                                  child: RankPage(),
+                                ),
                               ),
                             );
                           }

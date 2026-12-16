@@ -3,6 +3,7 @@ import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_insets_safe_area.dart';
+import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/grpc/bilibili/app/im/v1.pb.dart'
     show KeywordBlockingItem;
 import 'package:PiliPlus/http/loading_state.dart';
@@ -94,12 +95,10 @@ class _WhisperBlockPageState extends State<WhisperBlockPage> {
                       ),
                     ),
                   ),
-                  Padding(
-                    padding: EdgeInsets.only(
-                      left: 25,
-                      right: 25,
-                      bottom: MediaQuery.viewPaddingOf(context).bottom + 10,
-                    ),
+                  ViewSafeArea.bottom(
+                    minLeft: 25,
+                    minRight: 25,
+                    minBottom: 10,
                     child: FilledButton.tonal(
                       onPressed: _onAdd,
                       child: const Row(

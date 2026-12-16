@@ -60,35 +60,26 @@ class HistoryItem extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  AspectRatio(
-                    aspectRatio: Style.aspectRatio,
-                    child: LayoutBuilder(
-                      builder: (context, boxConstraints) {
-                        double maxWidth = boxConstraints.maxWidth;
-                        double maxHeight = boxConstraints.maxHeight;
-                        return Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            NetworkImgLayer(
-                              src: item.cover?.isNotEmpty == true
-                                  ? item.cover
-                                  : item.covers?.firstOrNull ?? '',
-                              width: maxWidth,
-                              height: maxHeight,
-                            ),
-                            ?item.label,
-                            if (hasDuration)
-                              ...item.progressIndicator(theme.colorScheme),
-                            Positioned.fill(
-                              child: selectMask(
-                                theme.colorScheme,
-                                item.checked,
-                              ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      NetworkImgLayer(
+                        width: 160,
+                        height: 100,
+                        src: item.cover?.isNotEmpty == true
+                            ? item.cover
+                            : item.covers?.firstOrNull ?? '',
+                      ),
+                      ?item.label,
+                      if (hasDuration)
+                        ...item.progressIndicator(theme.colorScheme),
+                      Positioned.fill(
+                        child: selectMask(
+                          theme.colorScheme,
+                          item.checked,
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(width: 10),
                   content(theme),

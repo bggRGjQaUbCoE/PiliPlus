@@ -151,7 +151,7 @@ abstract class CommonRichTextPubPageState<T extends CommonRichTextPubPage>
                   imageUrl: ImageUtils.thumbnailUrl(e.url!),
                   height: height,
                   filterQuality: .low,
-                  memCacheHeight: height.cacheSize(context),
+                  isCacheWidth: false,
                   fadeInDuration: .zero,
                   fadeOutDuration: .zero,
                   placeholder: (_, _) => const SizedBox(width: 42),

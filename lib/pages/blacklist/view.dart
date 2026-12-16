@@ -8,6 +8,7 @@ import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart';
 import 'package:PiliPlus/common/widgets/sliver_wrap.dart';
+import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/enum_with_label.dart';
@@ -44,7 +45,6 @@ class _BlackListPageState extends State<BlackListPage>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
   final _blackListController = Get.put(BlackListController());
-  late EdgeInsets padding;
 
   @override
   void initState() {
@@ -53,12 +53,6 @@ class _BlackListPageState extends State<BlackListPage>
       length: _BlockType.values.length,
       vsync: this,
     );
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    padding = MediaQuery.viewPaddingOf(context);
   }
 
   @override
@@ -102,7 +96,7 @@ class _BlackListPageState extends State<BlackListPage>
         key: const PageStorageKey(_BlockType.online),
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          ViewSliverSafeArea(
+          ViewSliverSafeArea.all(
             sliver: Obx(
               () => _buildBody(_blackListController.loadingState.value),
             ),
@@ -167,11 +161,9 @@ class _BlackListPageState extends State<BlackListPage>
 
   Widget get _local {
     return ScaffoldLayout(
-      fab: Padding(
-        padding: .only(
-          right: kFloatingActionButtonMargin + padding.right,
-          bottom: kFloatingActionButtonMargin + padding.bottom,
-        ),
+      fab: ViewSafeArea.fab(
+        minRight: kFloatingActionButtonMargin,
+        minBottom: kFloatingActionButtonMargin,
         child: Column(
           spacing: kFloatingActionButtonMargin,
           mainAxisSize: .min,
@@ -193,8 +185,8 @@ class _BlackListPageState extends State<BlackListPage>
         key: const PageStorageKey(_BlockType.local),
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          ViewSliverSafeArea(
-            bottom: 180,
+          ViewSliverSafeArea.all(
+            minBottom: 180,
             sliver: SliverPadding(
               padding: const .fromLTRB(12, 12, 12, 0),
               sliver: SliverFixedWrap(

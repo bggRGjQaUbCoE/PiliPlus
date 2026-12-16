@@ -1,7 +1,6 @@
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/widgets/image_viewer/hero.dart';
 import 'package:PiliPlus/models/common/image_preview_type.dart';
-import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:cached_network_image_ce/cached_network_image.dart';
@@ -10,13 +9,14 @@ import 'package:flutter_html/flutter_html.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:material_ui/material_ui.dart';
 
+final _heightRegex = RegExp(r'max-height:(\d+)px');
+
 Widget htmlRender({
   required BuildContext context,
   dom.Element? element,
   String? html,
   int? imgCount,
   List<String>? imgList,
-  required double maxWidth,
 }) {
   // if (kDebugMode) debugPrint('htmlRender');
   final extensions = [
@@ -37,21 +37,29 @@ Widget htmlRender({
           }
 
           String? clazz = attributes['class'];
-          String? height = RegExp(
-            r'max-height:(\d+)px',
-          ).firstMatch('${attributes['style']}')?.group(1);
+          String? height = _heightRegex
+              .firstMatch('${attributes['style']}')
+              ?.group(1);
           if (clazz?.contains('cut-off') == true || height != null) {
             return CachedNetworkImage(
-              width: maxWidth,
               gaplessPlayback: true,
-              memCacheWidth: maxWidth.cacheSize(context),
               height: height != null ? double.parse(height) : null,
               imageUrl: ImageUtils.thumbnailUrl(imgUrl),
-              fit: BoxFit.contain,
-              placeholder: (_, _) => const SizedBox.shrink(),
+              fit: .contain,
             );
           }
-          final width = isEmote ? 22.0 : maxWidth;
+          if (isEmote) {
+            const size = 22.0;
+            return CachedNetworkImage(
+              width: size,
+              height: size,
+              gaplessPlayback: true,
+              imageUrl: ImageUtils.thumbnailUrl(imgUrl, quality: 60),
+              fadeInDuration: const Duration(milliseconds: 120),
+              fadeOutDuration: const Duration(milliseconds: 120),
+              placeholder: (context, url) => Image.asset(Assets.loading),
+            );
+          }
           return GestureDetector(
             onTap: () => PageUtils.imageView(
               imgList: [SourceModel(url: imgUrl)],
@@ -60,11 +68,8 @@ Widget htmlRender({
             child: fromHero(
               tag: imgUrl,
               child: CachedNetworkImage(
-                width: width,
                 gaplessPlayback: true,
-                height: isEmote ? 22.0 : null,
-                memCacheWidth: width.cacheSize(context),
-                imageUrl: ImageUtils.thumbnailUrl(imgUrl, 60),
+                imageUrl: ImageUtils.thumbnailUrl(imgUrl, quality: 60),
                 fadeInDuration: const Duration(milliseconds: 120),
                 fadeOutDuration: const Duration(milliseconds: 120),
                 placeholder: (context, url) => Image.asset(Assets.loading),
@@ -81,50 +86,50 @@ Widget htmlRender({
   final style = {
     'html': Style(
       fontSize: FontSize(16),
-      lineHeight: LineHeight.percent(160),
+      lineHeight: .percent(160),
       letterSpacing: 0.3,
     ),
-    'body': Style(margin: Margins.zero, padding: HtmlPaddings.zero),
+    'body': Style(margin: .zero, padding: .zero),
     'a': Style(
-      color: Theme.of(context).colorScheme.primary,
-      textDecoration: TextDecoration.none,
+      color: ColorScheme.of(context).primary,
+      textDecoration: .none,
     ),
     'br': Style(
-      lineHeight: LineHeight.percent(-1),
+      lineHeight: .percent(-1),
     ),
     'p': Style(
-      margin: Margins.only(bottom: 4),
+      margin: .only(bottom: 4),
     ),
     'span': Style(
-      fontSize: FontSize.large,
+      fontSize: .large,
       height: Height(1.8),
     ),
-    'div': Style(height: Height.auto()),
+    'div': Style(height: .auto()),
     'li > p': Style(
-      display: Display.inline,
+      display: .inline,
     ),
     'li': Style(
-      padding: HtmlPaddings.only(bottom: 4),
-      textAlign: TextAlign.justify,
+      padding: .only(bottom: 4),
+      textAlign: .justify,
     ),
-    'img': Style(margin: Margins.only(top: 4, bottom: 4)),
+    'img': Style(margin: .only(top: 4, bottom: 4)),
     'h1,h2': Style(
-      fontSize: FontSize.xLarge,
-      fontWeight: FontWeight.bold,
-      margin: Margins.only(bottom: 8),
+      fontSize: .xLarge,
+      fontWeight: .bold,
+      margin: .only(bottom: 8),
     ),
     'h3,h4,h5': Style(
       fontSize: FontSize(16),
-      fontWeight: FontWeight.bold,
-      margin: Margins.only(bottom: 4),
+      fontWeight: .bold,
+      margin: .only(bottom: 4),
     ),
     'figcaption': Style(
-      fontSize: FontSize.large,
-      textAlign: TextAlign.center,
+      fontSize: .large,
+      textAlign: .center,
     ),
-    'strong': Style(fontWeight: FontWeight.bold),
+    'strong': Style(fontWeight: .bold),
     'figure': Style(
-      margin: Margins.zero,
+      margin: .zero,
     ),
   };
   return element != null

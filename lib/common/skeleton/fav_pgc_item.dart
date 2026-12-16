@@ -19,17 +19,11 @@ class FavPgcItemSkeleton extends StatelessWidget {
           children: [
             AspectRatio(
               aspectRatio: 3 / 4,
-              child: LayoutBuilder(
-                builder: (context, boxConstraints) {
-                  return Container(
-                    decoration: BoxDecoration(
-                      color: color,
-                      borderRadius: const BorderRadius.all(Radius.circular(4)),
-                    ),
-                    width: boxConstraints.maxWidth,
-                    height: boxConstraints.maxHeight,
-                  );
-                },
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: const BorderRadius.all(Radius.circular(4)),
+                ),
               ),
             ),
             const SizedBox(width: 10),

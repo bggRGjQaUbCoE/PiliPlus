@@ -37,17 +37,10 @@ class ArticleListItem extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (item.imageUrls?.isNotEmpty == true)
-                AspectRatio(
-                  aspectRatio: Style.aspectRatio,
-                  child: LayoutBuilder(
-                    builder: (context, boxConstraints) {
-                      return NetworkImgLayer(
-                        src: item.imageUrls!.first,
-                        width: boxConstraints.maxWidth,
-                        height: boxConstraints.maxHeight,
-                      );
-                    },
-                  ),
+                NetworkImgLayer(
+                  width: 160,
+                  height: 100,
+                  src: item.imageUrls!.first,
                 ),
               Expanded(
                 child: Column(

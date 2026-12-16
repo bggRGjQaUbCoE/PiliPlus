@@ -3,6 +3,7 @@ import 'package:PiliPlus/common/widgets/button/more_btn.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
     show platformAlwaysClampingPhysics;
+import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/space/space/data.dart';
 import 'package:PiliPlus/models_new/space/space/tab2.dart';
@@ -54,14 +55,12 @@ class _MemberHomeState extends State<MemberHome>
   late final isOwner = setting != null;
   late final _ctr = Get.find<MemberController>(tag: widget.heroTag);
 
-  late bool isVertical;
   late ColorScheme colorScheme;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     colorScheme = ColorScheme.of(context);
-    isVertical = MediaQuery.widthOf(context) < 600;
   }
 
   @override
@@ -128,11 +127,7 @@ class _MemberHomeState extends State<MemberHome>
             if (seasons != null && seasons.isNotEmpty)
               ..._buildSeason(response.season!.count!, seasons),
             ?_buildLiveItem,
-            SliverToBoxAdapter(
-              child: SizedBox(
-                height: 100 + MediaQuery.viewPaddingOf(context).bottom,
-              ),
-            ),
+            const ViewSliverSafeArea.bottom(),
           ],
         );
       case Error(:final errMsg):
@@ -302,7 +297,7 @@ class _MemberHomeState extends State<MemberHome>
           gridDelegate: gridDelegateV,
           builder: (context, opusGridInfo) => archives
               .take(
-                isVertical
+                opusGridInfo.crossAxisExtent < 600
                     ? opusGridInfo.crossAxisCount * 2
                     : opusGridInfo.crossAxisCount,
               )

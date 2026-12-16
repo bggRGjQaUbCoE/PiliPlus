@@ -77,6 +77,14 @@ class _LiveHeaderControlState extends State<LiveHeaderControl>
   @override
   late final AnimationController toolbarAnimCtr = widget.toolbarAnimCtr;
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!horizontalScreen) {
+      _isPortrait = MediaQuery.isPortraitOf(context);
+    }
+  }
+
   Widget _titleBuilder() {
     return MarqueeText(
       liveController.title.value,

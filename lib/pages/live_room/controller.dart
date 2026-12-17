@@ -288,6 +288,9 @@ class LiveRoomController extends GetxController
   @override
   void onClose() {
     stopService();
+    // 播放器是全进程单例：退出直播间后必须复位直播标记，否则返回视频页后
+    // 共享实例仍按直播语义工作（倍速/续播/弹幕选项）。
+    plPlayerController.resetToVodSource();
     super.onClose();
   }
 

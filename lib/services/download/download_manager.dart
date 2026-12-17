@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/models_new/download/bili_download_entry_info.dart';
+import 'package:PiliPlus/services/download/resume_policy.dart';
 import 'package:PiliPlus/utils/extension/file_ext.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
 import 'package:dio/dio.dart';
@@ -39,7 +40,7 @@ class DownloadManager {
       received = 0;
     }
 
-    final sink = file.openWrite(
+    IOSink sink = file.openWrite(
       mode: received == 0 ? FileMode.writeOnly : FileMode.writeOnlyAppend,
     );
 
@@ -74,10 +75,55 @@ class DownloadManager {
       return;
     }
     final data = response.data!;
-    final contentLength = data.contentLength + received;
+    // 这些分支不再读取响应体，但仍需安静地把它消费掉以释放连接。
+    Future<void> drainBody() async {
+      try {
+        await data.stream.drain<void>();
+      } catch (_) {}
+    }
 
-    if (received == 0) {
-      onReceiveProgress?.call(0, contentLength);
+    final decision = decideResume(
+      statusCode: response.statusCode ?? 0,
+      received: received,
+      contentLength: data.contentLength < 0 ? null : data.contentLength,
+      contentRange: response.headers.value('content-range'),
+    );
+
+    switch (decision) {
+      case ResumeDecision.fail:
+        await drainBody();
+        await onError(
+          StateError('unexpected resume response: ${response.statusCode}'),
+          delete: true,
+        );
+        return;
+      case ResumeDecision.complete:
+        // 416 且本地长度已等于服务端总长：不写流，直接视为完成。
+        await drainBody();
+        try {
+          await sink.close();
+        } catch (_) {}
+        _status = DownloadStatus.completed;
+        onDone();
+        return;
+      case ResumeDecision.truncateAndWrite:
+        // 服务端忽略了 Range（200）：先关掉追加 sink，再以 writeOnly 重开以截断旧数据。
+        try {
+          await sink.close();
+        } catch (_) {}
+        sink = file.openWrite(mode: FileMode.writeOnly);
+        received = 0;
+        break;
+      case ResumeDecision.append:
+        break;
+    }
+
+    final expectedLength = data.contentLength < 0
+        ? null
+        : received + data.contentLength;
+
+    if (received == 0 && expectedLength != null) {
+      onReceiveProgress?.call(0, expectedLength);
     }
 
     int? last;
@@ -88,8 +134,15 @@ class DownloadManager {
         final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
         if (last != now) {
           last = now;
-          onReceiveProgress?.call(received, contentLength);
+          onReceiveProgress?.call(received, expectedLength ?? received);
         }
+      }
+      if (expectedLength != null && received != expectedLength) {
+        await onError(
+          StateError('incomplete download: $received/$expectedLength'),
+          delete: true,
+        );
+        return;
       }
       await sink.close();
       _status = DownloadStatus.completed;

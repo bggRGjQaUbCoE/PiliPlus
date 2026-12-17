@@ -31,6 +31,11 @@ abstract final class SponsorBlock {
     validateStatus: (status) => true,
   );
 
+  /// 响应为 JSON 数组（List）的接口：显式豁免 http 层非 Map 归一化。
+  static final _listOptions = _options.copyWith(
+    extra: {...?_options.extra, 'allowNonMap': true},
+  );
+
   static Error _getErrMsg(Response res) {
     String statusMessage = switch (res.statusCode) {
       200 => '意料之外的响应',
@@ -58,21 +63,23 @@ abstract final class SponsorBlock {
   static Future<Response> _get(
     String api, {
     Map<String, dynamic>? queryParameters,
+    Options? options,
   }) => Request().get(
     _api(api),
     queryParameters: queryParameters,
-    options: _options,
+    options: options ?? _options,
   );
 
   static Future<Response> _post(
     String api, {
     Object? data,
     Map<String, dynamic>? queryParameters,
+    Options? options,
   }) => Request().post(
     _api(api),
     data: data,
     queryParameters: queryParameters,
-    options: _options,
+    options: options ?? _options,
   );
 
   static Future<LoadingState<List<SegmentItemModel>>> getSkipSegments({
@@ -82,6 +89,7 @@ abstract final class SponsorBlock {
     final res = await _get(
       SponsorBlockApi.skipSegments,
       queryParameters: {'videoID': bvid, 'cid': cid},
+      options: _listOptions,
     );
 
     if (res.statusCode == 200) {
@@ -169,6 +177,7 @@ abstract final class SponsorBlock {
             )
             .toList(),
       },
+      options: _listOptions,
     );
 
     if (res.statusCode == 200) {

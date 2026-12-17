@@ -19,7 +19,8 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:dio_http2_adapter/dio_http2_adapter.dart';
-import 'package:flutter/foundation.dart' show kDebugMode, listEquals;
+import 'package:flutter/foundation.dart'
+    show kDebugMode, listEquals, visibleForTesting;
 
 class Request {
   static final gzip = ZLibDecoder(gzip: true);
@@ -254,6 +255,68 @@ class Request {
     if (Platform.isIOS) _watchConnectivity();
   }
 
+  /// 统一响应格式：非 Map body（且未显式豁免）落地为可读错误，
+  /// 避免业务层 `res.data['code']` 抛 `NoSuchMethodError`。
+  @visibleForTesting
+  static Response normalizeResponse(Response response) {
+    final options = response.requestOptions;
+    if (options.responseType == ResponseType.plain ||
+        options.responseType == ResponseType.bytes ||
+        options.responseType == ResponseType.stream ||
+        options.extra['allowNonMap'] == true) {
+      return response;
+    }
+    final data = response.data;
+    if (data is Map) {
+      return response;
+    }
+    return Response(
+      data: {'code': -1, 'message': '响应格式异常'},
+      statusCode: response.statusCode,
+      statusMessage: response.statusMessage,
+      headers: response.headers,
+      requestOptions: options,
+      isRedirect: response.isRedirect,
+      redirects: response.redirects,
+      extra: response.extra,
+    );
+  }
+
+  /// DioException → 伪 Response：保留服务端 body/headers，保留 body 内的 int
+  /// `code`（如 HTTP 4xx JSON 中的 -352/-412），无效时回填 -1，并通过
+  /// `extra['dioErrorType']` 保留可区分的错误类型（cancel 等）。
+  @visibleForTesting
+  static Future<Response> dioErrorResponse(DioException e) async {
+    final options = e.requestOptions.copyWith(
+      extra: {...e.requestOptions.extra, 'dioErrorType': e.type.name},
+    );
+    final message = await AccountManager.dioError(e);
+    final raw = e.response?.data;
+    final rawCode = raw is Map ? raw['code'] : null;
+    final code = rawCode is int ? rawCode : -1;
+    final Map data;
+    if (raw is Map) {
+      data = {
+        ...raw,
+        'code': code,
+        if (!raw.containsKey('message')) 'message': message,
+      };
+    } else {
+      data = {
+        'code': code,
+        'message': message,
+        if (raw != null && raw != '') 'data': raw,
+      };
+    }
+    return Response(
+      data: data,
+      statusCode: e.response?.statusCode ?? -1,
+      statusMessage: e.response?.statusMessage,
+      headers: e.response?.headers,
+      requestOptions: options,
+    );
+  }
+
   /*
    * get请求
    */
@@ -264,20 +327,16 @@ class Request {
     CancelToken? cancelToken,
   }) async {
     try {
-      return await dio.get<T>(
-        url,
-        queryParameters: queryParameters,
-        options: options,
-        cancelToken: cancelToken,
+      return normalizeResponse(
+        await dio.get<T>(
+          url,
+          queryParameters: queryParameters,
+          options: options,
+          cancelToken: cancelToken,
+        ),
       );
     } on DioException catch (e) {
-      return Response(
-        data: {
-          'message': await AccountManager.dioError(e),
-        }, // 将自定义 Map 数据赋值给 Response 的 data 属性
-        statusCode: e.response?.statusCode ?? -1,
-        requestOptions: e.requestOptions,
-      );
+      return dioErrorResponse(e);
     }
   }
 
@@ -293,22 +352,18 @@ class Request {
   }) async {
     // if (kDebugMode) debugPrint('post-data: $data');
     try {
-      return await dio.post<T>(
-        url,
-        data: data,
-        queryParameters: queryParameters,
-        options: options,
-        cancelToken: cancelToken,
+      return normalizeResponse(
+        await dio.post<T>(
+          url,
+          data: data,
+          queryParameters: queryParameters,
+          options: options,
+          cancelToken: cancelToken,
+        ),
       );
     } on DioException catch (e) {
       AccountManager.toast(e);
-      return Response(
-        data: {
-          'message': await AccountManager.dioError(e),
-        }, // 将自定义 Map 数据赋值给 Response 的 data 属性
-        statusCode: e.response?.statusCode ?? -1,
-        requestOptions: e.requestOptions,
-      );
+      return dioErrorResponse(e);
     }
   }
 
@@ -320,21 +375,17 @@ class Request {
     CancelToken? cancelToken,
   }) async {
     try {
-      return await dio.request<T>(
-        url,
-        data: data,
-        queryParameters: queryParameters,
-        options: options,
-        cancelToken: cancelToken,
+      return normalizeResponse(
+        await dio.request<T>(
+          url,
+          data: data,
+          queryParameters: queryParameters,
+          options: options,
+          cancelToken: cancelToken,
+        ),
       );
     } on DioException catch (e) {
-      return Response(
-        data: {
-          'message': await AccountManager.dioError(e),
-        }, // 将自定义 Map 数据赋值给 Response 的 data 属性
-        statusCode: e.response?.statusCode ?? -1,
-        requestOptions: e.requestOptions,
-      );
+      return dioErrorResponse(e);
     }
   }
 

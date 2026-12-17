@@ -33,6 +33,7 @@ import 'package:PiliPlus/utils/app_sign.dart';
 import 'package:PiliPlus/utils/live_trace_utils.dart';
 import 'package:PiliPlus/utils/wbi_sign.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 abstract final class LiveHttp {
   static Account get recommend => Accounts.get(AccountType.recommend);
@@ -814,23 +815,39 @@ abstract final class LiveHttp {
     }
   }
 
+  /// [liveTraceE] 的签名参数。
+  ///
+  /// wbi 只认标量（[WbiSign.encWbi] 用 `toString()` 拼接签名体），而实际发出
+  /// 去的是 dio 的 `Transformer.urlEncodeQueryMap`：`List` 在默认
+  /// `ListFormat.multi` 下逐元素展开，**空 List 一个键都不写**。
+  /// 曾经传 `'heart_beat': const []` ⇒ 签名串里有 `heart_beat=%5B%5D`、请求里
+  /// 根本没这个键 ⇒ w_rid 对不上 ⇒ -352。那个参数本来就没被发出去过，
+  /// 所以不传即与线上请求一致（签名键集合 == 发送键集合）。
+  @visibleForTesting
+  static Map<String, Object> liveTraceEParams({
+    required LiveTraceReq traceReq,
+    required String csrf,
+    int? ts,
+  }) => {
+    'id': traceReq.id,
+    'device': traceReq.device,
+    'ruid': traceReq.ruid,
+    'ts': ts ?? DateTime.now().millisecondsSinceEpoch,
+    'is_patch': 0,
+    'ua': BrowserUa.pc,
+    'web_location': '444.8',
+    'csrf': csrf,
+  };
+
   static Future<LoadingState<LiveTraceResp>> liveTraceE({
     required LiveTraceReq traceReq,
     required Account heartbeat,
   }) async {
     final res = await Request().post(
       Api.liveTraceE,
-      queryParameters: await WbiSign.makSign({
-        'id': traceReq.id,
-        'device': traceReq.device,
-        'ruid': traceReq.ruid,
-        'ts': DateTime.now().millisecondsSinceEpoch,
-        'is_patch': 0,
-        'heart_beat': const [],
-        'ua': BrowserUa.pc,
-        'web_location': '444.8',
-        'csrf': heartbeat.csrf,
-      }),
+      queryParameters: await WbiSign.makSign(
+        liveTraceEParams(traceReq: traceReq, csrf: heartbeat.csrf),
+      ),
     );
     if (res.data['code'] == 0) {
       try {

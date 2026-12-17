@@ -9,6 +9,7 @@ import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart' show Options;
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:hive_ce/hive.dart';
 
 sealed class Account {
@@ -78,36 +79,53 @@ class LoginAccount extends Account {
   @override
   bool activated = false;
 
+  /// 未登录/凭据缺失时返回 0，不再抛 [FormatException]
   @override
-  late final int mid = int.parse(_midStr);
+  int get mid => int.tryParse(_midStr) ?? 0;
 
   @override
-  late final Map<String, String> headers = {
+  Map<String, String> get headers => {
     ...Constants.baseHeaders,
-    'x-bili-mid': _midStr,
-    'x-bili-aurora-eid': IdUtils.genAuroraEid(mid),
+    // mid 为 0 表示 cookie 里已没有 DedeUserID，此时不能伪造 x-bili-mid: '0'
+    if (mid != 0) ...{
+      'x-bili-mid': _midStr,
+      'x-bili-aurora-eid': IdUtils.genAuroraEid(mid),
+    },
   };
 
   @override
   late final Map<String, String> grpcHeaders = GrpcHeaders.newHeaders(this);
 
+  /// cookie 刷新后 bili_jct 会轮换，必须每次从 cookie jar 派生；缺失时返回空串
   @override
-  late final String csrf =
-      cookieJar.domainCookies['bilibili.com']!['/']!['bili_jct']!.cookie.value;
+  String get csrf => _cookieValue('bili_jct') ?? '';
 
   bool _hasDelete = false;
 
   @override
   Future<void> delete() {
     _hasDelete = true;
-    return Future.wait([cookieJar.deleteAll(), _box.delete(_midStr)]);
+    // 必须先求 key：BiliCookieJar.deleteAll() 会同步清空 domainCookies，
+    // 之后再读 _midStr 会退化为空串，box 里就删不到任何条目（账号“删了还在”）
+    final key = _midStr;
+    return Future.wait([
+      cookieJar.deleteAll(),
+      if (key.isNotEmpty) _box.delete(key),
+    ]);
   }
 
   @override
   Future<void>? onChange() {
     if (_hasDelete) return null;
-    return _box.put(_midStr, this);
+    final midStr = _midStr;
+    // 没有 DedeUserID 就没有可用 key，写入空 key 会在下次启动伪造一个空账号
+    if (midStr.isEmpty) return null;
+    return _box.put(midStr, this);
   }
+
+  /// 读取 `bilibili.com` 根路径下的 cookie 值，缺失返回 null
+  String? _cookieValue(String name) =>
+      cookieJar.domainCookies['bilibili.com']?['/']?[name]?.cookie.value;
 
   @override
   Map<String, dynamic>? toJson() => {
@@ -118,10 +136,16 @@ class LoginAccount extends Account {
     'type': type.map((i) => i.index).toList(),
   };
 
-  late final String _midStr = cookieJar
-      .domainCookies['bilibili.com']!['/']!['DedeUserID']!
-      .cookie
-      .value;
+  /// 最近一次读到的 DedeUserID，cookie 缺失时兜底，保证 box key 稳定（不写入空 key）
+  String? _lastMidStr;
+
+  /// DedeUserID 派生值：cookie 刷新后跟随更新，缺失时退化为上次读到的值/空串
+  String get _midStr {
+    if (_cookieValue('DedeUserID') case final mid? when mid.isNotEmpty) {
+      return _lastMidStr = mid;
+    }
+    return _lastMidStr ?? '';
+  }
 
   late final Box<LoginAccount> _box = Accounts.account;
 
@@ -187,19 +211,41 @@ class AnonymousAccount extends Account {
     GStorage.setting.put(SettingBoxKey.buvid, value);
   }
 
+  /// 删除**当前匿名账号**：只清空本账号的 cookie 身份，buvid 与 fawkes 保持不变。
+  ///
+  /// 不动 buvid/fawkes 是刻意的：换设备指纹会让已经发出的请求和其他匿名槽位
+  /// 跟着失效，那属于 [resetGlobalState] 的职责。已知调用点：
+  /// `LoginController.setAccount()`（登录成功后丢掉匿名 cookie）。
   @override
-  Future<void> delete() {
+  Future<void> delete() async {
+    await cookieJar.deleteAll();
+    // 清空后本地补一个 buvid3，保证下一个请求仍有 device cookie（不发请求）
+    cookieJar.setBuvid3();
+  }
+
+  /// 重置**全局匿名态**：清空 cookie 并用服务端下发的新 buvid 重建，同时换 fawkes。
+  /// 已知调用点：`Accounts.clear()`（清空全部账号）。
+  Future<void> resetGlobalState() {
     grpcHeaders['x-bili-fawkes-req-bin'] = GrpcHeaders.fawkes;
-    return cookieJar.deleteAll().whenComplete(_getBuvid);
+    return cookieJar.deleteAll().whenComplete(() => fetchBuvid(this));
   }
 
   static final _instance = AnonymousAccount._();
 
   AnonymousAccount._() {
-    _getBuvid();
+    fetchBuvid(this);
   }
 
-  Future<void> _getBuvid() async {
+  /// 服务端 buvid 拉取（`/x/frontend/finger/spi`）。
+  ///
+  /// 做成静态可替换是为了让匿名态的单测覆盖「发请求换 buvid」与否，
+  /// 而不在单测里真打网络。
+  @visibleForTesting
+  static Future<void> Function(AnonymousAccount account) fetchBuvid =
+      _fetchBuvid;
+
+  static Future<void> _fetchBuvid(AnonymousAccount account) async {
+    final cookieJar = account.cookieJar;
     try {
       final res = await Request().get(
         '/x/frontend/finger/spi',

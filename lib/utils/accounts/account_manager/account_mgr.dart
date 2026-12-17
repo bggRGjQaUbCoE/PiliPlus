@@ -7,6 +7,7 @@ import 'package:PiliPlus/models/common/account_type.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/accounts/api_type.dart';
+import 'package:PiliPlus/utils/accounts/redact_url.dart';
 import 'package:PiliPlus/utils/app_sign.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -17,6 +18,11 @@ import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 
 final _setCookieReg = RegExp('(?<=)(,)(?=[^;]+?=)');
+
+/// 本地拒发「写操作缺 csrf」的标记，供 [AccountManager.dioError] 映射出明确的未登录文案
+final class EmptyCsrfError {
+  const EmptyCsrfError();
+}
 
 class AccountManager extends Interceptor {
   AccountManager();
@@ -51,6 +57,8 @@ class AccountManager extends Interceptor {
         false,
       );
     }
+
+    if (_rejectEmptyCsrf(options, handler)) return;
 
     final isApp = path.startsWith(HttpString.appBaseUrl);
 
@@ -169,8 +177,9 @@ class AccountManager extends Interceptor {
       'biliimg.com',
       'site/getCoin',
     ];
-    String url = err.requestOptions.uri.toString();
-    if (kDebugMode) debugPrint('🌹🌹ApiInterceptor: $url\n$err');
+    // access_key/csrf 会出现在 query 与 DioException 的 message 里，打日志与 toast 前统一脱敏
+    final url = redactUrl(err.requestOptions.uri.toString());
+    if (kDebugMode) debugPrint('🌹🌹ApiInterceptor: $url\n${redactUrl('$err')}');
     if (skipShow.any(url.contains) ||
         (url.contains('skipSegments') && err.requestOptions.method == 'GET')) {
       // skip
@@ -240,7 +249,43 @@ class AccountManager extends Interceptor {
     return account;
   }
 
+  /// 空 csrf 的 POST 必然被服务端以 -101/-111 拒绝，且用户看不到回馈；
+  /// 这类写请求在本地直接拒发，由 [dioError] 给出「登录已失效」文案。
+  /// 写请求不一定带 csrf（app 端接口用 access_key 签名），不带则不拦。
+  /// 各接口对 csrf 参数的命名不一致（web 接口用 `csrf`，`LoginHttp.logout` 用 `biliCSRF`）
+  static const _csrfParamNames = ['csrf', 'biliCSRF'];
+
+  static bool _rejectEmptyCsrf(
+    RequestOptions options,
+    RequestInterceptorHandler handler,
+  ) {
+    if (options.method != 'POST') return false;
+    final data = options.data;
+    final source = data is Map ? data : options.queryParameters;
+    String? csrf;
+    for (final name in _csrfParamNames) {
+      if (source[name] case final String value) {
+        csrf = value;
+        break;
+      }
+    }
+    if (csrf == null || csrf.isNotEmpty) return false;
+    handler.reject(
+      DioException(
+        requestOptions: options,
+        type: DioExceptionType.cancel,
+        error: const EmptyCsrfError(),
+        message: 'csrf 为空，写请求未发送',
+      ),
+      true,
+    );
+    return true;
+  }
+
   static Future<String> dioError(DioException error) async {
+    if (error.error is EmptyCsrfError) {
+      return '登录状态已失效，请重新登录';
+    }
     switch (error.type) {
       case .badCertificate:
         return '证书有误！';

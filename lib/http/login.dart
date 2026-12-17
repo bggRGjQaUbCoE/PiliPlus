@@ -14,12 +14,14 @@ import 'package:PiliPlus/utils/utils.dart';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:encrypt/encrypt.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 abstract final class LoginHttp {
   static final String deviceId = LoginUtils.genDeviceId();
   static String get _buvid => AnonymousAccount().buvid;
-  static final Map<String, String> headers = {
-    'buvid': _buvid,
+
+  /// buvid 之外固定不变的部分，`static final` 只初始化一次
+  static final Map<String, String> _baseHeaders = {
     'env': 'prod',
     'app-key': 'android_hd',
     'user-agent': Constants.userAgent,
@@ -29,6 +31,25 @@ abstract final class LoginHttp {
     'bili-http-engine': 'cronet',
     'content-type': 'application/x-www-form-urlencoded; charset=utf-8',
   };
+
+  static Map<String, String>? _cachedHeaders;
+  static String? _cachedHeadersBuvid;
+
+  /// 请求时读取当前 buvid：匿名 buvid 会被 [AnonymousAccount] 重置换新，
+  /// 快照会让整段会话（短信/密码/扫码登录）都带旧 buvid。
+  ///
+  /// 只在 buvid 变化时重建整张表，正常路径下每次请求只是读缓存。
+  static Map<String, String> get headers => headersFor(_buvid);
+
+  @visibleForTesting
+  static Map<String, String> headersFor(String buvid) {
+    final cached = _cachedHeaders;
+    if (cached == null || _cachedHeadersBuvid != buvid) {
+      _cachedHeadersBuvid = buvid;
+      _cachedHeaders = {..._baseHeaders, 'buvid': buvid};
+    }
+    return _cachedHeaders!;
+  }
 
   @pragma('vm:notify-debugger-on-exception')
   static Future<LoadingState<({String authCode, String url})>>

@@ -1,10 +1,11 @@
 import 'dart:async' show FutureOr;
-import 'dart:convert' show utf8, jsonDecode;
+import 'dart:convert' show utf8, jsonDecode, jsonEncode;
 import 'dart:io';
 import 'dart:typed_data' show Uint8List;
 
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
+import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/config_archive.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/extension/file_ext.dart';
@@ -209,7 +210,31 @@ void importFromInput<T>(
   );
 }
 
-Future<void> _exportAllDataToArchive() async {
+Future<void> _exportAllDataToArchive(BuildContext context) async {
+  // 归档里的 account.json 是明文 cookies/access_key，导出前必须让用户明确确认
+  if (ConfigArchive.containsCredentials(
+    jsonDecode(jsonEncode(Accounts.account.toMap())),
+  )) {
+    if (!context.mounted) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('导出包含登录凭据'),
+        content: const Text(
+          '归档里的账号数据包含明文登录凭据（access_key / SESSDATA / bili_jct），'
+          '拿到该文件的人可直接登录你的账号。请妥善保管，确认导出？',
+        ),
+        actions: [
+          TextButton(onPressed: Get.back, child: const Text('取消')),
+          TextButton(
+            onPressed: () => Get.back(result: true),
+            child: const Text('仍要导出'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+  }
   final name =
       'piliplus_data_'
       '${DateFormatUtils.only0_9.format(DateTime.now())}.zip';
@@ -331,7 +356,7 @@ Future<void> showDataImportExportDialog(BuildContext context) {
             child: const Text('导出到压缩包', style: style),
             onPressed: () {
               Get.back();
-              _exportAllDataToArchive();
+              _exportAllDataToArchive(pageContext);
             },
           ),
           DialogOption(

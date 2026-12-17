@@ -53,7 +53,8 @@ abstract final class Accounts {
     for (int i = 0; i < AccountType.values.length; i++) {
       accountMode[i] = AnonymousAccount();
     }
-    await AnonymousAccount().delete();
+    // clear() 要的是全量重置语义：换 buvid + 换 fawkes，不是单纯的「删掉当前匿名账号」
+    await AnonymousAccount().resetGlobalState();
     Request.buvidActive(AnonymousAccount());
   }
 

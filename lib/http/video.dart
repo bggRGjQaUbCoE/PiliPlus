@@ -35,6 +35,7 @@ import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/recommend_filter.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/subtitle_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
@@ -47,6 +48,19 @@ import 'package:protobuf/protobuf.dart';
 abstract final class VideoHttp {
   static RegExp zoneRegExp = RegExp(Pref.banWordForZone, caseSensitive: false);
   static bool enableFilter = zoneRegExp.pattern.isNotEmpty;
+
+  /// 本地「我的评论」缓存（`GStorage.reply`，未开启 `Pref.saveReply` 时为空）
+  /// 的账号维度视图。读/写/删都必须过这里，否则裸 rpid 键会跨账号互相覆盖；
+  /// 写入同时按 [ReplyCache.defaultCapacity] 做 LRU 淘汰。
+  static ReplyCache? get replyCache {
+    final box = GStorage.reply;
+    if (box == null) return null;
+    return ReplyCache(
+      box: box,
+      meta: GStorage.localCache,
+      mid: Accounts.main.mid,
+    );
+  }
 
   // 首页推荐视频
   //
@@ -652,7 +666,7 @@ abstract final class VideoHttp {
     if (res.data['code'] == 0) {
       try {
         final replyInfo = RequestUtils.replyCast(res.data['data']['reply']);
-        GStorage.reply?.put(
+        await replyCache?.put(
           replyInfo.id.toString(),
           (replyInfo.deepCopy()
                 ..unknownFields.clear()
@@ -685,7 +699,7 @@ abstract final class VideoHttp {
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
     if (res.data['code'] == 0) {
-      GStorage.reply?.delete(rpid.toString());
+      await replyCache?.delete(rpid.toString());
       return const Success(null);
     } else {
       return const Error('请退出账号后重新登录');

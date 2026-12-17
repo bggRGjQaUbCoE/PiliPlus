@@ -19,13 +19,14 @@ class NetworkSource extends DataSource {
     this.refresh,
   });
 
+  /// Fetches fresh URLs. Returns `null` if the request is stale or fails.
+  ///
+  /// `isCurrent` reports whether the player still uses this source.
   final Future<RefreshResult?> Function(bool Function() isCurrent)? refresh;
 
-  static final _deadline = RegExp(
-    r'deadline(?:=|%3d)(\d+)',
-    caseSensitive: false,
-  );
+  static final _deadline = RegExp(r'[?&]deadline=(\d+)');
 
+  /// Whether any URL's `deadline` (Unix seconds) has passed.
   bool get isExpired {
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
@@ -46,6 +47,8 @@ typedef RefreshResult = ({
   NetworkSource source,
   int? rotate,
   Volume? volume,
+
+  /// Applies the fetched page state once the new player source has opened.
   bool Function() commit,
 });
 

@@ -156,6 +156,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   late final tryLook = !Accounts.get(AccountType.video).isLogin && Pref.p1080;
 
   late DataSource dataSource;
+  // Shares one refresh between concurrent callers for the same source.
   ({NetworkSource source, Player player, Future<NetworkSource?> future})?
   _refreshing;
 
@@ -1068,6 +1069,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
       final fresh = refreshed.source;
       final position = startPosition ?? player.state.position;
+      // Keep dataSource on the old source until fresh is opened and committed.
       await player.open(
         _buildMedia(
           fresh,

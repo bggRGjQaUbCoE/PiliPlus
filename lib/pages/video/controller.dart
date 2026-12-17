@@ -838,6 +838,7 @@ class VideoDetailController extends GetxController
   ) async {
     if (isClosed || isQuerying) return null;
 
+    // A URL request can outlive the page state it was started for.
     final playData = data;
     final language = currLang.value;
     final videoQa = currentVideoQa.value?.code;

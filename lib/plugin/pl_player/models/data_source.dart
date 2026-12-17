@@ -1,3 +1,4 @@
+import 'package:PiliPlus/models/video/play/url.dart';
 import 'package:PiliPlus/utils/path_utils.dart';
 import 'package:path/path.dart' as path;
 
@@ -15,8 +16,38 @@ class NetworkSource extends DataSource {
   NetworkSource({
     required super.videoSource,
     required super.audioSource,
+    this.refresh,
   });
+
+  final Future<RefreshResult?> Function(bool Function() isCurrent)? refresh;
+
+  static final _deadline = RegExp(
+    r'deadline(?:=|%3d)(\d+)',
+    caseSensitive: false,
+  );
+
+  bool get isExpired {
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
+    for (final source in [videoSource, audioSource]) {
+      if (source == null) continue;
+
+      for (final match in _deadline.allMatches(source)) {
+        final deadline = int.tryParse(match.group(1)!);
+        if (deadline != null && now >= deadline) return true;
+      }
+    }
+
+    return false;
+  }
 }
+
+typedef RefreshResult = ({
+  NetworkSource source,
+  int? rotate,
+  Volume? volume,
+  bool Function() commit,
+});
 
 class FileSource extends DataSource {
   final String dir;

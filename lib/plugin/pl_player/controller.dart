@@ -156,6 +156,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   late final tryLook = !Accounts.get(AccountType.video).isLogin && Pref.p1080;
 
   late DataSource dataSource;
+  ({NetworkSource source, Player player, Future<NetworkSource?> future})?
+  _refreshing;
 
   Timer? _timer;
 
@@ -922,6 +924,23 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       }
     }
 
+    await player.open(
+      _buildMedia(
+        dataSource,
+        start: seekTo,
+        rotate: rotate,
+        volume: volume,
+      ),
+      play: false,
+    );
+  }
+
+  Media _buildMedia(
+    DataSource dataSource, {
+    Duration? start,
+    int? rotate,
+    Volume? volume,
+  }) {
     final Map<String, String> extras = {
       if (dataSource is FileSource)
         'cache': 'no'
@@ -950,27 +969,128 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       audioFilterExtras(volume, map: extras);
     }
 
-    assert(!isLive || seekTo == null);
-    await player.open(
-      Media(
-        video,
-        start: seekTo,
-        extras: extras.isEmpty ? null : extras,
-      ),
-      play: false,
-    );
+    assert(!isLive || start == null);
+    return Media(video, start: start, extras: extras.isEmpty ? null : extras);
   }
 
   Future<void>? refreshPlayer() {
     if (dataSource is FileSource) {
       return null;
     }
+
+    final source = dataSource;
+    if (source is NetworkSource && source.refresh != null) {
+      return _refreshSource(force: true).then((refreshed) async {
+        if (!refreshed && _playerCount > 0 && identical(dataSource, source)) {
+          await _reopenCurrentMedia();
+        }
+      });
+    }
+
+    return _reopenCurrentMedia();
+  }
+
+  Future<void>? _reopenCurrentMedia() {
     if (_videoPlayerController case final ctr? when (ctr.current.isNotEmpty)) {
       var media = ctr.current.last;
       if (!isLive) media = media.copyWith(start: ctr.state.position);
       return ctr.open(media, play: true);
     }
     return null;
+  }
+
+  Future<bool> _refreshSource({
+    Duration? startPosition,
+    bool force = false,
+  }) async {
+    final source = dataSource;
+    if (_playerCount == 0 ||
+        source is! NetworkSource ||
+        source.refresh == null ||
+        (!force && !source.isExpired)) {
+      return false;
+    }
+
+    final active = _refreshing;
+    if (active != null && identical(active.source, source)) {
+      final fresh = await active.future;
+      if (fresh == null || _playerCount == 0) return false;
+      if (!identical(dataSource, fresh) ||
+          !identical(_videoPlayerController, active.player)) {
+        return false;
+      }
+
+      if (startPosition != null) {
+        await active.player.seek(startPosition);
+        if (!identical(dataSource, fresh) ||
+            !identical(_videoPlayerController, active.player)) {
+          return false;
+        }
+      }
+
+      return true;
+    }
+
+    final player = _videoPlayerController;
+    if (player == null) return false;
+    final future = _doRefreshSource(
+      source,
+      startPosition: startPosition,
+      force: force,
+    );
+    _refreshing = (source: source, player: player, future: future);
+
+    try {
+      return await future != null;
+    } finally {
+      if (identical(_refreshing?.future, future)) {
+        _refreshing = null;
+      }
+    }
+  }
+
+  Future<NetworkSource?> _doRefreshSource(
+    NetworkSource source, {
+    Duration? startPosition,
+    bool force = false,
+  }) async {
+    final player = _videoPlayerController;
+    if (player == null) return null;
+
+    bool isCurrent() =>
+        _playerCount > 0 &&
+        identical(dataSource, source) &&
+        identical(_videoPlayerController, player);
+
+    try {
+      final refreshed = await source.refresh!(isCurrent);
+      if (refreshed == null || !isCurrent()) return null;
+
+      final fresh = refreshed.source;
+      final position = startPosition ?? player.state.position;
+      await player.open(
+        _buildMedia(
+          fresh,
+          start: isLive ? null : position,
+          rotate: refreshed.rotate,
+          volume: refreshed.volume,
+        ),
+        play: force || playerStatus.isPlaying,
+      );
+      if (!isCurrent()) return null;
+
+      if (!isLive && player.state.rate != playbackSpeed) {
+        await player.setRate(playbackSpeed);
+        if (!isCurrent()) return null;
+      }
+
+      if (!refreshed.commit()) return null;
+      dataSource = fresh;
+      return fresh;
+    } catch (e) {
+      if (kDebugMode) debugPrint('refresh source failed: $e');
+      return null;
+    }
   }
 
   // 开始播放
@@ -1149,7 +1269,11 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
               // if (kDebugMode) {
               //   debugPrint("_buffered.value: ${_buffered.value}");
               // }
-              if (isBuffering.value && buffered.value == 0) {
+              if (_playerCount == 0) return;
+
+              final source = dataSource;
+              final expired = source is NetworkSource && source.isExpired;
+              if ((isBuffering.value && buffered.value == 0) || expired) {
                 SmartDialog.showToast(
                   '视频链接打开失败，重试中',
                   displayTime: const Duration(milliseconds: 500),
@@ -1191,7 +1315,10 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
     danmakuController?.clear();
     try {
-      await _videoPlayerController?.seek(position);
+      if (!await _refreshSource(startPosition: position)) {
+        if (_playerCount == 0) return;
+        await _videoPlayerController?.seek(position);
+      }
       _updateIOSPip(position);
     } catch (e) {
       if (kDebugMode) debugPrint('seek failed: $e');
@@ -1229,6 +1356,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       await seekTo(Duration.zero);
     }
 
+    await _refreshSource();
+    if (_playerCount == 0) return;
     await _videoPlayerController?.play();
 
     audioSessionHandler?.setActive(true);
@@ -1376,8 +1505,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   // 双击播放、暂停
   Future<void> onDoubleTapCenter() async {
     if (!isLive && isCompleted) {
-      await videoPlayerController!.seek(Duration.zero);
-      await videoPlayerController!.play();
+      await play(repeat: true, hideControls: false);
     } else if (videoPlayerController!.state.playing) {
       await pause();
     } else {

@@ -78,6 +78,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart' hide Subtitle;
 
 typedef SubtitleData = ({bool isData, String id});
+typedef _PlayUrlUpdate = ({
+  PlayUrlModel data,
+  String videoUrl,
+  String? audioUrl,
+  VideoItem firstVideo,
+  VideoDecodeFormatType currentDecodeFormats,
+  VideoQuality videoQuality,
+  AudioQuality? currentAudioQa,
+  Volume? volume,
+  NetworkSource source,
+});
 
 class VideoDetailController extends GetxController
     with GetTickerProviderStateMixin, BlockMixin {
@@ -749,6 +760,7 @@ class VideoDetailController extends GetxController
           : NetworkSource(
               videoSource: videoUrl!,
               audioSource: audioUrl,
+              refresh: _refreshPlaySource,
             ),
       seekTo: seek,
       duration: data.timeLength == null
@@ -821,12 +833,193 @@ class VideoDetailController extends GetxController
     );
   }
 
-  Future<void> _supplementVideoQualities() async {
-    final quality = data.missingVideoQualityBelowHighest;
+  Future<RefreshResult?> _refreshPlaySource(
+    bool Function() isCurrent,
+  ) async {
+    if (isClosed || isQuerying) return null;
+
+    final playData = data;
+    final language = currLang.value;
+    final videoQa = currentVideoQa.value?.code;
+    final audioQa = currentAudioQa?.code;
+    bool pageCurrent() =>
+        !isClosed &&
+        !isQuerying &&
+        identical(data, playData) &&
+        currLang.value == language &&
+        currentVideoQa.value?.code == videoQa &&
+        currentAudioQa?.code == audioQa;
+    bool stillCurrent() => pageCurrent() && isCurrent();
+
+    final result = await _getVideoUrl(VideoQuality.hdrVivid.code);
+    if (!stillCurrent() || result is! Success<PlayUrlModel>) {
+      return null;
+    }
+
+    final response = result.response;
+    if (response.dash != null) {
+      await _supplementVideoQualities(response);
+      if (!stillCurrent()) return null;
+    }
+
+    final update = _preparePlayUrl(
+      response,
+      videoQa: videoQa,
+      audioQa: audioQa,
+    );
+    if (update == null) return null;
+    return (
+      source: update.source,
+      rotate: _rotate,
+      volume: update.volume,
+      commit: () {
+        if (!pageCurrent()) return false;
+        _commitPlayUrl(update);
+        unawaited(setSubtitle(vttSubtitlesIndex.value));
+        return true;
+      },
+    );
+  }
+
+  _PlayUrlUpdate? _preparePlayUrl(
+    PlayUrlModel response, {
+    int? videoQa,
+    int? audioQa,
+  }) {
+    final String videoUrl;
+    final String audioUrl;
+    final VideoItem firstVideo;
+    final VideoDecodeFormatType currentDecodeFormats;
+    final VideoQuality videoQuality;
+    final AudioQuality? currentAudioQa;
+
+    final dash = response.dash;
+    if (dash == null) {
+      final durl = response.durl;
+      if (durl == null || durl.isEmpty) return null;
+
+      // it will cause all files to be opened simultaneously
+      if (durl.length > 1) {
+        // TODO: refa
+        final sb = StringBuffer('edl://!no_chapters;');
+        for (final item in durl) {
+          final video = VideoUtils.getCdnUrl(item.playUrls);
+          sb.write('%${video.length}%$video,length=${item.length! / 1000};');
+        }
+        videoUrl = sb.toString();
+      } else {
+        videoUrl = VideoUtils.getCdnUrl(durl.single.playUrls);
+      }
+
+      audioUrl = '';
+      currentAudioQa = null;
+
+      // 实际为FLV/MP4格式，但已被淘汰，这里仅做兜底处理
+      videoQuality = VideoQuality.fromFormat(
+        response.quality!,
+        response.supportFormats,
+      );
+      firstVideo = VideoItem(
+        id: response.quality!,
+        baseUrl: videoUrl,
+        codecs: 'avc1',
+        quality: videoQuality,
+      );
+      currentDecodeFormats = VideoDecodeFormatType.AVC;
+    } else {
+      final video = dash.video;
+      final supportFormats = response.supportFormats;
+      if (video == null ||
+          video.isEmpty ||
+          supportFormats == null ||
+          supportFormats.isEmpty) {
+        return null;
+      }
+
+      final (
+        int targetQuality,
+        _,
+        VideoDecodeFormatType targetDecode,
+        VideoItem targetVideo,
+      ) = VideoUtils.findTargetVideo(
+        video,
+        videoQa ??
+            plPlayerController.cacheVideoQa ??
+            VideoQuality.hdrVivid.code,
+        response.acceptQuality,
+        supportFormats,
+        preferCodecs,
+      );
+      firstVideo = targetVideo;
+      currentDecodeFormats = targetDecode;
+      videoQuality = VideoQuality.fromCode(targetQuality);
+      videoUrl = VideoUtils.getCdnUrl(firstVideo.playUrls);
+
+      final audioList = dash.audio;
+      if (audioList == null || audioList.isEmpty) {
+        audioUrl = '';
+        currentAudioQa = null;
+      } else {
+        final firstAudio = VideoUtils.findTargetAudio(
+          audioList,
+          audioQa ?? plPlayerController.cacheAudioQa,
+        );
+        audioUrl = VideoUtils.getCdnUrl(firstAudio.playUrls, isAudio: true);
+        currentAudioQa = AudioQuality.fromCode(firstAudio.id);
+      }
+    }
+
+    return (
+      data: response,
+      videoUrl: videoUrl,
+      audioUrl: audioUrl,
+      firstVideo: firstVideo,
+      currentDecodeFormats: currentDecodeFormats,
+      videoQuality: videoQuality,
+      currentAudioQa: currentAudioQa,
+      volume: response.volume,
+      source: NetworkSource(
+        videoSource: videoUrl,
+        audioSource: audioUrl,
+        refresh: _refreshPlaySource,
+      ),
+    );
+  }
+
+  void _commitPlayUrl(_PlayUrlUpdate update) {
+    data = update.data;
+    videoUrl = update.videoUrl;
+    audioUrl = update.audioUrl;
+    firstVideo = update.firstVideo;
+    currentDecodeFormats = update.currentDecodeFormats;
+    currentVideoQa.value = update.videoQuality;
+    currentAudioQa = update.currentAudioQa;
+    volume = update.volume;
+    _setVideoHeight();
+  }
+
+  NetworkSource? _applyPlayUrl(
+    PlayUrlModel response, {
+    int? videoQa,
+    int? audioQa,
+  }) {
+    final update = _preparePlayUrl(
+      response,
+      videoQa: videoQa,
+      audioQa: audioQa,
+    );
+    if (update == null) return null;
+    _commitPlayUrl(update);
+    return update.source;
+  }
+
+  Future<void> _supplementVideoQualities(PlayUrlModel playUrl) async {
+    final quality = playUrl.missingVideoQualityBelowHighest;
     if (quality == -1) return;
+
     final result = await _getVideoUrl(quality);
     if (result case Success(:final response)) {
-      data.dash!.video!.merge(response.dash?.video);
+      playUrl.dash!.video!.merge(response.dash?.video);
     }
   }
 
@@ -875,12 +1068,10 @@ class VideoDetailController extends GetxController
 
     if (result case Success(:final response)) {
       data = response;
-      if (data.dash != null) await _supplementVideoQualities();
+      if (data.dash != null) await _supplementVideoQualities(data);
 
       languages.value = data.language?.items;
       currLang.value = data.curLanguage;
-
-      volume = data.volume;
 
       if (!fromReset) {
         final progress = args.remove('progress');
@@ -904,90 +1095,27 @@ class VideoDetailController extends GetxController
           displayTime: const Duration(seconds: 3),
         );
       }
-      final dash = data.dash;
-      if (dash == null) {
-        if (data.durl case final durl?) {
-          // it will cause all files to be opened simultaneously
-          if (durl.length > 1) {
-            // TODO: refa
-            final sb = StringBuffer('edl://!no_chapters;');
-            for (var i in durl) {
-              final video = VideoUtils.getCdnUrl(i.playUrls);
-              sb.write('%${video.length}%$video,length=${i.length! / 1000};');
-            }
-            videoUrl = sb.toString();
-          } else {
-            videoUrl = VideoUtils.getCdnUrl(durl.single.playUrls);
-          }
-
-          audioUrl = '';
-
-          // 实际为FLV/MP4格式，但已被淘汰，这里仅做兜底处理
-          final videoQuality = VideoQuality.fromFormat(
-            data.quality!,
-            data.supportFormats,
-          );
-          firstVideo = VideoItem(
-            id: data.quality!,
-            baseUrl: videoUrl,
-            codecs: 'avc1',
-            quality: videoQuality,
-          );
-          _setVideoHeight();
-          currentDecodeFormats = VideoDecodeFormatType.AVC;
-          currentVideoQa.value = videoQuality;
-          await initPlayerIfNeeded(autoFullScreenFlag);
-          return;
-        } else {
-          SmartDialog.showToast('视频资源不存在');
-          _autoPlay.value = false;
-          videoState.value = false;
-          if (plPlayerController.isFullScreen.value) {
-            plPlayerController.triggerFullScreen(status: false);
-          }
-          return;
+      if (data.dash == null && data.durl?.isNotEmpty != true) {
+        SmartDialog.showToast('视频资源不存在');
+        _autoPlay.value = false;
+        videoState.value = false;
+        if (plPlayerController.isFullScreen.value) {
+          plPlayerController.triggerFullScreen(status: false);
         }
+        return;
       }
-
-      final video = dash.video;
-      if (video == null || video.isEmpty) {
+      final source = _applyPlayUrl(
+        data,
+        videoQa: plPlayerController.cacheVideoQa,
+        audioQa: plPlayerController.cacheAudioQa,
+      );
+      if (source == null) {
         Utils.reportError(
           'null or empty dash video:\n'
           'bvid: $bvid, cid: $cid, seasonId: $seasonId, epId: $epId, '
           'videoType: $_actualVideoType',
         );
         return;
-      }
-      final cacheVideoQa = plPlayerController.cacheVideoQa!;
-      final (
-        int targetQuality,
-        FormatItem targetFormat,
-        VideoDecodeFormatType targetDecode,
-        VideoItem targetVideo,
-      ) = VideoUtils.findTargetVideo(
-        video,
-        cacheVideoQa,
-        response.acceptQuality,
-        response.supportFormats!,
-        preferCodecs,
-      );
-      firstVideo = targetVideo;
-      currentDecodeFormats = targetDecode;
-      currentVideoQa.value = VideoQuality.fromCode(targetQuality);
-      _setVideoHeight();
-      videoUrl = VideoUtils.getCdnUrl(firstVideo.playUrls);
-
-      AudioItem? firstAudio;
-      final audioList = dash.audio;
-      if (audioList != null && audioList.isNotEmpty) {
-        firstAudio = VideoUtils.findTargetAudio(
-          audioList,
-          plPlayerController.cacheAudioQa,
-        );
-        audioUrl = VideoUtils.getCdnUrl(firstAudio.playUrls, isAudio: true);
-        currentAudioQa = AudioQuality.fromCode(firstAudio.id);
-      } else {
-        audioUrl = '';
       }
       await initPlayerIfNeeded(autoFullScreenFlag);
     } else {

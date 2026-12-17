@@ -19,7 +19,8 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:dio_http2_adapter/dio_http2_adapter.dart';
-import 'package:flutter/foundation.dart' show kDebugMode, listEquals;
+import 'package:flutter/foundation.dart'
+    show kDebugMode, listEquals, visibleForTesting;
 
 class Request {
   static final gzip = ZLibDecoder(gzip: true);
@@ -132,6 +133,14 @@ class Request {
     Connectivity().onConnectivityChanged.skip(1).listen(_onConnectivityChanged);
   }
 
+  /// 证书放宽的唯一开关：debug 或用户显式开启，代理模式不再额外放宽。
+  /// 与 `main.dart` 的 `_CustomHttpOverrides` 保持同一语义。
+  @visibleForTesting
+  static bool trustAnyCertificate({
+    required bool debugMode,
+    required bool prefAllow,
+  }) => debugMode || prefAllow;
+
   static (IOHttpClientAdapter, ConnectionManager?) _createPool() {
     final bool enableSystemProxy;
     late final String systemProxyHost;
@@ -144,16 +153,20 @@ class Request {
       enableSystemProxy = false;
     }
 
+    final trustBadCertificate = trustAnyCertificate(
+      debugMode: kDebugMode,
+      prefAllow: Pref.badCertificateCallback,
+    );
     final http11Adapter = IOHttpClientAdapter(
-      createHttpClient: enableSystemProxy
-          ? () => HttpClient()
-              ..idleTimeout = const Duration(seconds: 15)
-              ..autoUncompress = false
-              ..findProxy = ((_) => 'PROXY $systemProxyHost:$systemProxyPort')
-              ..badCertificateCallback = (cert, host, port) => true
-          : () => HttpClient()
-              ..idleTimeout = const Duration(seconds: 15)
-              ..autoUncompress = false, // Http2Adapter没有自动解压, 统一行为
+      createHttpClient: () => HttpClient()
+        ..idleTimeout = const Duration(seconds: 15)
+        ..autoUncompress = false // Http2Adapter没有自动解压, 统一行为
+        ..findProxy = enableSystemProxy
+            ? ((_) => 'PROXY $systemProxyHost:$systemProxyPort')
+            : null
+        ..badCertificateCallback = trustBadCertificate
+            ? (_, _, _) => true
+            : null,
     );
 
     final connectionManager = _enableHttp2
@@ -170,8 +183,10 @@ class Request {
                       host: systemProxyHost,
                       port: systemProxyPort,
                     )
-                    ..onBadCertificate = (_) => true
-                : kDebugMode || Pref.badCertificateCallback
+                    ..onBadCertificate = trustBadCertificate
+                        ? (_) => true
+                        : null
+                : trustBadCertificate
                 ? (_, config) => config.onBadCertificate = (_) => true
                 : null,
           )

@@ -29,6 +29,8 @@ import 'package:PiliPlus/plugin/pl_player/models/play_status.dart';
 import 'package:PiliPlus/plugin/pl_player/models/video_fit_type.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/danmaku_options.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
+import 'package:PiliPlus/plugin/pl_player/utils/player_error_policy.dart';
+import 'package:PiliPlus/plugin/pl_player/utils/watchdog.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/screenshot_layout.dart';
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/utils/accounts.dart';
@@ -54,7 +56,6 @@ import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:archive/archive.dart' show getCrc32;
 import 'package:canvas_danmaku/canvas_danmaku.dart';
-import 'package:easy_debounce/easy_throttle.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/services.dart'
     show DeviceOrientation, HapticFeedback, KeyDownEvent;
@@ -84,6 +85,23 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   PlayerStatus playerStatus = .paused;
 
   final Rx<DataStatus> dataStatus = Rx(.none);
+
+  /// 最近一次用户可见的播放错误（UI 错误占位/浮层文案），null 表示正常。
+  final Rx<String?> lastPlayerError = Rx<String?>(null);
+
+  /// 重新解析播放地址的回调，由视频详情页注入。
+  ///
+  /// 返回包含最新地址的 [DataSource]；为 null 时 [refetchAndPlay]
+  /// 退化为重开当前 media。
+  Future<DataSource> Function()? refetchDataSource;
+
+  /// 用户主动暂停过（`pause()` / `play()` 维护），看门狗只看它。
+  ///
+  /// 不能读 `playerStatus.isPlaying`：Android 上 mpv 因缓存耗尽进入
+  /// paused-for-cache 时会发 `playing=false`（`stream.playing` → `.paused`），
+  /// 那是「网络/缓存不推进」而非用户意图；旧实现据此清零卡住计数，
+  /// 真机断网时画面冻住也不会有任何自动恢复。
+  bool _userPaused = false;
 
   Duration? seekToPos;
   bool hasToasted = false;
@@ -736,8 +754,18 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       this.height = height;
       this.dataSource = dataSource;
       _autoPlay = autoplay;
+      // 自动播放 = 用户希望它在放（包括 refetch 后的重开）。
+      // 否则「用户暂停过 → 重开后真在放」时看门狗会一直跳过计数。
+      if (autoplay) _userPaused = false;
       // 初始化数据加载状态
       dataStatus.value = DataStatus.loading;
+      _stopWatchdog();
+      // 只有非 refetch（用户打开/切 P/换画质）才重置恢复预算；
+      // refetch 是同一媒体会话的恢复动作，不得清零重试额度。
+      if (!_refetching) {
+        _recovery.resetForNewMedia();
+      }
+      lastPlayerError.value = null;
       // 初始化全屏方向
       _isVertical = isVertical ?? false;
       _aid = aid;
@@ -774,6 +802,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       position.value = buffered.value = seekTo?.inSeconds ?? 0;
 
       dataStatus.value = .loaded;
+      _startWatchdog();
 
       if (autoFullScreenFlag && autoEnterFullScreen) {
         triggerFullScreen(status: true);
@@ -961,6 +990,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     );
   }
 
+  /// 重开当前 media（同一个播放地址），保持旧语义。
   Future<void>? refreshPlayer() {
     if (dataSource is FileSource) {
       return null;
@@ -971,6 +1001,85 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       return ctr.open(media, play: true);
     }
     return null;
+  }
+
+  bool _refetching = false;
+
+  /// 重新获取播放地址后重开：[refetchDataSource] 由页面注入；
+  /// 未注入时退化为 [refreshPlayer]（重开同一地址）。
+  ///
+  /// [manual] 为用户手动「重试」：视为新的恢复会话，重置预算
+  /// （含 [RecoveryBudget.gaveUp]）；自动恢复不动预算。
+  Future<void> refetchAndPlay({bool manual = false}) async {
+    if (dataSource is FileSource || _refetching) return;
+    if (manual) {
+      _recovery.resetForNewMedia();
+    }
+    final refetch = refetchDataSource;
+    // 直播先判：`refetchDataSource` 是视频页在构造时注入、从不清空的全局回调
+    // （`PlPlayerController` 全进程单例），视频页还在路由栈上时直播也会看到非空
+    // 回调 ⇒ 不能去拉那个视频的 playurl 并把直播页开成它的流。
+    if (isLive || refetch == null) {
+      await refreshPlayer();
+      await _resumeAfterRecovery();
+      return;
+    }
+    _refetching = true;
+    try {
+      final seekTo = isLive ? null : _videoPlayerController?.state.position;
+      final source = await refetch();
+      if (_instance == null) return;
+      lastPlayerError.value = null;
+      await _applyDataSource(source, seekTo: seekTo);
+      await _resumeAfterRecovery();
+    } catch (err) {
+      lastPlayerError.value = '重新获取播放地址失败';
+      if (kDebugMode) debugPrint('refetchAndPlay failed: $err');
+    } finally {
+      _refetching = false;
+    }
+  }
+
+  /// 重取/重开之后确认播放器真的回到播放态。
+  ///
+  /// Android 上 mpv 停在 paused-for-cache 时，`open(play: true)` 之后
+  /// `state.playing` 可能仍是 false，还会令 `_autoPlay → playIfExists()`
+  /// 的页面回调也落空；这种「重开成功了但没在放」就是真机上
+  /// 「重新联网后也不自动恢复」的第二个原因，所以这里补一次显式 `play()`。
+  Future<void> _resumeAfterRecovery() async {
+    final ctr = _videoPlayerController;
+    if (ctr == null || _userPaused) return;
+    if (ctr.state.playing) return;
+    if (kDebugMode) {
+      debugPrint(
+        '[watchdog] recovery resume: playing=false → play() '
+        'position=${position.value} buffering=${isBuffering.value}',
+      );
+    }
+    await play(hideControls: false);
+  }
+
+  /// 用新的 [DataSource] 走完整 [setDataSource] 流程，保留当前播放位置与元数据。
+  Future<void> _applyDataSource(DataSource source, {Duration? seekTo}) {
+    return setDataSource(
+      source,
+      isLive: isLive,
+      autoplay: true,
+      seekTo: seekTo,
+      width: width,
+      height: height,
+      duration: durationInMilliseconds > 0
+          ? Duration(milliseconds: durationInMilliseconds)
+          : null,
+      isVertical: _isVertical,
+      aid: _aid,
+      bvid: _bvid,
+      cid: cid,
+      epid: _epid,
+      seasonId: _seasonId,
+      pgcType: _pgcType,
+      videoType: _videoType,
+    );
   }
 
   // 开始播放
@@ -1134,50 +1243,177 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
           }
           return;
         }
-        if (event.startsWith("Failed to open https://") ||
-            event.startsWith("Can not open external file https://") ||
-            //tcp: ffurl_read returned 0xdfb9b0bb
-            //tcp: ffurl_read returned 0xffffff99
-            event.startsWith('tcp: ffurl_read returned ')) {
-          EasyThrottle.throttle(
-            'controllerStream.error.listen',
-            const Duration(milliseconds: 10000),
-            () => Timer(const Duration(milliseconds: 3000), () {
-              // if (kDebugMode) {
-              //   debugPrint("isBuffering.value: ${isBuffering.value}");
-              // }
-              // if (kDebugMode) {
-              //   debugPrint("_buffered.value: ${_buffered.value}");
-              // }
-              if (isBuffering.value && buffered.value == 0) {
-                SmartDialog.showToast(
-                  '视频链接打开失败，重试中',
-                  displayTime: const Duration(milliseconds: 500),
-                );
-                refreshPlayer();
-              }
-            }),
-          );
-        } else if (event.startsWith('Could not open codec')) {
-          SmartDialog.showToast('无法加载解码器, $event，可能会切换至软解');
-        } else if (!onlyPlayAudio.value) {
-          if (event.startsWith("error running") ||
-              event.startsWith("Failed to open .") ||
-              event.startsWith("Cannot open") ||
-              event.startsWith("Can not open")) {
-            return;
-          }
-          if (!kDebugMode) {
-            Utils.reportError('$event\n${player.state.playlist}');
-          }
-          // SmartDialog.showToast('视频加载错误, $event');
-        }
+        _handlePlayerError(event, player);
       }),
     ];
   }
 
+  Timer? _retryTimer;
+  Timer? _watchdogTimer;
+  final _watchdog = WatchdogTracker();
+  final _recovery = RecoveryBudget();
+
+  /// stream.error 分类行动（见 [PlayerErrorPolicy]）。
+  ///
+  /// 去抖：[_retryTimer] 非空表示已排了重试，同一批错误事件不再叠加。
+  /// 上限：[RecoveryBudget] 的 urlInvalid/transient 计数，用尽后只置错误态。
+  void _handlePlayerError(String event, Player player) {
+    final kind = PlayerErrorPolicy.classifyPlayerError(event);
+    switch (kind) {
+      case PlayerErrorKind.codec:
+        lastPlayerError.value = '无法加载解码器，可尝试切换软解';
+        SmartDialog.showToast('无法加载解码器, $event，可能会切换至软解');
+      case PlayerErrorKind.urlInvalid:
+        if (_retryTimer != null) return;
+        final decision = PlayerErrorPolicy.decideRetry(
+          kind,
+          _recovery.urlInvalid,
+        );
+        if (!decision.shouldRetry) {
+          lastPlayerError.value = '播放地址已失效，重新获取失败';
+          return;
+        }
+        _recovery.urlInvalid += 1;
+        _scheduleRetry(decision.delay!, () {
+          SmartDialog.showToast('播放地址已失效，正在重新获取');
+          refetchAndPlay();
+        });
+      case PlayerErrorKind.transient:
+        if (_retryTimer != null) return;
+        final decision = PlayerErrorPolicy.decideRetry(
+          kind,
+          _recovery.transient,
+        );
+        if (!decision.shouldRetry) {
+          lastPlayerError.value = '网络连接不稳定，重试次数已用完';
+          return;
+        }
+        _recovery.transient += 1;
+        _scheduleRetry(decision.delay!, () {
+          if (isBuffering.value && buffered.value == 0) {
+            SmartDialog.showToast(
+              '视频链接打开失败，重试中',
+              displayTime: const Duration(milliseconds: 500),
+            );
+            refreshPlayer();
+          }
+        });
+      case PlayerErrorKind.other:
+        if (onlyPlayAudio.value) return;
+        if (event.startsWith("error running") ||
+            event.startsWith("Failed to open .") ||
+            event.startsWith("Cannot open") ||
+            event.startsWith("Can not open")) {
+          return;
+        }
+        if (!kDebugMode) {
+          Utils.reportError('$event\n${player.state.playlist}');
+        }
+    }
+  }
+
+  void _scheduleRetry(Duration delay, VoidCallback action) {
+    _retryTimer?.cancel();
+    _retryTimer = Timer(delay, () {
+      _retryTimer = null;
+      if (_instance == null || _videoPlayerController == null) return;
+      action();
+    });
+  }
+
+  /// 看门狗：独立 2s 采样，不依赖 buffering 事件。
+  /// 位置前进即复位卡住计数；30s 自动 refetch（≤2 次，间隔≥30s）；
+  /// 90s 置错误态。计数条件见 [WatchdogTracker]。
+  void _startWatchdog() {
+    _watchdogTimer ??= Timer.periodic(
+      const Duration(seconds: 2),
+      (_) => _tickWatchdog(),
+    );
+  }
+
+  void _stopWatchdog() {
+    _watchdogTimer?.cancel();
+    _watchdogTimer = null;
+    _watchdog.reset();
+  }
+
+  void _tickWatchdog() {
+    if (_videoPlayerController == null) return;
+
+    final tick = _watchdog.tick(
+      WatchdogSample(
+        position: position.value,
+        buffered: buffered.value,
+        playing: playerStatus.isPlaying,
+        buffering: isBuffering.value,
+        userPaused: _userPaused,
+        completed: playerStatus.isCompleted,
+        refetchCount: _recovery.autoRefetch,
+      ),
+    );
+
+    switch (tick.kind) {
+      case WatchdogTickKind.advanced:
+        // 恢复预算不因单次前进清零：连续健康前进累计满 30s 才衰减。
+        _recovery.onProgressTick();
+        if (!dataStatus.error) {
+          lastPlayerError.value = null;
+        }
+      case WatchdogTickKind.userPaused:
+      case WatchdogTickKind.completed:
+        break;
+      case WatchdogTickKind.stalled:
+        _recovery.onStallTick();
+    }
+
+    final action = tick.action;
+    if (kDebugMode) {
+      // 真机排障入口（保留）：断网后每秒 2 行中找这一行即可看出
+      // 卡住计数是否在涨、mpv 是否把缓存暂停报成了 playing=false。
+      debugPrint(
+        '[watchdog] positionAdvanced=${tick.positionAdvanced} '
+        'playing=${playerStatus.isPlaying} buffering=${isBuffering.value} '
+        'position=${position.value} buffered=${buffered.value} '
+        'stall=${tick.stallSeconds} userPaused=$_userPaused '
+        'refetch=${_recovery.autoRefetch} action=${action.name}',
+      );
+    }
+
+    switch (action) {
+      case WatchdogAction.none:
+      case WatchdogAction.hint:
+        break;
+      case WatchdogAction.autoRefetch:
+        _recovery.onRefetchStarted();
+        lastPlayerError.value = '正在重新获取播放地址';
+        if (kDebugMode) {
+          debugPrint(
+            '[watchdog] autoRefetch stall=${tick.stallSeconds}s '
+            'refetchCount=${_recovery.autoRefetch} '
+            'playing=${playerStatus.isPlaying}',
+          );
+        }
+        refetchAndPlay();
+      case WatchdogAction.giveUp:
+        if (_recovery.gaveUp) return;
+        _recovery.giveUpNow();
+        lastPlayerError.value = '播放卡住，自动恢复已停止';
+        dataStatus.value = DataStatus.error;
+        if (kDebugMode) {
+          debugPrint(
+            '[watchdog] giveUp stall=${tick.stallSeconds}s '
+            'refetchCount=${_recovery.autoRefetch} '
+            'position=${position.value} buffered=${buffered.value}',
+          );
+        }
+    }
+  }
+
   /// 移除事件监听
   void _removeListeners() {
+    _stopWatchdog();
+    _retryTimer?.cancel();
+    _retryTimer = null;
     _subscriptions?.forEach((e) => e.cancel());
     _subscriptions?.clear();
     _subscriptions = null;
@@ -1222,6 +1458,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   /// 播放视频
   Future<void> play({bool repeat = false, bool hideControls = true}) async {
     if (_playerCount == 0) return;
+    // 用户意图：播放（看门狗重新开始计数）
+    _userPaused = false;
     // 播放时自动隐藏控制条
     if (hideControls) controls = false;
     // repeat为true，将从头播放
@@ -1240,6 +1478,10 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   Future<void> pause({bool notify = true, bool isInterrupt = false}) async {
     await _videoPlayerController?.pause();
     playerStatus = .paused;
+    // 只有 `notify: true`（用户点暂停/双击暂停）才算「主动暂停」；
+    // 内部重开前的静默 `pause(notify: false)`、以及 mpv 因缓存耗尽自己
+    // 发出来的 playing=false 都不改变用户意图。
+    if (notify) _userPaused = true;
 
     // 主动暂停时让出音频焦点
     if (!isInterrupt) {

@@ -52,6 +52,7 @@ import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/utils.dart';
+import 'package:PiliPlus/utils/video_utils.dart';
 import 'package:archive/archive.dart' show getCrc32;
 import 'package:canvas_danmaku/canvas_danmaku.dart';
 import 'package:easy_debounce/easy_throttle.dart';
@@ -931,6 +932,17 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
         ...buffer,
       'video-rotate': ?rotate?.toString(),
     };
+
+    if (dataSource is NetworkSource &&
+        !isLive &&
+        VideoUtils.needsAkamaiBoundedRange(
+          dataSource.videoSource,
+          dataSource.audioSource,
+          onlyAudio: onlyPlayAudio.value,
+        )) {
+      // Akamai 拒绝开放式 Range 请求，让 FFmpeg 以 4 MiB 有界分段拉流。
+      extras['stream-lavf-o'] = 'request_size=4194304';
+    }
 
     String video = dataSource.videoSource;
     if (dataSource.audioSource case final audio? when (audio.isNotEmpty)) {

@@ -820,7 +820,10 @@ abstract final class DynamicsHttp {
         if (repostDynId != null)
           "web_repost_src": {"dyn_id_str": repostDynId.toString()},
       },
-      options: Options(contentType: Headers.jsonContentType),
+      options: Options(
+        contentType: Headers.jsonContentType,
+        extra: {Request.wbiNoReplayExtra: true},
+      ),
     );
     if (res.data['code'] == 0) {
       return const Success(null);

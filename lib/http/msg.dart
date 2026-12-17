@@ -210,7 +210,10 @@ abstract final class MsgHttp {
     final res = await Request().post(
       HttpString.tUrl + Api.createTextDynamic,
       data: data,
-      options: Options(contentType: Headers.formUrlEncodedContentType),
+      options: Options(
+        contentType: Headers.formUrlEncodedContentType,
+        extra: {Request.wbiNoReplayExtra: true},
+      ),
     );
     if (res.data['code'] == 0) {
       return const Success(null);
@@ -258,7 +261,10 @@ abstract final class MsgHttp {
     final res = await Request().post(
       HttpString.tUrl + Api.removeMsg,
       data: data,
-      options: Options(contentType: Headers.formUrlEncodedContentType),
+      options: Options(
+        contentType: Headers.formUrlEncodedContentType,
+        extra: {Request.wbiNoReplayExtra: true},
+      ),
     );
     if (res.data['code'] == 0) {
       return const Success(null);
@@ -333,7 +339,10 @@ abstract final class MsgHttp {
     final res = await Request().post(
       HttpString.tUrl + Api.setTop,
       data: data,
-      options: Options(contentType: Headers.formUrlEncodedContentType),
+      options: Options(
+        contentType: Headers.formUrlEncodedContentType,
+        extra: {Request.wbiNoReplayExtra: true},
+      ),
     );
     if (res.data['code'] == 0) {
       return const Success(null);
@@ -357,7 +366,11 @@ abstract final class MsgHttp {
       'csrf_token': csrf,
       'csrf': csrf,
     });
-    final res = await Request().get(Api.ackSessionMsg, queryParameters: params);
+    final res = await Request().get(
+      Api.ackSessionMsg,
+      queryParameters: params,
+      options: Options(extra: {Request.wbiNoReplayExtra: true}),
+    );
     if (res.data['code'] == 0) {
       return const Success(null);
     } else {

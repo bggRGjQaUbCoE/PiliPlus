@@ -193,10 +193,23 @@ abstract class ReplyController<R> extends CommonListController<R, ReplyInfo> {
     upMid = control.upMid;
   }
 
-  @override
-  Future<void> onRefresh() {
+  /// 丢掉「接着翻页」的进度：分页游标 + 上一页的楼主的控制信息。
+  ///
+  /// `pagination.offset` 是**按 mode 编码**的：`MAIN_LIST_HOT` 的第 1 页 offset
+  /// 是 `CAEiAggC` 这种排名游标，`MAIN_LIST_TIME` 的是 `CAEaCAoG…` 另一套结构。
+  /// 把 A 模式的 offset 发给 B 模式，服务端直接 -400
+  /// （`min_score(1.000000) must be <= max_score(0.000000)`，见 2026-12-14 实证）。
+  void _resetPagination() {
     nextOffset = null;
     subjectControl = null;
+  }
+
+  /// 游标复位只在这里做：换排序/换关键词/错误页重试走 [onReload]，而
+  /// [CommonController.onReload] 会回到子类 `onRefresh()`，因此 `queryBySort()`
+  /// 换排序同样清掉上一模式的 offset 与 subjectControl。
+  @override
+  Future<void> onRefresh() {
+    _resetPagination();
     return super.onRefresh();
   }
 
@@ -216,6 +229,7 @@ abstract class ReplyController<R> extends CommonListController<R, ReplyInfo> {
         return;
     }
     feedBack();
+    // 两种排序的游标互不通用，切换时必须回到第 1 页（见 [_resetPagination]）。
     onReload();
   }
 

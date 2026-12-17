@@ -13,6 +13,7 @@ import 'dart:math' as math;
 import 'package:PiliPlus/common/widgets/flutter/text_field/controller.dart';
 import 'package:PiliPlus/common/widgets/flutter/text_field/editable.dart';
 import 'package:PiliPlus/common/widgets/flutter/text_field/editable_text.dart';
+import 'package:PiliPlus/utils/feed_back.dart' show selectionClick;
 import 'package:flutter/foundation.dart'
     show
         defaultTargetPlatform,
@@ -50,7 +51,6 @@ import 'package:flutter/services.dart'
         Scribe,
         LineBoundary,
         TextBoundary,
-        HapticFeedback,
         HardwareKeyboard,
         ParagraphBoundary,
         LogicalKeyboardKey,
@@ -1324,7 +1324,7 @@ class SelectionOverlay {
       if (_isDraggingEndHandle || _isDraggingStartHandle) {
         switch (defaultTargetPlatform) {
           case TargetPlatform.android:
-            HapticFeedback.selectionClick();
+            selectionClick();
           case TargetPlatform.fuchsia:
           case TargetPlatform.iOS:
           case TargetPlatform.linux:

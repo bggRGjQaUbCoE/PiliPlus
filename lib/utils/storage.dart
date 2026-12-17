@@ -64,6 +64,11 @@ abstract final class GStorage {
       ).then((res) => watchProgress = res),
     ]);
 
+    // 导入归档/旧版本/手改 hive 落下的越界枚举下标必须在这里洗掉：
+    // `navBarSort` 等键由消费方直接读箱，getter 兜不住，而坏值落盘后
+    // 每次启动都会复现（Batch4 B3-01）。
+    Pref.sanitizeEnumIndexPrefs();
+
     if (Pref.saveReply) {
       reply = await Hive.openBox<Uint8List>(
         'reply',
@@ -87,13 +92,22 @@ abstract final class GStorage {
   static Future<void> importAllSettings(String data) =>
       importAllJsonSettings(jsonDecode(data));
 
-  static Future<List<void>> importAllJsonSettings(
-    Map<String, dynamic> map,
-  ) {
-    return Future.wait([
-      setting.clear().then((_) => setting.putAll(map[setting.name])),
-      video.clear().then((_) => video.putAll(map[video.name])),
-    ]);
+  /// 导入整箱设置。`map` 来自外部文件（归档/手改 JSON），因此：
+  /// ① 只接受 Map 形态的箱内容，其它形态整箱跳过（否则 `putAll` 直接抛类型错）；
+  /// ② 落盘后立刻跑一次 [Pref.sanitizeEnumIndexPrefs]，越界枚举下标回默认值。
+  static Future<void> importAllJsonSettings(Map<String, dynamic> map) async {
+    final settings = map[setting.name];
+    if (settings is Map) {
+      await setting.clear();
+      await setting.putAll(settings);
+      Pref.sanitizeEnumIndexPrefs();
+    }
+    final videos = map[video.name];
+    if (videos is Map) {
+      await video.clear();
+      await video.putAll(videos);
+      Pref.sanitizeEnumIndexPrefs();
+    }
   }
 
   static void regAdapter() {

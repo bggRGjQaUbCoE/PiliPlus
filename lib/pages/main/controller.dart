@@ -228,14 +228,15 @@ class MainController extends GetxController
   void setNavBarConfig() {
     List<int>? navBarSort =
         (GStorage.setting.get(SettingBoxKey.navBarSort) as List?)?.fromCast();
-    late final List<NavigationBarType> navigationBars;
-    if (navBarSort == null || navBarSort.isEmpty) {
-      navigationBars = NavigationBarType.values;
-    } else {
-      navigationBars = navBarSort
-          .map(NavigationBarType.values.elementAt)
-          .toList();
-    }
+    // 越界 index（旧版本/手改/跨 fork 导入）不能直接 elementAt 抛 RangeError；
+    // 启动期 storage_pref 清洗只是第一道，这里再兵底一次。
+    var navigationBars = <NavigationBarType>[
+      if (navBarSort != null)
+        for (final i in navBarSort)
+          if (i >= 0 && i < NavigationBarType.values.length)
+            NavigationBarType.values[i],
+    ];
+    if (navigationBars.isEmpty) navigationBars = NavigationBarType.values;
     this.navigationBars = navigationBars;
     final defPage = Pref.defaultHomePage;
     selectedIndex.value = math.max(0, navigationBars.indexOf(defPage));

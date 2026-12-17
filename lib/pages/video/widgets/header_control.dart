@@ -817,10 +817,11 @@ class HeaderControlState extends State<HeaderControl>
                         Get.back();
                         final int quality = item.quality!;
                         final newQa = VideoQuality.fromCode(quality);
+                        final previousQa = videoDetailCtr.currentVideoQa.value;
                         videoDetailCtr
                           ..plPlayerController.cacheVideoQa = newQa.code
                           ..currentVideoQa.value = newQa
-                          ..updatePlayer();
+                          ..updatePlayer(previousVideoQa: previousQa);
 
                         SmartDialog.showToast("画质已变为：${newQa.desc}");
 

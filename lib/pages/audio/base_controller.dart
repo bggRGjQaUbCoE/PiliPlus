@@ -5,6 +5,7 @@ import 'package:PiliPlus/pages/video/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_repeat.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_status.dart';
+import 'package:PiliPlus/plugin/pl_player/utils/http_range.dart';
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/services/shutdown_timer_service.dart'
     show shutdownTimerService;
@@ -178,7 +179,14 @@ mixin BaseAudioController<T>
     await _initPlayerIfNeeded();
     if (player == null) return;
     _setMediaHeaderIfNeeded(grpc);
-    await player!.open(Media(url, start: start), play: false);
+    await player!.open(
+      Media(
+        url,
+        start: start,
+        extras: httpRangeOptions(url, enabled: Pref.enableHttpRange),
+      ),
+      play: false,
+    );
     await onPlay();
     start = null;
   }

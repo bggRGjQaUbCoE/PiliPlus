@@ -1,8 +1,11 @@
+import 'package:PiliPlus/grpc/url.dart';
 import 'package:PiliPlus/http/api.dart';
+import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/models/common/account_type.dart';
 
 abstract final class ApiType {
-  // TODO: grpc api type
+  // gRPC 的 path 是完整 URL（GrpcReq.request 用 HttpString.appBaseUrl + GrpcUrl.*），
+  // 因此这里按完整 URL 登记；未登记的 gRPC 路径仍回落 main。
   static const Map<AccountType, Set<String>> apiTypeSet = {
     AccountType.heartbeat: {
       Api.videoIntro,
@@ -43,6 +46,37 @@ abstract final class ApiType {
       Api.liveRoomDmPrefetch,
       Api.superChatMsg,
       Api.getLiveInfoByUser,
+
+      // gRPC：评论 / 动态 / 私信 / 空间
+      HttpString.appBaseUrl + GrpcUrl.mainList,
+      HttpString.appBaseUrl + GrpcUrl.detailList,
+      HttpString.appBaseUrl + GrpcUrl.foldList,
+      HttpString.appBaseUrl + GrpcUrl.dialogList,
+      HttpString.appBaseUrl + GrpcUrl.searchItem,
+      HttpString.appBaseUrl + GrpcUrl.translateReply,
+      HttpString.appBaseUrl + GrpcUrl.dynRed,
+      HttpString.appBaseUrl + GrpcUrl.opusDetail,
+      HttpString.appBaseUrl + GrpcUrl.opusSpaceFlow,
+      HttpString.appBaseUrl + GrpcUrl.likeList,
+      HttpString.appBaseUrl + GrpcUrl.repostList,
+      HttpString.appBaseUrl + GrpcUrl.sendMsg,
+      HttpString.appBaseUrl + GrpcUrl.shareList,
+      HttpString.appBaseUrl + GrpcUrl.sessionMain,
+      HttpString.appBaseUrl + GrpcUrl.sessionSecondary,
+      HttpString.appBaseUrl + GrpcUrl.clearUnread,
+      HttpString.appBaseUrl + GrpcUrl.sessionUpdate,
+      HttpString.appBaseUrl + GrpcUrl.pinSession,
+      HttpString.appBaseUrl + GrpcUrl.unpinSession,
+      HttpString.appBaseUrl + GrpcUrl.deleteSessionList,
+      HttpString.appBaseUrl + GrpcUrl.getImSettings,
+      HttpString.appBaseUrl + GrpcUrl.setImSettings,
+      HttpString.appBaseUrl + GrpcUrl.keywordBlockingList,
+      HttpString.appBaseUrl + GrpcUrl.keywordBlockingAdd,
+      HttpString.appBaseUrl + GrpcUrl.keywordBlockingDelete,
+      HttpString.appBaseUrl + GrpcUrl.syncFetchSessionMsgs,
+      HttpString.appBaseUrl + GrpcUrl.getTotalUnread,
+      HttpString.appBaseUrl + GrpcUrl.sessionDetail,
+      HttpString.appBaseUrl + GrpcUrl.searchArchive,
 
       // Api.memberInfo,
       // Api.bgmDetail,
@@ -107,6 +141,12 @@ abstract final class ApiType {
       Api.ogvUrl,
       Api.tvPlayUrl,
       Api.videoshot,
+
+      // gRPC：弹幕段 / 播放
+      HttpString.appBaseUrl + GrpcUrl.dmSegMobile,
+      HttpString.appBaseUrl + GrpcUrl.dmView,
+      HttpString.appBaseUrl + GrpcUrl.view,
+      HttpString.appBaseUrl + GrpcUrl.audioPlayUrl,
     },
   };
 

@@ -12,7 +12,7 @@ import 'package:PiliPlus/utils/extension/string_ext.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart' show kDebugMode, visibleForTesting;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -215,7 +215,8 @@ class AccountManager extends Interceptor {
     return path.contains('hdslb.com') || path.contains('biliimg.com');
   }
 
-  static Account _findAccount(String path) => ApiType.loginApi.contains(path)
+  @visibleForTesting
+  static Account findAccount(String path) => ApiType.loginApi.contains(path)
       ? AnonymousAccount()
       : Accounts.get(
           AccountType.values.firstWhere(
@@ -226,7 +227,7 @@ class AccountManager extends Interceptor {
 
   static Account _bindRequestAccount(RequestOptions options) {
     assert(options.extra['account'] is Account?);
-    return options.extra['account'] ??= _findAccount(options.path);
+    return options.extra['account'] ??= findAccount(options.path);
   }
 
   static Account? _boundRequestAccount(RequestOptions options) {

@@ -291,7 +291,7 @@ class VideoPlayerServiceHandler extends BaseAudioHandler with SeekHandler {
 
     Uri getUri(String? cover) => Uri.parse(ImageUtils.safeThumbnailUrl(cover));
 
-    late final id = '$cid$herotag';
+    late final id = Platform.isWindows ? '$cid:$herotag' : '$cid$herotag';
     final MediaItem mediaItem;
     switch (data) {
       case VideoDetailData(:final pages):
@@ -364,6 +364,11 @@ class VideoPlayerServiceHandler extends BaseAudioHandler with SeekHandler {
       default:
         return;
     }
+    if (Platform.isWindows) {
+      _item.removeWhere((item) => item.id.endsWith(':$herotag'));
+      _lastConfig = null;
+      _lastPos = null;
+    }
     _item.add(mediaItem);
     setMediaItem(mediaItem);
   }
@@ -371,7 +376,18 @@ class VideoPlayerServiceHandler extends BaseAudioHandler with SeekHandler {
   void onVideoDetailDispose(String herotag) {
     if (!enableBackgroundPlay) return;
 
-    if (_item.isNotEmpty) {
+    if (Platform.isWindows) {
+      final suffix = ':$herotag';
+      final active = _item.isNotEmpty && _item.last.id.endsWith(suffix);
+      _item.removeWhere((item) => item.id.endsWith(suffix));
+      if (!active) return;
+      if (_item.isEmpty) {
+        clear();
+        return;
+      }
+      _lastConfig = null;
+      _lastPos = null;
+    } else if (_item.isNotEmpty) {
       _item.removeWhere((item) => item.id.endsWith(herotag));
     }
     if (_item.isNotEmpty) {

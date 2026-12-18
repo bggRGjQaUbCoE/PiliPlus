@@ -97,7 +97,15 @@ class VideoPlayerServiceHandler extends BaseAudioHandler with SeekHandler {
   }
 
   static final List<MediaItem> _item = [];
-  bool enableBackgroundPlay = Pref.enableBackgroundPlay;
+  bool? _enableBackgroundPlay;
+
+  /// 是否向通知栏推新内容。旧实现是构造期快照的 `bool` 字段：运行期关开关后，
+  /// 清理路径被这个陈旧值挡住，通知栏残留上一支（B2-10）。现在按需读 Pref，
+  /// 设置页写开关仍走 setter。
+  bool get enableBackgroundPlay =>
+      _enableBackgroundPlay ??= Pref.enableBackgroundPlay;
+
+  set enableBackgroundPlay(bool value) => _enableBackgroundPlay = value;
 
   bool Function()? isPlaying;
   Future<void>? Function()? onPlay;
@@ -369,26 +377,26 @@ class VideoPlayerServiceHandler extends BaseAudioHandler with SeekHandler {
   }
 
   void onVideoDetailDispose(String herotag) {
-    if (!enableBackgroundPlay) return;
-
-    if (_item.isNotEmpty) {
-      _item.removeWhere((item) => item.id.endsWith(herotag));
+    _item.removeWhere((item) => item.id.endsWith(herotag));
+    if (_item.isEmpty) {
+      // 视频页正常退出后不能只把 `_item` 变空：通知栏会停在上一支的
+      // title/封面与 `.ready`（B2-19）。清到底，和音频页 `clearIfNeeded` 对齐。
+      clear();
+      return;
     }
-    if (_item.isNotEmpty) {
-      setMediaItem(_item.last);
-      playbackState.add(
-        playbackState.value.copyWith(processingState: .ready, playing: false),
-      );
-    }
+    setMediaItem(_item.last);
+    playbackState.add(
+      playbackState.value.copyWith(processingState: .ready, playing: false),
+    );
   }
 
   void clearIfNeeded() {
-    if (!enableBackgroundPlay) return;
     if (_item.isEmpty) clear();
   }
 
+  /// 清理路径不再受 [enableBackgroundPlay] 守卫：那个开关只决定「要不要推新
+  /// 内容」，关掉它恰恰是必须把通知栏清干净的时候（B2-10）。
   void clear() {
-    if (!enableBackgroundPlay) return;
     mediaItem.add(null);
     _item.clear();
     _lastPos = null;

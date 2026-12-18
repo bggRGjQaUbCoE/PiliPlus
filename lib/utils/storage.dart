@@ -87,13 +87,47 @@ abstract final class GStorage {
   static Future<void> importAllSettings(String data) =>
       importAllJsonSettings(jsonDecode(data));
 
-  static Future<List<void>> importAllJsonSettings(
-    Map<String, dynamic> map,
-  ) {
-    return Future.wait([
-      setting.clear().then((_) => setting.putAll(map[setting.name])),
-      video.clear().then((_) => video.putAll(map[video.name])),
-    ]);
+  /// 导入整箱设置。`map` 来自外部文件（归档/手改 JSON），因此：
+  /// ① 只接受 Map 形态的箱内容，其它形态整箱跳过（否则 `putAll` 直接抛类型错）；
+  /// ② **不清箱**：先备份整箱再 `putAll`，失败回滚备份并 rethrow，避免「clear 成功、
+  ///    putAll 失败 ⇒ 设置全空」；未出现在归档里的键保留旧值；
+  /// ③ 两个箱**串行**处理，前一个箱失败时后一个箱保持原样。
+  static Future<void> importAllJsonSettings(Map<String, dynamic> map) async {
+    final settings = map[setting.name];
+    if (settings is Map) {
+      await _putAllWithRollback(setting, settings);
+    }
+    final videos = map[video.name];
+    if (videos is Map) {
+      await _putAllWithRollback(video, videos);
+    }
+  }
+
+  /// 整箱写入的原子化：先快照，失败时删掉新键再回写快照，然后 rethrow。
+  static Future<void> _putAllWithRollback(
+    Box<dynamic> box,
+    Map<dynamic, dynamic> values,
+  ) async {
+    final backup = box.toMap();
+    try {
+      await box.putAll(values);
+    } catch (_) {
+      try {
+        final added = [
+          for (final key in values.keys)
+            if (!backup.containsKey(key)) key,
+        ];
+        if (added.isNotEmpty) {
+          await box.deleteAll(added);
+        }
+        if (backup.isNotEmpty) {
+          await box.putAll(backup);
+        }
+      } catch (e, s) {
+        Utils.reportError(e, s);
+      }
+      rethrow;
+    }
   }
 
   static void regAdapter() {

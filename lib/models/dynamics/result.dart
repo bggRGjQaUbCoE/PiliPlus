@@ -10,6 +10,7 @@ import 'package:PiliPlus/utils/extension/iterable_ext.dart';
 import 'package:PiliPlus/utils/parse_bool.dart';
 import 'package:PiliPlus/utils/parse_int.dart';
 import 'package:PiliPlus/utils/parse_string.dart';
+import 'package:PiliPlus/utils/regex_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 
 class DynamicsDataModel {
@@ -39,9 +40,8 @@ class DynamicsDataModel {
     return title ?? '';
   }
 
-  static RegExp banWordForDyn = RegExp(
+  static RegExp banWordForDyn = buildFilterRegExp(
     Pref.banWordForDyn,
-    caseSensitive: false,
   );
   static bool enableFilter = banWordForDyn.pattern.isNotEmpty;
 

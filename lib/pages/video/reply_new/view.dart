@@ -160,60 +160,39 @@ class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
         height: 1,
         color: theme.dividerColor.withValues(alpha: 0.1),
       ),
-      Container(
-        height: 52,
-        padding: const EdgeInsets.only(left: 12, right: 12),
-        child: Row(
-          children: [
-            emojiBtn,
-            if (widget.root == 0) ...[
-              const SizedBox(width: 8),
-              ToolbarIconButton(
-                tooltip: '图片',
-                selected: false,
-                icon: widget.canUploadPic
-                    ? const Icon(Icons.image, size: 22)
-                    : const Icon(Icons.image_not_supported, size: 22),
-                onPressed: widget.canUploadPic
-                    ? onPickImageThrottle
-                    : () => SmartDialog.showToast('当前评论区不支持发送图片'),
-              ),
-            ],
-            const SizedBox(width: 8),
-            atBtn,
-            const SizedBox(width: 8),
-            latexBtn,
-            const SizedBox(width: 8),
-            moreBtn,
-            const SizedBox(width: 8),
-            Obx(
-              () => ToolbarIconButton(
-                tooltip: '转到动态',
-                onPressed: _syncToDynamic.toggle,
-                icon: const Icon(
-                  CustomIcons.repeat_rounded_rotate_90,
-                  size: 22,
-                ),
-                selected: _syncToDynamic.value,
-              ),
+      ComposerToolbarRow(
+        mainIcons: [
+          emojiBtn,
+          if (widget.root == 0)
+            ToolbarIconButton(
+              tooltip: '图片',
+              selected: false,
+              icon: widget.canUploadPic
+                  ? const Icon(Icons.image, size: 22)
+                  : const Icon(Icons.image_not_supported, size: 22),
+              onPressed: widget.canUploadPic
+                  ? onPickImageThrottle
+                  : () => SmartDialog.showToast('当前评论区不支持发送图片'),
             ),
-            const Spacer(),
-            Obx(
-              () => FilledButton.tonal(
-                onPressed: enablePublish.value ? onPublishThrottle : null,
-                style: FilledButton.styleFrom(
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 10,
-                  ),
-                  visualDensity: VisualDensity.compact,
-                ),
-                child: const Text('发送'),
+          atBtn,
+          moreBtn,
+        ],
+        extraIcons: [
+          latexBtn,
+          Obx(
+            () => ToolbarIconButton(
+              tooltip: '转到动态',
+              onPressed: _syncToDynamic.toggle,
+              icon: const Icon(
+                CustomIcons.repeat_rounded_rotate_90,
+                size: 22,
               ),
+              selected: _syncToDynamic.value,
             ),
-          ],
-        ),
+          ),
+        ],
+        enablePublish: enablePublish,
+        onPublish: onPublishThrottle,
       ),
     ];
   }
@@ -364,6 +343,27 @@ class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
                 ),
                 title: '视频截图',
               ),
+            // 窄档：公式 / 转到动态 从工具条移入更多面板（A1 分档收敛，
+            // 与 ComposerToolbarRow.narrowBreakpoint 同阈值）。
+            if (MediaQuery.widthOf(context) <
+                ComposerToolbarRow.narrowBreakpoint) ...[
+              item(
+                onTap: () => _latexOn.value ? _unlatexify() : _latexify(),
+                icon: Icon(Icons.functions, size: 28, color: color),
+                title: '公式',
+              ),
+              item(
+                onTap: _syncToDynamic.toggle,
+                icon: Icon(
+                  CustomIcons.repeat_rounded_rotate_90,
+                  size: 28,
+                  color: _syncToDynamic.value
+                      ? theme.colorScheme.primary
+                      : color,
+                ),
+                title: '转到动态',
+              ),
+            ],
           ],
         ],
       ),
@@ -514,5 +514,87 @@ class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
     }
 
     return null;
+  }
+}
+
+/// 评论输入器底部工具条（UIAUDIT-A A1 / UIAUDIT-B B01）。
+///
+/// 上游为无 Flexible 的纯 Row：24 padding + 6×36(ToolbarIconButton) 图标 +
+/// 5×8 间隙 + FilledButton(≈68) ≈ 348 dp；360 dp 屏余量仅 12 dp，用户真机
+/// （`wm size` 1440x3168 / Override density 768 ⇒ dpr 4.8 ⇒ 硬件逻辑宽
+/// 300 dp）在 uiScale 1.0 ⇒ 有效宽 300 dp 溢出 48 dp、uiScale 1.15 ⇒ 有效宽
+/// 261 dp 溢出 87 dp，「发送」整颗（或半颗）被顶出屏外不可点。
+///
+/// 选型（分档收敛，用户裁定）：有效宽 < 340 dp 走窄档 —— 图标 36→32、间隙
+/// 8→4，`extraIcons`（公式 Σ / 转到动态 ⇄）收进 `moreBtn` 的更多面板
+/// （`buildMorePanel` 同步收，见 lane 文档 B01 落点），常驻入口保留
+/// 表情/图片/@/+ 四个，窄档固定内容 ≈ 232 dp，261/300 dp 均放得下；有效宽
+/// ≥ 340 dp 保持原布局（正对照）。横向滚动方案弃用：把图标藏进滑动＝
+/// 功能退化，用户明确否决。
+class ComposerToolbarRow extends StatelessWidget {
+  const ComposerToolbarRow({
+    super.key,
+    required this.mainIcons,
+    required this.extraIcons,
+    required this.enablePublish,
+    required this.onPublish,
+  });
+
+  /// 窄档阈值（有效宽，dp）：< 340 时图标收窄 + extraIcons 移入更多面板。
+  static const narrowBreakpoint = 340.0;
+
+  /// 任何档位都常驻工具条的入口（表情/图片/@/更多）。
+  final List<Widget> mainIcons;
+
+  /// 窄档移入更多面板的入口（公式/转到动态）。
+  final List<Widget> extraIcons;
+  final RxBool enablePublish;
+  final VoidCallback? onPublish;
+
+  @override
+  Widget build(BuildContext context) {
+    final narrow = MediaQuery.widthOf(context) < narrowBreakpoint;
+    // 宽档保持上游原顺序：mainIcons 最后一个是「更多」，extraIcons 的第一个
+    // 「公式」原本在「更多」之前，其余（「转到动态」）在「更多」之后。
+    final icons = narrow
+        ? mainIcons
+        : [
+            ...mainIcons.take(mainIcons.length - 1),
+            if (extraIcons.isNotEmpty) extraIcons.first,
+            mainIcons.last,
+            ...extraIcons.skip(1),
+          ];
+    final gap = narrow ? 4.0 : 8.0;
+    return Container(
+      height: 52,
+      padding: const EdgeInsets.only(left: 12, right: 12),
+      child: Row(
+        children: [
+          for (var i = 0; i < icons.length; i++) ...[
+            if (i > 0) SizedBox(width: gap),
+            // 窄档：外层 tight 约束把 ToolbarIconButton 内部的 SizedBox(36)
+            // 压回 32，图标 glyph 22 不变。
+            narrow
+                ? SizedBox(width: 32, height: 32, child: icons[i])
+                : icons[i],
+          ],
+          const Spacer(),
+          Obx(
+            () => FilledButton.tonal(
+              onPressed: enablePublish.value ? onPublish : null,
+              style: FilledButton.styleFrom(
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 10,
+                ),
+                visualDensity: VisualDensity.compact,
+              ),
+              child: const Text('发送'),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

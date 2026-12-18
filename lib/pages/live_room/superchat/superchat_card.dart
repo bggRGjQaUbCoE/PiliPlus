@@ -131,6 +131,14 @@ class _SuperChatCardState extends State<SuperChatCard> {
         ),
         PopupMenuItem(
           height: 38,
+          onTap: () => Utils.copyText(item.message),
+          child: const Text(
+            '复制 SC 文本',
+            style: TextStyle(fontSize: 13),
+          ),
+        ),
+        PopupMenuItem(
+          height: 38,
           onTap: () => Utils.copyText(Utils.jsonEncoder.convert(item.toJson())),
           child: const Text(
             '复制 SC 信息',

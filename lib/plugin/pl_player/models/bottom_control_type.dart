@@ -1,7 +1,6 @@
 enum BottomControlType {
   playOrPause,
-  pre,
-  next,
+  skip,
   time,
   episode,
   fit,

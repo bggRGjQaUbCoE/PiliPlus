@@ -412,13 +412,13 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   }
 
   // 弹幕相关配置
-  late final enableTapDm = PlatformUtils.isMobile && Pref.enableTapDm;
+  bool get enableTapDm => PlatformUtils.isMobile && Pref.enableTapDm;
   late RuleFilter filters = Pref.danmakuFilterRule;
   // 关联弹幕控制器
   DanmakuController<DanmakuExtra>? danmakuController;
   bool showDanmaku = true;
   Set<int> dmState = <int>{};
-  late final mergeDanmaku = Pref.mergeDanmaku;
+  bool get mergeDanmaku => Pref.mergeDanmaku;
   late final String midHash = getCrc32(
     ascii.encode(Accounts.main.mid.toString()),
     0,

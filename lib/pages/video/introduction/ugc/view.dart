@@ -45,6 +45,8 @@ import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
+import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -77,6 +79,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
   late final StreamSubscription _listener;
   late final UgcIntroController introController;
   late final videoDetailCtr = introController.videoDetailCtr;
+  StreamSubscription<dynamic>? _argueMsgSub;
 
   @override
   void initState() {
@@ -86,6 +89,15 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
       tag: widget.heroTag,
     );
     _listener = introController.videoDetail.listen((_) => setState(() {}));
+    // 设置页/播放器面板切换「显示视频警告/争议信息」后，当前视频简介卡即时显示/隐藏。
+    _argueMsgSub = GStorage.setting
+        .watch(key: SettingBoxKey.showArgueMsg)
+        .listen(
+          (_) {
+            if (mounted) setState(() {});
+          },
+          onError: (_) {},
+        );
   }
 
   @override
@@ -96,6 +108,8 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
 
   @override
   void dispose() {
+    _argueMsgSub?.cancel();
+    _argueMsgSub = null;
     _listener.cancel();
     super.dispose();
   }

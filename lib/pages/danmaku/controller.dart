@@ -17,12 +17,14 @@ class PlDanmakuController {
     this._cid,
     this._plPlayerController,
     this._isFileSource,
-  ) : _mergeDanmaku = _plPlayerController.mergeDanmaku;
+  );
 
-  final bool _mergeDanmaku;
   final bool _isFileSource;
   late final _isLogin = Accounts.main.isLogin;
   final PlPlayerController _plPlayerController;
+
+  /// 合并开关现读 Pref：切开关后新拉取的弹幕段落按新值合并。
+  bool get _mergeDanmaku => _plPlayerController.mergeDanmaku;
 
   late int _cid;
   late final Set<int> _requestedSeg = HashSet();

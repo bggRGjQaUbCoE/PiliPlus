@@ -325,8 +325,10 @@ class ShutdownTimerService {
                   padding: const .only(left: 18),
                   child: Builder(
                     builder: (context) {
-                      return Row(
+                      return Wrap(
                         spacing: 12,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           const Text('倒计时结束:', style: titleStyle),
                           ..._ShutdownType.values.map(

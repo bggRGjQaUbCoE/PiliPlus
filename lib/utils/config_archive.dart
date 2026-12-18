@@ -94,13 +94,18 @@ abstract final class ConfigArchive {
     if (metaFile == null) {
       throw UnsupportedError('不是有效的数据包（缺少 $metaFileName）');
     }
-    final meta = jsonDecode(utf8.decode(metaFile.content));
+    late final Object meta;
+    try {
+      meta = jsonDecode(utf8.decode(metaFile.content));
+    } finally {
+      metaFile.closeSync();
+    }
     if (meta is! Map || meta['type'] != _type) {
       throw UnsupportedError('不是有效的数据包');
     }
 
     // 校验 formatVersion
-    final format = _parseFormat(meta['formatVersion']);
+    final format = parseFormat(meta['formatVersion']);
     if (format == null) {
       throw UnsupportedError('不是有效的数据包（缺少合法的 formatVersion）');
     }
@@ -135,6 +140,8 @@ abstract final class ConfigArchive {
     }
 
     await apply(settingFileName, _importSettings);
+    // 设置整箱已换，刷新 GlobalData 里构造期快照的 Pref 字段（B3-08）
+    GlobalData().reloadFromPref();
     await apply(accountFileName, Accounts.importJsonAccount);
     await apply(blacklistFileName, _importBlacklist);
     await apply(replyFileName, _importReply);
@@ -167,7 +174,7 @@ abstract final class ConfigArchive {
   static String? _warningOf(Map meta) {
     final warnings = StringBuffer();
 
-    final format = _parseFormat(meta['formatVersion']);
+    final format = parseFormat(meta['formatVersion']);
     if (format != null &&
         format.major == _majorVersion &&
         format.minor > _minorVersion) {
@@ -191,12 +198,23 @@ abstract final class ConfigArchive {
     return warnings.isEmpty ? null : warnings.toString();
   }
 
-  /// 解析 [主, 次] 格式版本
-  static VersionCode? _parseFormat(Object? value) {
-    if (value is int) {
-      return VersionCode(value);
+  /// 解析归档格式版本（B3-15）。
+  ///
+  /// 按注释支持两种形态：`int`（旧包，只有主版本，次版本补 0）与
+  /// `[主, 次]` List（与 `_buildMeta` 写出的 `VersionCode` JSON 数组一致）。
+  /// 其它形态一律返回 null，由调用方判「缺少合法的 formatVersion」。
+  static VersionCode? parseFormat(Object? value) {
+    switch (value) {
+      case int major:
+        return VersionCode(major);
+      case List list when list.length == 2:
+        final major = safeToInt(list[0]);
+        final minor = safeToInt(list[1]);
+        if (major == null || minor == null) return null;
+        return VersionCode.fromMajorMinor(major, minor);
+      default:
+        return null;
     }
-    return null;
   }
 
   static String _exportAccount() => jsonEncode(Accounts.account.toMap());

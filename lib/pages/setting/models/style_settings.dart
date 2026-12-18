@@ -734,7 +734,9 @@ Future<void> _showCardWidthDialog(
       SettingBoxKey.recommendCardWidth: res.$1,
       SettingBoxKey.smallCardWidth: res.$2,
     });
-    SmartDialog.showToast('重启生效');
+    // 两档宽度都是 build 时读 Pref（rcmd/view.dart 与 Grid.smallCardWidth），
+    // 无需重启；但已建页面的 gridDelegate 是 late final ⇒ 重进页面生效。
+    SmartDialog.showToast('已保存，重新进入页面后生效');
     setState();
   }
 }

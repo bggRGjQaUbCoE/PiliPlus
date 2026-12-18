@@ -9,6 +9,7 @@ import 'package:PiliPlus/common/widgets/scale_app.dart';
 import 'package:PiliPlus/common/widgets/scroll_behavior.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/models/common/theme/theme_color_type.dart';
+import 'package:PiliPlus/pages/webdav/webdav.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
 import 'package:PiliPlus/router/app_pages.dart';
 import 'package:PiliPlus/services/account_service.dart';
@@ -96,12 +97,19 @@ void main() async {
   ScaledWidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
   await _initAppPath();
+  String? autoSyncError;
   try {
     await GStorage.init();
+    HttpOverrides.global = _CustomHttpOverrides();
+    autoSyncError = await WebDav().initAutoSync();
+    await GStorage.initReply();
   } catch (e) {
     await Utils.copyText(e.toString(), needToast: false);
     if (kDebugMode) debugPrint('GStorage init error: $e');
     DeviceUtils.exitApp();
+  }
+  if (PlatformUtils.isMobile) {
+    WidgetsBinding.instance.addObserver(_WebDavLifecycleObserver());
   }
   ScaledWidgetsFlutterBinding.instance.scaleFactor = Pref.uiScale;
   await Future.wait([
@@ -113,8 +121,6 @@ void main() async {
   Get
     ..lazyPut(AccountService.new)
     ..lazyPut(DownloadService.new);
-  HttpOverrides.global = _CustomHttpOverrides();
-
   if (PlatformUtils.isMobile) {
     if (Platform.isAndroid) MaxScreenSize.init();
     await Future.wait([
@@ -197,6 +203,12 @@ void main() async {
     runApp(const MyApp());
   }
 
+  if (autoSyncError case final error?) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      SmartDialog.showToast(error);
+    });
+  }
+
   if (PlatformUtils.isDesktop) {
     final window = WindowManager.instance.getCurrent();
     if (window != null) {
@@ -223,6 +235,15 @@ void main() async {
         case .transientCallbacks || .midFrameMicrotasks || .persistentCallbacks:
           WidgetsBinding.instance.addPostFrameCallback(show);
       }
+    }
+  }
+}
+
+class _WebDavLifecycleObserver with WidgetsBindingObserver {
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.hidden) {
+      WebDav().autoBackup();
     }
   }
 }

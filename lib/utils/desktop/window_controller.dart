@@ -1,6 +1,7 @@
 import 'dart:async' show Timer;
 import 'dart:io' show Platform;
 
+import 'package:PiliPlus/pages/webdav/webdav.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/utils/desktop/tray_controller.dart';
 import 'package:PiliPlus/utils/device_utils.dart';
@@ -33,6 +34,7 @@ class WindowController {
   late bool minimizeOnExit = Pref.minimizeOnExit;
   late bool pauseOnMinimize = Pref.pauseOnMinimize;
   late bool isPlaying = false;
+  bool _closing = false;
 
   void init() {
     assert(_window == null);
@@ -140,6 +142,17 @@ class WindowController {
   }
 
   Future<void> onClose() async {
+    if (_closing) return;
+    _closing = true;
+    if (_moveTimer?.isActive ?? false) {
+      _moveTimer!.cancel();
+      onWindowMoved();
+    }
+    if (_resizeTimer?.isActive ?? false) {
+      _resizeTimer!.cancel();
+      onWindowResized();
+    }
+    await WebDav().autoBackup();
     await GStorage.compact();
     await GStorage.close();
     TrayController.instance.dispose();

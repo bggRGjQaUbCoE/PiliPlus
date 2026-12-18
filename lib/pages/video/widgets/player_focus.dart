@@ -1,10 +1,11 @@
 import 'dart:async';
-import 'dart:io' show exit, Platform;
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:PiliPlus/pages/common/common_intro_controller.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
+import 'package:PiliPlus/utils/desktop/window_controller.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
@@ -105,7 +106,7 @@ class PlayerFocus extends StatelessWidget {
     if (isKeyQ || key == LogicalKeyboardKey.keyR) {
       if (HardwareKeyboard.instance.isMetaPressed) {
         if (isKeyQ && Platform.isMacOS) {
-          exit(0);
+          WindowController.instance.onClose();
         }
         return true;
       }

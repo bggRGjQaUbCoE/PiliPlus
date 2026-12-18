@@ -324,10 +324,30 @@ class MyApp extends StatelessWidget {
     );
   }
 
+  /// `defaultTextScale` 的读出口 clamp 区间。
+  ///
+  /// 偏好值可以直接被导入归档/手改 Hive 写成 0/负数/3.0，而它作用于**全站**
+  /// `MediaQuery.textScaler`：0 让文字消失、3.0 让所有定宽行溢出。只在本读路径
+  /// 收口，**不写回** Hive（设置页保存时才落盘）。
+  static const double minTextScale = 0.8;
+  static const double maxTextScale = 2.0;
+
+  /// 把偏好字号缩放 clamp 到 `[minTextScale, maxTextScale]`。
+  ///
+  /// `TextScaler.linear` 对负数/NaN/Infinity 没有工作区间，故非法值直接回落 1.0
+  /// （默认值），而不是夹到下限。
+  @visibleForTesting
+  static double clampTextScale(double value) {
+    if (!value.isFinite || value <= 0) return 1.0;
+    return value.clamp(minTextScale, maxTextScale);
+  }
+
   static Widget _builder(BuildContext context, Widget? child) {
     final uiScale = Pref.uiScale;
     final mediaQuery = MediaQuery.of(context);
-    final textScaler = TextScaler.linear(Pref.defaultTextScale);
+    final textScaler = TextScaler.linear(
+      clampTextScale(Pref.defaultTextScale),
+    );
     if (uiScale != 1.0) {
       child = MediaQuery(
         data: mediaQuery.copyWith(

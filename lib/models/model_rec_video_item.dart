@@ -19,17 +19,27 @@ class RcmdVideoItemModel extends BaseRcmdVideoItemModel {
     goto = json["goto"];
     uri = json["uri"];
     cover = json["pic"];
-    title = json["title"];
-    duration = json["duration"];
+    title = json["title"] is String ? json["title"] as String : '';
+    duration = json["duration"] is int ? json["duration"] as int : -1;
     pubdate = json["pubdate"];
-    owner = Owner.fromJson(json["owner"]);
-    stat = Stat.fromJson(json["stat"]);
+    owner = Owner.fromJson(_jsonMap(json["owner"]));
+    stat = Stat.fromJson(_jsonMap(json["stat"]));
     isFollowed = json["is_followed"] == 1;
     // rcmdReason = json["rcmd_reason"] != null
     //     ? RcmdReason.fromJson(json["rcmd_reason"])
     //     : RcmdReason(content: '');
-    rcmdReason = json["rcmd_reason"]?['content'];
+    final rcmd = json["rcmd_reason"];
+    rcmdReason = rcmd is Map && rcmd['content'] is String
+        ? rcmd['content'] as String
+        : null;
   }
+
+  /// `owner`/`stat` 缺失、为 null 或类型错时回落空 map。
+  ///
+  /// 以前直接 `Owner.fromJson(json["owner"])`：字段缺失就抛 `TypeError`，
+  /// 一条坏推荐项打断整片推荐流。空 map 让 [Owner]/[Stat] 的字段保持 null 默认值。
+  static Map<String, dynamic> _jsonMap(Object? value) =>
+      value is Map<String, dynamic> ? value : const <String, dynamic>{};
 
   // @override
   // String? get desc => null;

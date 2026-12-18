@@ -78,8 +78,11 @@ abstract final class Utils {
           break;
       }
     }
-    RangeError.checkNotNegative(slash, '/');
-    return uri.substring(slash + 1, (fileExt || dot == -1) ? qMark : dot);
+    // 没有 `/`（如裸文件名 `no-slash`）时按整个字符串是文件名处理，
+    // 不要 RangeError.checkNotNegative 抛给调用方。
+    final start = slash < 0 ? 0 : slash + 1;
+    final end = (fileExt || dot == -1) ? qMark : dot;
+    return uri.substring(start, end);
   }
 
   /// When calling this from a `catch` block consider annotating the method

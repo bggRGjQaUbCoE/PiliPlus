@@ -26,10 +26,30 @@ abstract final class MaxScreenSize {
 
   static bool isWindowMode({required num width, required num height}) {
     if (!Platform.isAndroid) return false;
-    width = width.round();
-    height = height.round();
-    final hasWidthMatch = width == _maxWidth || width == _maxHeight;
-    final hasHeightMatch = height == _maxWidth || height == _maxHeight;
+    return isWindowModeFor(
+      width: width,
+      height: height,
+      maxWidth: _maxWidth,
+      maxHeight: _maxHeight,
+    );
+  }
+
+  /// 纯判定（无 `Platform` 依赖，供离线单测与 [isWindowMode] 共用）。
+  ///
+  /// 尺寸不可得（任一侧为 null，`_initScreenSize` 拿不到 `maxScreenSize`）时
+  /// 判「非窗口模式」：未知尺寸下按全屏处理、保留 `padding.top`，
+  /// 而不是反向兜底成窗口模式把控制条压到状态栏下。
+  static bool isWindowModeFor({
+    required num width,
+    required num height,
+    required int? maxWidth,
+    required int? maxHeight,
+  }) {
+    if (maxWidth == null || maxHeight == null) return false;
+    final w = width.round();
+    final h = height.round();
+    final hasWidthMatch = w == maxWidth || w == maxHeight;
+    final hasHeightMatch = h == maxWidth || h == maxHeight;
     return !(hasWidthMatch && hasHeightMatch);
   }
 }

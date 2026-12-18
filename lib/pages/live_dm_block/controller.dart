@@ -76,26 +76,51 @@ class LiveDmBlockController extends GetxController
     }
   }
 
-  Future<void> onRemove(int index, Object item) async {
-    assert(item is ShieldUserList || item is String);
+  /// F1-17：删除在飞标记（按 uid/keyword 身份），同一行双击只发一次请求。
+  final Set<String> _removing = {};
+
+  /// 单测接缝（F1-17）：替换真实删除请求，返回是否成功；真实实现失败时内部 toast。
+  @visibleForTesting
+  Future<bool> Function(Object item)? removeRemote;
+
+  Future<bool> _removeRemote(Object item) async {
     if (item is ShieldUserList) {
       final res = await LiveHttp.liveShieldUser(
         uid: item.uid,
         roomid: roomId,
         type: 0,
       );
-      if (res.isSuccess) {
-        shieldUserList.removeAt(index);
-      } else {
+      if (!res.isSuccess) {
         res.toast();
       }
-    } else {
-      final res = await LiveHttp.delShieldKeyword(keyword: item as String);
-      if (res.isSuccess) {
-        keywordList.removeAt(index);
+      return res.isSuccess;
+    }
+    final res = await LiveHttp.delShieldKeyword(keyword: item as String);
+    if (!res.isSuccess) {
+      res.toast();
+    }
+    return res.isSuccess;
+  }
+
+  /// [index] 只为不改视图调用点保留：请求在飞期间列表可能被外部重排/再增删，
+  /// 旧下标会删错行或越界；定位一律按 uid/keyword 身份（同 Batch9
+  /// danmaku_block 的按 id 定位写法）。
+  Future<void> onRemove(int index, Object item) async {
+    assert(item is ShieldUserList || item is String);
+    final key = item is ShieldUserList ? 'u:${item.uid}' : 'k:${item as String}';
+    if (!_removing.add(key)) return; // F1-17：同一行已在飞，吞掉重入
+    try {
+      final ok = await (removeRemote ?? _removeRemote)(item);
+      if (!ok) return;
+      if (item is ShieldUserList) {
+        final i = shieldUserList.indexWhere((e) => e.uid == item.uid);
+        if (i != -1) shieldUserList.removeAt(i);
       } else {
-        res.toast();
+        final i = keywordList.indexOf(item as String);
+        if (i != -1) keywordList.removeAt(i);
       }
+    } finally {
+      _removing.remove(key);
     }
   }
 

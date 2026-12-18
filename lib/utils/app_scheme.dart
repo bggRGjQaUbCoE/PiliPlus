@@ -1,6 +1,6 @@
 // ignore_for_file: constant_identifier_names
 
-import 'dart:async' show StreamSubscription;
+import 'dart:async' show StreamSubscription, unawaited;
 
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
@@ -48,7 +48,20 @@ abstract final class PiliScheme {
 
     listener?.cancel();
     listener = appLinks.uriLinkStream.listen(
-      PlatformUtils.isDesktop ? _desktopRoutePush : routePush,
+      _onUriLink,
+      onError: Utils.reportError,
+    );
+  }
+
+  /// 深链回调的异常必须在这里收尾：`routePush` 是 async，异常落在返回的 Future
+  /// 上而不是 stream 里，单靠 [StreamSubscription] 的 onError 收不到。
+  static void _onUriLink(Uri uri) {
+    unawaited(
+      (PlatformUtils.isDesktop ? _desktopRoutePush(uri) : routePush(uri))
+          .catchError((Object error, StackTrace stack) {
+            Utils.reportError(error, stack);
+            return false;
+          }),
     );
   }
 
@@ -130,9 +143,11 @@ abstract final class PiliScheme {
             String? id = uriDigitRegExp.firstMatch(path)?.group(1);
             if (id != null) {
               bool isEp = path.contains('/ep/');
+              final epId = isEp ? int.tryParse(id) : null;
+              if (isEp && epId == null) return false;
               PageUtils.viewPgc(
                 seasonId: isEp ? null : id,
-                epId: isEp ? .parse(id) : null,
+                epId: epId,
                 progress: _videoProgress(uri.queryParameters),
               );
               return true;
@@ -158,13 +173,16 @@ abstract final class PiliScheme {
             final (rootRpId, secondRpId) = parseCommentId(queryParameters);
             final aid = uriDigitRegExp.firstMatch(path)?.group(1);
             final bvid = IdUtils.bvRegex.firstMatch(path)?.group(0);
-            if (aid != null || bvid != null) {
+            final aidInt = aid != null ? int.tryParse(aid) : null;
+            if (aidInt != null || bvid != null) {
               final cid = queryParameters['cid'];
               if (cid != null) {
+                final cidInt = int.tryParse(cid);
+                if (cidInt == null) return false;
                 PageUtils.toVideoPage(
-                  aid: aid != null ? int.parse(aid) : null,
+                  aid: aidInt,
                   bvid: bvid,
-                  cid: int.parse(cid),
+                  cid: cidInt,
                   progress: _videoProgress(queryParameters),
                   off: off,
                   rootRpId: rootRpId,
@@ -172,7 +190,7 @@ abstract final class PiliScheme {
                 );
               } else {
                 videoPush(
-                  aid != null ? int.parse(aid) : null,
+                  aidInt,
                   bvid,
                   off: off,
                   progress: _videoProgress(queryParameters),
@@ -187,7 +205,9 @@ abstract final class PiliScheme {
             // bilibili://live/12345678?extra_jump_from=1&from=1&is_room_feed=1&h5awaken=random
             String? roomId = uriDigitRegExp.firstMatch(path)?.group(1);
             if (roomId != null) {
-              PageUtils.toLiveRoom(int.parse(roomId), off: off);
+              final roomIdInt = int.tryParse(roomId);
+              if (roomIdInt == null) return false;
+              PageUtils.toLiveRoom(roomIdInt, off: off);
               return true;
             }
             return false;
@@ -235,9 +255,16 @@ abstract final class PiliScheme {
               // bilibili://comment/msg_fold/11/22222/33333/11111/?enterUri=bilibili://following/detail/44444 (dynId)
               final pathSegs = uri.pathSegments;
               final queryParams = uri.queryParameters;
-              final type = int.parse(pathSegs[1]); // business_id
+              // 段数/数字先校验：截断或手改的深链在这里 `RangeError`/`FormatException`
+              // 会冒到 uriLinkStream 的 zone（F3-05）。
+              if (pathSegs.length < 4) return false;
+              final type = int.tryParse(pathSegs[1]); // business_id
               final oid = pathSegs[2]; // subject_id
-              final rootRpId = int.parse(pathSegs[3]); // root_id // target_id
+              final rootRpId = int.tryParse(pathSegs[3]); // root_id // target_id
+              final oidInt = int.tryParse(oid);
+              if (type == null || rootRpId == null || oidInt == null) {
+                return false;
+              }
               final anchor = queryParams['anchor']; // comment_secondary_id
               final secondRpId = anchor != null ? int.tryParse(anchor) : null;
               if (BiliUtils.isDynOrArticle(type)) {
@@ -259,7 +286,7 @@ abstract final class PiliScheme {
               } else {
                 if (type == 1) {
                   videoPush(
-                    int.parse(oid),
+                    oidInt,
                     null,
                     rootRpId: rootRpId,
                     secondRpId: secondRpId,
@@ -268,7 +295,7 @@ abstract final class PiliScheme {
                   // TODO:
                   final enterUri = queryParams['enterUri'];
                   VideoReplyReplyPanel.toReply(
-                    oid: int.parse(oid),
+                    oid: oidInt,
                     rootId: rootRpId,
                     rpId: secondRpId,
                     type: type,
@@ -440,9 +467,10 @@ abstract final class PiliScheme {
       default:
         final aid = IdUtils.avRegexExact.matchAsPrefix(path)?.group(1);
         final bvid = IdUtils.bvRegexExact.matchAsPrefix(path)?.group(0);
-        if (aid != null || bvid != null) {
+        final aidInt = aid != null ? int.tryParse(aid) : null;
+        if (aidInt != null || bvid != null) {
           videoPush(
-            aid != null ? int.parse(aid) : null,
+            aidInt,
             bvid,
             off: off,
           );
@@ -527,8 +555,11 @@ abstract final class PiliScheme {
     } else if (host.contains(bilibili_live)) {
       String? roomId = uriDigitRegExp.firstMatch(path)?.group(1);
       if (roomId != null) {
-        PageUtils.toLiveRoom(int.parse(roomId), off: off);
-        return true;
+        final roomIdInt = int.tryParse(roomId);
+        if (roomIdInt != null) {
+          PageUtils.toLiveRoom(roomIdInt, off: off);
+          return true;
+        }
       }
       launchURL();
       return false;
@@ -569,8 +600,11 @@ abstract final class PiliScheme {
           queryParameters['sid'] ??
           RegExp(r'lists/(\d+)').firstMatch(path)?.group(1);
       if (sid != null) {
-        SubDetailPage.toSubDetailPage(int.parse(sid));
-        return true;
+        final sidInt = int.tryParse(sid);
+        if (sidInt != null) {
+          SubDetailPage.toSubDetailPage(sidInt);
+          return true;
+        }
       }
 
       // space.bilibili.com/{{mid}}/relation/{{type}}
@@ -798,8 +832,13 @@ abstract final class PiliScheme {
               secondRpId: secondRpId,
             );
           } else {
+            final oidInt = int.tryParse(oid);
+            if (oidInt == null) {
+              launchURL();
+              return false;
+            }
             videoPush(
-              int.parse(oid),
+              oidInt,
               null,
               rootRpId: rootRpId,
               secondRpId: secondRpId,
@@ -839,12 +878,15 @@ abstract final class PiliScheme {
           caseSensitive: false,
         ).firstMatch(path)?.group(1);
         if (oid != null) {
-          AudioPage.toAudioPage(
-            itemType: 3,
-            oid: int.parse(oid),
-            from: PlaylistSource.AUDIO_CARD,
-          );
-          return true;
+          final oidInt = int.tryParse(oid);
+          if (oidInt != null) {
+            AudioPage.toAudioPage(
+              itemType: 3,
+              oid: oidInt,
+              from: PlaylistSource.AUDIO_CARD,
+            );
+            return true;
+          }
         }
         launchURL();
         return false;

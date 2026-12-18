@@ -10,6 +10,7 @@ import 'package:PiliPlus/pages/setting/models/model.dart';
 import 'package:PiliPlus/pages/setting/pages/fullscreen_sc.dart';
 import 'package:PiliPlus/pages/setting/widgets/select_dialog.dart';
 import 'package:PiliPlus/pages/setting/widgets/slider_dialog.dart';
+import 'package:PiliPlus/plugin/pl_player/models/background_audio_mode.dart';
 import 'package:PiliPlus/plugin/pl_player/models/bottom_progress_behavior.dart';
 import 'package:PiliPlus/plugin/pl_player/models/fullscreen_mode.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_repeat.dart';
@@ -333,6 +334,29 @@ List<SettingsModel> get playSettings => [
       leading: Icon(Icons.motion_photos_pause_outlined),
       setKey: SettingBoxKey.continuePlayInBackground,
       defaultVal: false,
+    ),
+  if (Platform.isAndroid)
+    const SwitchModel(
+      title: '分段省流',
+      subtitle: '点播视频和「听音频」按需分段加载，减少提前下载。下次播放时生效',
+      leading: Icon(Icons.data_saver_on_outlined),
+      setKey: SettingBoxKey.enableHttpRange,
+    ),
+  if (Platform.isAndroid)
+    PopupModel(
+      title: '后台播放自动切换纯音频',
+      leading: const Icon(Icons.headphones_outlined),
+      value: () => Pref.backgroundAudioMode,
+      items: BackgroundAudioMode.values,
+      onSelected: (value, setState) => GStorage.setting
+          .put(SettingBoxKey.backgroundAudioMode, value.index)
+          .whenComplete(() {
+            setState();
+            if (value != BackgroundAudioMode.off &&
+                !Pref.continuePlayInBackground) {
+              SmartDialog.showToast('请同时开启「后台播放」');
+            }
+          }),
     ),
   if ((Platform.isAndroid && PiliAndroidHelper.isPipAvailable) ||
       (Platform.isIOS && IOSPipHelper.isAvailable))

@@ -29,6 +29,7 @@ import 'package:PiliPlus/models/user/info.dart';
 import 'package:PiliPlus/pages/setting/pages/fullscreen_sc.dart'
     show kFullScreenSCWidth;
 import 'package:PiliPlus/plugin/pl_player/models/audio_output_type.dart';
+import 'package:PiliPlus/plugin/pl_player/models/background_audio_mode.dart';
 import 'package:PiliPlus/plugin/pl_player/models/bottom_progress_behavior.dart';
 import 'package:PiliPlus/plugin/pl_player/models/fullscreen_mode.dart';
 import 'package:PiliPlus/plugin/pl_player/models/hwdec_type.dart';
@@ -927,6 +928,15 @@ abstract final class Pref {
 
   static bool get continuePlayInBackground =>
       _setting.get(SettingBoxKey.continuePlayInBackground, defaultValue: false);
+
+  static bool get enableHttpRange =>
+      Platform.isAndroid && _setting.get(SettingBoxKey.enableHttpRange) == true;
+
+  static BackgroundAudioMode get backgroundAudioMode =>
+      BackgroundAudioMode.values[_setting.get(
+        SettingBoxKey.backgroundAudioMode,
+        defaultValue: 0,
+      )];
 
   static bool get directExitOnBack =>
       _setting.get(SettingBoxKey.directExitOnBack, defaultValue: false);

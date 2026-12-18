@@ -31,7 +31,7 @@ import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/url_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart' show kDebugMode, visibleForTesting;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -500,11 +500,14 @@ abstract final class PageUtils {
     if (roomId == null) {
       return;
     }
+    if (!off && _isDuplicatePush('/liveRoom', arguments: roomId)) {
+      return;
+    }
     Get.offOrToNamed(
       '/liveRoom',
       arguments: roomId,
       off: off,
-      preventDuplicates: off,
+      preventDuplicates: false,
     );
   }
 
@@ -696,17 +699,73 @@ abstract final class PageUtils {
     }
   }
 
+  /// 同一个页面目标是否已在栈顶（F3-07）。
+  ///
+  /// GetX 自带的 `preventDuplicates` 只比路由名，对 `/videoV`、`/liveRoom` 这类
+  /// 「路由名固定、靠 arguments 区分内容」的页面会把「A 视频 → B 视频」也当成
+  /// 重复挡掉，所以 `toDupNamed` 一直硬编码 `preventDuplicates: false`，代价是
+  /// 双击卡片/深链重复投递会叠两个同页（各带一个播放器）。这里把判据补成
+  /// 「路由名 + query + arguments 全等」：只有真的是同一个目标才拦。
+  ///
+  /// arguments 含不可深比较的对象时按「不是重复」处理（保持旧行为），不会抛。
+  @visibleForTesting
+  static bool isSameRouteTarget(
+    String page, {
+    Map<String, String>? parameters,
+    dynamic arguments,
+    required String? currentRoute,
+    required dynamic currentArguments,
+  }) {
+    final target = parameters == null || parameters.isEmpty
+        ? page
+        : Uri(path: page, queryParameters: parameters).toString();
+    if (target != currentRoute) {
+      return false;
+    }
+    if (identical(arguments, currentArguments)) {
+      return true;
+    }
+    try {
+      return const DeepCollectionEquality().equals(arguments, currentArguments);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 同一个页面目标是否已在栈顶；栈顶路由取自 GetX。
+  static bool _isDuplicatePush(
+    String page, {
+    Map<String, String>? parameters,
+    dynamic arguments,
+  }) => isSameRouteTarget(
+    page,
+    parameters: parameters,
+    arguments: arguments,
+    currentRoute: Get.currentRoute,
+    currentArguments: Get.arguments,
+  );
+
   @pragma('vm:prefer-inline')
   static Future<T?>? toDupNamed<T>(
     String page, {
     dynamic arguments,
     Map<String, String>? parameters,
     bool off = false,
-  }) => Get.offOrToNamed(
-    page,
-    arguments: arguments,
-    parameters: parameters,
-    preventDuplicates: false,
-    off: off,
-  );
+  }) {
+    // 默认去重（F3-07）：同路由同 arguments 的双击/重复投递只留先来的那个。
+    // 需要叠加两个同路由页面（arguments 不同）时不受影响；`off: true`（替换
+    // 当前页）不做去重。没用 GetX 的 `preventDuplicates`，原因见
+    // [isSameRouteTarget]。
+    if (!off &&
+        _isDuplicatePush(page, parameters: parameters, arguments: arguments)) {
+      return null;
+    }
+    return Get.offOrToNamed(
+      page,
+      arguments: arguments,
+      parameters: parameters,
+      preventDuplicates: false,
+      off: off,
+    );
+  }
 }

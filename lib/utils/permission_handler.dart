@@ -22,55 +22,61 @@ PermissionHandlerPlatform get _handler => PermissionHandlerPlatform.instance;
 /// Returns [true] if the app settings page could be opened, otherwise [false].
 Future<bool> openAppSettings() => _handler.openAppSettings();
 
+/// 一个权限在六种结果上的回调（F3-10）。
+class _PermissionCallbacks {
+  VoidCallback? onDenied;
+  VoidCallback? onGranted;
+  VoidCallback? onPermanentlyDenied;
+  VoidCallback? onRestricted;
+  VoidCallback? onLimited;
+  VoidCallback? onProvisional;
+}
+
 /// Actions that can be executed on a permission.
 extension PermissionActions on Permission {
-  /// Callback for when permission is denied.
-  static VoidCallback? _onDenied;
+  /// 回调按 [Permission] 分槽（F3-10）。
+  ///
+  /// 旧写法是 6 个 `static VoidCallback?`：所有权限共用一个槽位，后注册的覆盖
+  /// 先注册的，`request()` 只会调到最后一个注册的——拒绝相机却跑出麦克风的
+  /// 文案/跳设置。按权限分槽后 `request()` 只触发自己那一份。
+  static final Map<Permission, _PermissionCallbacks> _callbacks = {};
 
-  /// Callback for when permission is granted.
-  static VoidCallback? _onGranted;
-
-  /// Callback for when permission is permanently denied.
-  static VoidCallback? _onPermanentlyDenied;
-
-  /// Callback for when permission is restricted.
-  static VoidCallback? _onRestricted;
-
-  /// Callback for when permission is limited.
-  static VoidCallback? _onLimited;
-
-  /// Callback for when permission is Provisional.
-  static VoidCallback? _onProvisional;
+  _PermissionCallbacks get _callbacksOfThis =>
+      _callbacks.putIfAbsent(this, _PermissionCallbacks.new);
 
   /// Method to set a callback for when permission is denied.
   void onDeniedCallback(VoidCallback? callback) {
-    _onDenied = callback;
+    _callbacksOfThis.onDenied = callback;
   }
 
   /// Method to set a callback for when permission is granted.
   void onGrantedCallback(VoidCallback? callback) {
-    _onGranted = callback;
+    _callbacksOfThis.onGranted = callback;
   }
 
   /// Method to set a callback for when permission is permanently denied.
   void onPermanentlyDeniedCallback(VoidCallback? callback) {
-    _onPermanentlyDenied = callback;
+    _callbacksOfThis.onPermanentlyDenied = callback;
   }
 
   /// Method to set a callback for when permission is restricted.
   void onRestrictedCallback(VoidCallback? callback) {
-    _onRestricted = callback;
+    _callbacksOfThis.onRestricted = callback;
   }
 
   /// Method to set a callback for when permission is limited.
   void onLimitedCallback(VoidCallback? callback) {
-    _onLimited = callback;
+    _callbacksOfThis.onLimited = callback;
   }
 
   /// Method to set a callback for when permission is provisional.
   void onProvisionalCallback(VoidCallback? callback) {
-    _onProvisional = callback;
+    _callbacksOfThis.onProvisional = callback;
   }
+
+  /// 清空全部权限的回调槽（全局状态，测试间必须复位）。
+  @visibleForTesting
+  static void resetCallbacks() => _callbacks.clear();
 
   /// Checks the current status of the given [Permission].
   ///
@@ -103,13 +109,14 @@ extension PermissionActions on Permission {
     final permissionStatus =
         (await [this].request())[this] ?? PermissionStatus.denied;
 
+    final callbacks = _callbacks[this];
     (switch (permissionStatus) {
-      .denied => _onDenied,
-      .granted => _onGranted,
-      .restricted => _onRestricted,
-      .limited => _onLimited,
-      .permanentlyDenied => _onPermanentlyDenied,
-      .provisional => _onProvisional,
+      .denied => callbacks?.onDenied,
+      .granted => callbacks?.onGranted,
+      .restricted => callbacks?.onRestricted,
+      .limited => callbacks?.onLimited,
+      .permanentlyDenied => callbacks?.onPermanentlyDenied,
+      .provisional => callbacks?.onProvisional,
     })?.call();
 
     return permissionStatus;

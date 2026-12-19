@@ -1,0 +1,31 @@
+diff --git a/packages/flutter/lib/src/rendering/sliver_list.dart b/packages/flutter/lib/src/rendering/sliver_list.dart
+index 944c9a0b748..faf70f310c2 100644
+--- a/packages/flutter/lib/src/rendering/sliver_list.dart
++++ b/packages/flutter/lib/src/rendering/sliver_list.dart
+@@ -42,6 +42,8 @@ class RenderSliverList extends RenderSliverMultiBoxAdaptor {
+   /// the main axis.
+   RenderSliverList({required super.childManager});
+ 
++  int get initialIndex => 0;
++
+   @override
+   void performLayout() {
+     final SliverConstraints constraints = this.constraints;
+@@ -76,7 +78,7 @@ class RenderSliverList extends RenderSliverMultiBoxAdaptor {
+ 
+     // Make sure we have at least one child to start from.
+     if (firstChild == null) {
+-      if (!addInitialChild()) {
++      if (!addInitialChild(index: initialIndex)) {
+         // There are no children.
+         geometry = SliverGeometry.zero;
+         childManager.didFinishLayout();
+@@ -110,7 +112,7 @@ class RenderSliverList extends RenderSliverMultiBoxAdaptor {
+       collectGarbage(leadingChildrenWithoutLayoutOffset, 0);
+       // If can not find a valid layout offset, start from the initial child.
+       if (firstChild == null) {
+-        if (!addInitialChild()) {
++        if (!addInitialChild(index: initialIndex)) {
+           // There are no children.
+           geometry = SliverGeometry.zero;
+           childManager.didFinishLayout();

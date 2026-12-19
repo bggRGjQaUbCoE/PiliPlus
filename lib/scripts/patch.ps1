@@ -90,6 +90,8 @@ $MediaQueryPatch = "lib/scripts/media_query.patch"
 
 $HeroPatch = "lib/scripts/hero.patch"
 
+$SliverListPatch = "lib/scripts/sliver_list.patch"
+
 # TODO: remove
 # https://github.com/flutter/flutter/issues/124078
 # https://github.com/flutter/flutter/pull/183261
@@ -133,7 +135,7 @@ $patches = @($ModalBarrierPatch, $TextSelectionPatch, $MouseCursorPatch,
             $ScrollPositionPatch, $ScrollablePatch, $ScrollableGesturePatch,
             $DraggableScrollableSheetPatch, $ScaffoldPatch, $TextPatch,
             $TextPainterPatch, $SliverPatch,$DoubleTapGesturePatch,
-            $MediaQueryPatch, $HeroPatch)
+            $MediaQueryPatch, $HeroPatch, $SliverListPatch)
 
 switch ($platform.ToLower()) {
     "android" {

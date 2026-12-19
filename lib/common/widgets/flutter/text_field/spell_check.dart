@@ -9,8 +9,8 @@ library;
 
 import 'package:PiliPlus/common/widgets/flutter/text_field/editable_text.dart'
     show EditableTextContextMenuBuilder;
-import 'package:flutter/foundation.dart';
-import 'package:flutter/painting.dart';
+import 'package:flutter/foundation.dart' show immutable, objectRuntimeType;
+import 'package:flutter/rendering.dart' show Color, TextStyle;
 import 'package:flutter/services.dart' show SpellCheckService;
 
 /// Controls how spell check is performed for text input.

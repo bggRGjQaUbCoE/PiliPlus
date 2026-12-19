@@ -11,9 +11,12 @@ import 'package:get/get.dart';
 
 class HorizontalMemberPageController
     extends CommonListController<SpaceArchiveData, SpaceArchiveItem> {
-  HorizontalMemberPageController({this.mid, required this.currAid});
+  HorizontalMemberPageController({
+    required this.mid,
+    required this.currAid,
+  });
 
-  dynamic mid;
+  late int mid;
 
   final Rx<LoadingState<MemberInfoModel>> userState =
       LoadingState<MemberInfoModel>.loading().obs;

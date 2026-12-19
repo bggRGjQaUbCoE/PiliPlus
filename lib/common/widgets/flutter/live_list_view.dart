@@ -22,16 +22,12 @@ class LiveListView extends ListView {
     super.physics,
     super.padding,
     required super.itemBuilder,
-    // ignore: deprecated_member_use
-    super.findChildIndexCallback,
     super.findItemIndexCallback,
     required super.separatorBuilder,
     required super.itemCount,
     super.addAutomaticKeepAlives,
     super.addRepaintBoundaries,
     super.addSemanticIndexes,
-    // ignore: deprecated_member_use
-    super.cacheExtent,
     super.scrollCacheExtent,
     super.dragStartBehavior,
     super.keyboardDismissBehavior,

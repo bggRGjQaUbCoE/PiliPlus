@@ -1,12 +1,11 @@
-import 'dart:math';
-
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
-import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
+import 'package:PiliPlus/common/widgets/icon/custom_icons.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/image_viewer/hero.dart';
+import 'package:PiliPlus/common/widgets/sliver/sliver_constrained_cross_axis.dart';
 import 'package:PiliPlus/common/widgets/stat/stat.dart';
 import 'package:PiliPlus/models/common/image_preview_type.dart';
 import 'package:PiliPlus/models/common/image_type.dart';
@@ -27,12 +26,15 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
+typedef ShowIntroDetail = Function(
+  PgcInfoModel videoDetail,
+  List<VideoTagItem>? videoTags,
+);
+
 class PgcIntroPage extends StatefulWidget {
   final String heroTag;
   final ShowEpisodes showEpisodes;
-  final Function(PgcInfoModel videoDetail, List<VideoTagItem>? videoTags)
-  showIntroDetail;
-  final double maxWidth;
+  final ShowIntroDetail showIntroDetail;
   final bool isPortrait;
 
   const PgcIntroPage({
@@ -40,7 +42,6 @@ class PgcIntroPage extends StatefulWidget {
     required this.heroTag,
     required this.showEpisodes,
     required this.showIntroDetail,
-    required this.maxWidth,
     required this.isPortrait,
   });
 
@@ -138,23 +139,29 @@ class _PgcIntroPageState extends State<PgcIntroPage> {
   Widget? _buildBrief(PgcInfoModel item) {
     final img = item.brief?.img;
     if (img != null && img.isNotEmpty) {
-      final maxWidth = widget.maxWidth - 24;
-      double padding = max(0, maxWidth - 400);
-      final imgWidth = maxWidth - padding;
-      padding = padding / 2;
       return SliverPadding(
-        padding: .only(top: 10, left: padding, right: padding),
-        sliver: SliverMainAxisGroup(
-          slivers: img.map((e) {
-            return SliverToBoxAdapter(
-              child: NetworkImgLayer(
-                type: .emote,
-                src: e.url,
-                width: imgWidth,
-                height: imgWidth * e.aspectRatio,
-              ),
-            );
-          }).toList(),
+        padding: const .only(top: 10),
+        sliver: CenteredSliverConstrainedCrossAxis(
+          maxExtent: 400,
+          sliver: SliverList.builder(
+            itemCount: img.length,
+            itemBuilder: (context, index) {
+              final item = img[index];
+              return GestureDetector(
+                onTap: () => PageUtils.imageView(
+                  initialPage: index,
+                  imgList: img.map((e) => SourceModel(url: e.url!)).toList(),
+                ),
+                child: AspectRatio(
+                  aspectRatio: 1 / item.aspectRatio,
+                  child: NetworkImgLayer.adaptive(
+                    type: .emote,
+                    src: item.url,
+                  ),
+                ),
+              );
+            },
+          ),
         ),
       );
     }

@@ -1,6 +1,7 @@
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/pages/log_table/controller.dart';
 import 'package:PiliPlus/utils/extension/widget_ext.dart';
@@ -19,17 +20,14 @@ class _LogPageState<T> extends State<LogPage<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final padding = MediaQuery.viewPaddingOf(context);
     return SimpleScaffold(
       appBar: AppBar(title: Text(_controller.title)),
       body: CustomScrollView(
         slivers: [
-          SliverPadding(
-            padding: EdgeInsets.only(
-              left: 10 + padding.left,
-              right: 10 + padding.right,
-              bottom: 100 + padding.bottom,
-            ),
+          ViewSliverSafeArea.horizontal(
+            bottom: true,
+            minLeft: 10,
+            minRight: 10,
             sliver: Obx(() => _buildBody(_controller.loadingState.value)),
           ),
         ],

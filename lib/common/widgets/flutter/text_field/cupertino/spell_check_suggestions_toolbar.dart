@@ -10,7 +10,7 @@ library;
 import 'package:PiliPlus/common/widgets/flutter/text_field/editable_text.dart';
 import 'package:cupertino_ui/cupertino_ui.dart'
     hide EditableText, EditableTextState, CupertinoSpellCheckSuggestionsToolbar;
-import 'package:flutter/scheduler.dart';
+import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:flutter/services.dart'
     show SelectionChangedCause, SuggestionSpan;
 

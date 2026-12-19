@@ -15,32 +15,42 @@ abstract class CommonSlidePage extends StatefulWidget {
 mixin CommonSlideMixin<T extends CommonSlidePage> on State<T>, TickerProvider {
   static const double offset = 30.0;
   double? _downDx;
+
+  double get width => (context.findRenderObject() as RenderBox).size.width;
+
   late double _maxWidth;
-  double get maxWidth => _maxWidth;
+
   late bool _isRTL = false;
   late final bool enableSlide;
   late final AnimationController _animController;
   SlideDragGestureRecognizer? _slideDragGestureRecognizer;
+
   static bool slideDismissReplyPage = Pref.slideDismissReplyPage;
 
-  bool isDxAllowed(double dx) {
+  bool isTabBarDxAllowed(double dx) {
+    _maxWidth = width;
     return enableSlide
         ? dx > CommonSlideMixin.offset &&
-              dx < maxWidth - CommonSlideMixin.offset
+              dx < _maxWidth - CommonSlideMixin.offset
         : true;
   }
 
+  bool _isSlideDxAllowed(double dx) {
+    _maxWidth = width;
+    final isLTR = dx <= offset;
+    final isRTL = dx >= _maxWidth - offset;
+    if (isLTR || isRTL) {
+      _isRTL = isRTL;
+      return true;
+    }
+    return false;
+  }
+
   TabBarDragGestureRecognizer horizontalDragGestureRecognizer() {
-    return TabBarDragGestureRecognizer(isDxAllowed: isDxAllowed);
+    return TabBarDragGestureRecognizer(isDxAllowed: isTabBarDxAllowed);
   }
 
   late ThemeData theme;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    theme = Theme.of(context);
-  }
 
   @override
   void initState() {
@@ -52,22 +62,18 @@ mixin CommonSlideMixin<T extends CommonSlidePage> on State<T>, TickerProvider {
         reverseDuration: const Duration(milliseconds: 500),
       );
       _slideDragGestureRecognizer =
-          SlideDragGestureRecognizer(
-              isDxAllowed: (double dx) {
-                final isLTR = dx <= offset;
-                final isRTL = dx >= _maxWidth - offset;
-                if (isLTR || isRTL) {
-                  _isRTL = isRTL;
-                  return true;
-                }
-                return false;
-              },
-            )
+          SlideDragGestureRecognizer(isDxAllowed: _isSlideDxAllowed)
             ..onStart = _onDragStart
             ..onUpdate = _onDragUpdate
             ..onEnd = _onDragEnd
             ..onCancel = _onDragEnd;
     }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    theme = Theme.of(context);
   }
 
   @override
@@ -83,21 +89,14 @@ mixin CommonSlideMixin<T extends CommonSlidePage> on State<T>, TickerProvider {
   @override
   Widget build(BuildContext context) {
     if (enableSlide) {
-      return LayoutBuilder(
-        builder: (context, constraints) {
-          _maxWidth = constraints.maxWidth;
-          return AnimatedBuilder(
-            animation: _animController,
-            builder: (context, child) {
-              return Align(
-                alignment: AlignmentDirectional.topStart,
-                heightFactor: 1 - _animController.value,
-                child: child,
-              );
-            },
-            child: buildPage(),
-          );
-        },
+      return AnimatedBuilder(
+        animation: _animController,
+        builder: (context, child) => Align(
+          alignment: .topStart,
+          heightFactor: 1 - _animController.value,
+          child: child,
+        ),
+        child: buildPage(),
       );
     }
     return buildPage();

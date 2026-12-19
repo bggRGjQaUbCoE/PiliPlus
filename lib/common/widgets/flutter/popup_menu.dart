@@ -111,18 +111,18 @@ class _CustomPopupMenuDividerState extends State<CustomPopupMenuDivider> {
 
 // dart format off
 class _PopupMenuDefaultsM3 extends PopupMenuThemeData {
-  _PopupMenuDefaultsM3(this.context)
-    : super(elevation: 3.0);
+  _PopupMenuDefaultsM3(this.context) : super(elevation: 3.0);
 
   final BuildContext context;
   late final ThemeData _theme = Theme.of(context);
   late final ColorScheme _colors = _theme.colorScheme;
   late final TextTheme _textTheme = _theme.textTheme;
 
-  @override WidgetStateProperty<TextStyle?>? get labelTextStyle {
+  @override
+  WidgetStateProperty<TextStyle?>? get labelTextStyle {
     return WidgetStateProperty.resolveWith((Set<WidgetState> states) {
-    // TODO(quncheng): Update this hard-coded value to use the latest tokens.
-    final TextStyle style = _textTheme.labelLarge!;
+      // TODO(quncheng): Update this hard-coded value to use the latest tokens.
+      final TextStyle style = _textTheme.labelLarge!;
       if (states.contains(WidgetState.disabled)) {
         return style.apply(color: _colors.onSurface.withValues(alpha: 0.38));
       }
@@ -140,7 +140,8 @@ class _PopupMenuDefaultsM3 extends PopupMenuThemeData {
   Color? get surfaceTintColor => Colors.transparent;
 
   @override
-  ShapeBorder? get shape => const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(4.0)));
+  ShapeBorder? get shape =>
+      const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(4.0)));
 
   // TODO(bleroux): This is taken from https://m3.material.io/components/menus/specs
   // Update this when the token is available.
@@ -149,7 +150,7 @@ class _PopupMenuDefaultsM3 extends PopupMenuThemeData {
 
   // TODO(tahatesser): This is taken from https://m3.material.io/components/menus/specs
   // Update this when the token is available.
-  static EdgeInsets menuItemPadding  = const EdgeInsets.symmetric(horizontal: 12.0);
+  static EdgeInsets menuItemPadding = const EdgeInsets.symmetric(horizontal: 12.0);
 }// dart format on
 
 // END GENERATED TOKEN PROPERTIES - PopupMenu

@@ -43,18 +43,9 @@ class MemberComicItem extends StatelessWidget {
             children: [
               AspectRatio(
                 aspectRatio: Style.aspectRatio3x4,
-                child: LayoutBuilder(
-                  builder:
-                      (BuildContext context, BoxConstraints boxConstraints) {
-                        return NetworkImgLayer(
-                          src: item.cover,
-                          width: boxConstraints.maxWidth,
-                          height: boxConstraints.maxHeight,
-                          borderRadius: const BorderRadius.all(
-                            Radius.circular(4),
-                          ),
-                        );
-                      },
+                child: NetworkImgLayer.adaptive(
+                  src: item.cover,
+                  borderRadius: const .all(.circular(4)),
                 ),
               ),
               const SizedBox(width: 10),

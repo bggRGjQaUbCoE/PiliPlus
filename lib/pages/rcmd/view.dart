@@ -100,7 +100,7 @@ class _RcmdPageState extends State<RcmdPage>
                       return GestureDetector(
                         onTap: () => controller
                           ..animateToTop()
-                          ..onRefresh(),
+                          ..showRefresh(),
                         child: Card(
                           child: Container(
                             alignment: Alignment.center,

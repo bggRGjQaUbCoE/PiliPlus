@@ -142,15 +142,10 @@ class PageInfoItem<T extends MultiSelectData> extends StatelessWidget {
               Stack(
                 clipBehavior: .none,
                 children: [
-                  AspectRatio(
-                    aspectRatio: Style.aspectRatio,
-                    child: LayoutBuilder(
-                      builder: (context, constraints) => NetworkImgLayer(
-                        src: pageInfo.cover,
-                        width: constraints.maxWidth,
-                        height: constraints.maxHeight,
-                      ),
-                    ),
+                  NetworkImgLayer(
+                    width: 160,
+                    height: 100,
+                    src: pageInfo.cover,
                   ),
                   PBadge(
                     text: '${pageInfo.entries.length}个视频',

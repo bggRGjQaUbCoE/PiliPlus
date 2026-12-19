@@ -20,6 +20,9 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Install unzip
+        run: choco install unzip -y
+
       - name: Setup flutter
         uses: subosito/flutter-action@v2
         with:

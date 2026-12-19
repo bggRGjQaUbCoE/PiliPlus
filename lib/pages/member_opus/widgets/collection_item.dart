@@ -117,45 +117,39 @@ class OpusCollectionItem extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            AspectRatio(
-              aspectRatio: _kOpusChildRatio,
-              child: LayoutBuilder(
-                builder: (context, boxConstraints) {
-                  return Stack(
-                    clipBehavior: .none,
-                    children: [
-                      NetworkImgLayer(
-                        src: item.coverPic,
-                        width: boxConstraints.maxWidth,
-                        height: boxConstraints.maxHeight,
-                        borderRadius: const .vertical(top: .circular(6)),
+            Stack(
+              clipBehavior: .none,
+              children: [
+                AspectRatio(
+                  aspectRatio: _kOpusChildRatio,
+                  child: NetworkImgLayer.adaptive(
+                    src: item.coverPic,
+                    borderRadius: const .vertical(top: .circular(6)),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  bottom: 0,
+                  right: 0,
+                  child: Container(
+                    padding: const .only(left: 8, top: 8, bottom: 4),
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: .bottomCenter,
+                        end: .topCenter,
+                        colors: [Colors.black54, Colors.transparent],
                       ),
-                      Positioned(
-                        left: 0,
-                        bottom: 0,
-                        right: 0,
-                        child: Container(
-                          padding: const .only(left: 8, top: 8, bottom: 4),
-                          decoration: const BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: .bottomCenter,
-                              end: .topCenter,
-                              colors: [Colors.black54, Colors.transparent],
-                            ),
-                          ),
-                          child: Text(
-                            item.coverBottomText.text,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
+                    ),
+                    child: Text(
+                      item.coverBottomText.text,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Colors.white,
                       ),
-                    ],
-                  );
-                },
-              ),
+                    ),
+                  ),
+                ),
+              ],
             ),
             Expanded(
               child: Padding(

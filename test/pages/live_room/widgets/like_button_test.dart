@@ -352,7 +352,7 @@ void main() {
     expect(likeLongPressCount, 0);
   });
 
-  testWidgets('draws a 2px pink ring around the thumb from twelve oclock', (
+  testWidgets('draws a 2px pink ring clockwise from twelve oclock', (
     tester,
   ) async {
     final boundaryKey = GlobalKey();
@@ -412,6 +412,27 @@ void main() {
       );
     }
 
+    Map<String, int> pinkQuadrants(ByteData data) {
+      final counts = {
+        'topRight': 0,
+        'topLeft': 0,
+        'bottomRight': 0,
+        'bottomLeft': 0,
+      };
+      for (var y = 0; y < 34; y++) {
+        for (var x = 0; x < 34; x++) {
+          if (pixel(data, x, y) != BiliColors.pinkLight) {
+            continue;
+          }
+          final vertical = y <= 16 ? 'top' : 'bottom';
+          final horizontal = x >= 17 ? 'Right' : 'Left';
+          final quadrant = '$vertical$horizontal';
+          counts[quadrant] = counts[quadrant]! + 1;
+        }
+      }
+      return counts;
+    }
+
     expect(pixel(await capture(), 17, 1).a, 0);
 
     final gesture = await tester.startGesture(
@@ -419,12 +440,27 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 750));
-    final quarter = await capture();
-    expect(pixel(quarter, 16, 1), BiliColors.pinkLight);
-    expect(pixel(quarter, 33, 17).a, lessThan(0.2));
-    expect(pixel(quarter, 17, 33).a, lessThan(0.2));
+    final quarter = pinkQuadrants(await capture());
+    expect(quarter['topRight'], greaterThan(0));
+    expect(quarter['topLeft'], 0);
+    expect(quarter['bottomRight'], 0);
+    expect(quarter['bottomLeft'], 0);
 
-    await tester.pump(const Duration(milliseconds: 2250));
+    await tester.pump(const Duration(milliseconds: 750));
+    final half = pinkQuadrants(await capture());
+    expect(half['topRight'], greaterThan(0));
+    expect(half['bottomRight'], greaterThan(0));
+    expect(half['topLeft'], 0);
+    expect(half['bottomLeft'], 0);
+
+    await tester.pump(const Duration(milliseconds: 750));
+    final threeQuarters = pinkQuadrants(await capture());
+    expect(threeQuarters['topRight'], greaterThan(0));
+    expect(threeQuarters['bottomRight'], greaterThan(0));
+    expect(threeQuarters['bottomLeft'], greaterThan(0));
+    expect(threeQuarters['topLeft'], 0);
+
+    await tester.pump(const Duration(milliseconds: 750));
     final full = await capture();
     expect(pixel(full, 16, 1), BiliColors.pinkLight);
     expect(pixel(full, 32, 16), BiliColors.pinkLight);

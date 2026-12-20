@@ -253,7 +253,7 @@ class _LikeRingPainter extends CustomPainter {
     canvas.drawArc(
       Rect.fromCircle(center: size.center(Offset.zero), radius: radius),
       -math.pi / 2,
-      -math.pi * 2 * progress,
+      math.pi * 2 * progress,
       false,
       paint,
     );

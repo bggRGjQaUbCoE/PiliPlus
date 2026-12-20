@@ -1,15 +1,18 @@
 import 'dart:async';
-import 'dart:math' as math;
 
-import 'package:PiliPlus/utils/bili_colors.dart';
-import 'package:flutter/gestures.dart' show kLongPressTimeout;
+import 'package:PiliPlus/pages/video/introduction/ugc/widgets/triple_widget.dart';
+import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-const _kLikeRingDuration = Duration(seconds: 3);
-const _kLikeButtonSize = 34.0;
+const _kLikeButtonSize = 28.0;
 const _kLikeIconSize = 22.0;
-const _kLikeRingStrokeWidth = 2.0;
+const _kLikeRingStrokeWidth = 1.6;
 const _kLikeIconColor = Color(0xFFEEEEEE);
+const _kLikeRingDuration = Duration(milliseconds: 1200);
+const _kLikeReverseDuration = Duration(milliseconds: 400);
+const _kMobilePressDelay = Duration(milliseconds: 200);
+const _kDesktopPressDelay = Duration(milliseconds: 255);
 
 class LiveLikeButton extends StatefulWidget {
   const LiveLikeButton({
@@ -20,6 +23,7 @@ class LiveLikeButton extends StatefulWidget {
     required this.onLikeTap,
     required this.onLikeGestureCancel,
     required this.onLikeLongPress,
+    this.pressDelay,
   });
 
   final bool isLoggedIn;
@@ -28,6 +32,9 @@ class LiveLikeButton extends StatefulWidget {
   final VoidCallback onLikeTap;
   final VoidCallback onLikeGestureCancel;
   final VoidCallback onLikeLongPress;
+
+  /// Overrides the video triple press delay; null follows the platform.
+  final Duration? pressDelay;
 
   @override
   State<LiveLikeButton> createState() => LiveLikeButtonState();
@@ -38,14 +45,21 @@ class LiveLikeButtonState extends State<LiveLikeButton>
   late final AnimationController _ringController = AnimationController(
     vsync: this,
     duration: _kLikeRingDuration,
-  )..addListener(_onRingProgress);
+    reverseDuration: _kLikeReverseDuration,
+  );
+  late final Animation<double> _ringAnimation = _ringController.drive(
+    CurveTween(curve: Curves.easeInOut),
+  );
 
-  Timer? _longPressTimer;
+  Timer? _pressTimer;
   bool _isPointerDown = false;
-  bool _isLongPress = false;
   bool _didTrigger = false;
 
-  double get ringProgress => _ringController.value;
+  double get ringProgress => _ringAnimation.value;
+
+  Duration get _pressDelay =>
+      widget.pressDelay ??
+      (PlatformUtils.isMobile ? _kMobilePressDelay : _kDesktopPressDelay);
 
   @override
   void initState() {
@@ -68,111 +82,84 @@ class LiveLikeButtonState extends State<LiveLikeButton>
     }
   }
 
-  void _cancelLongPressTimer() {
-    _longPressTimer?.cancel();
-    _longPressTimer = null;
+  void _cancelPressTimer() {
+    _pressTimer?.cancel();
+    _pressTimer = null;
   }
 
-  void _onRingProgress() {
-    if (_ringController.value < 1 ||
-        !_isPointerDown ||
-        _didTrigger ||
-        !widget.isLoggedIn) {
+  void _onPressTimer() {
+    if (!mounted || !_isPointerDown) {
       return;
     }
-    _didTrigger = true;
-    _isLongPress = true;
-    _cancelLongPressTimer();
-    widget.onLikeLongPress();
+    _pressTimer = null;
+    HapticFeedback.lightImpact();
+    _ringController.forward().whenComplete(() {
+      if (!mounted) {
+        return;
+      }
+      _ringController.reset();
+      _didTrigger = true;
+      widget.onLikeLongPress();
+    });
   }
 
   void _onTapDown(TapDownDetails _) {
     if (!widget.isLoggedIn || _isPointerDown) {
       return;
     }
-    _cancelLongPressTimer();
+    _cancelPressTimer();
     _isPointerDown = true;
-    _isLongPress = false;
     _didTrigger = false;
     widget.onLikePressStart();
-    _ringController.forward(from: 0);
-    _longPressTimer = Timer(kLongPressTimeout, () {
-      if (mounted && _isPointerDown && !_didTrigger) {
-        _isLongPress = true;
-      }
-    });
+    _pressTimer = Timer(_pressDelay, _onPressTimer);
   }
 
   void _onTapUp(TapUpDetails _) {
-    if (!_isPointerDown) {
-      return;
-    }
-    final didTrigger = _didTrigger;
-    final isLongPress = _isLongPress;
-    _finishPress();
-    if (didTrigger) {
-      _ringController.value = 0;
-      return;
-    }
-    if (isLongPress) {
-      widget.onLikeGestureCancel();
-    } else {
-      widget.onLikeTap();
-    }
-    _retractRing();
+    _finishPress(isTapUp: true);
   }
 
   void _onTapCancel() {
+    _finishPress(isTapUp: false);
+  }
+
+  void _finishPress({required bool isTapUp}) {
     if (!_isPointerDown) {
       return;
     }
+    final status = _ringController.status;
+    final isTimerPending = _pressTimer != null;
     final didTrigger = _didTrigger;
-    final isLongPress = _isLongPress;
-    _finishPress();
-    if (didTrigger) {
-      _ringController.value = 0;
-      return;
-    }
-    if (isLongPress) {
-      widget.onLikeGestureCancel();
-    } else {
-      widget.onLikeTap();
-    }
-    _retractRing();
-  }
-
-  void _finishPress() {
-    _cancelLongPressTimer();
+    _cancelPressTimer();
     _isPointerDown = false;
-    _isLongPress = false;
     _didTrigger = false;
-  }
-
-  void _retractRing() {
-    final microseconds =
-        (_kLikeRingDuration.inMicroseconds * _ringController.value).round();
-    if (microseconds <= 0) {
-      _ringController.value = 0;
-      return;
+    if (status == AnimationStatus.forward) {
+      widget.onLikeGestureCancel();
+      _ringController.reverse();
+    } else if (isTimerPending) {
+      if (isTapUp) {
+        widget.onLikeTap();
+      } else {
+        widget.onLikeGestureCancel();
+      }
+    } else if (!didTrigger) {
+      widget.onLikeGestureCancel();
     }
-    _ringController.animateBack(
-      0,
-      duration: Duration(microseconds: microseconds),
-      curve: Curves.linear,
-    );
   }
 
   void cancelInteraction() {
     if (!_isPointerDown) {
       return;
     }
+    final status = _ringController.status;
     final didTrigger = _didTrigger;
-    _finishPress();
-    if (didTrigger) {
-      _ringController.value = 0;
-    } else {
+    _cancelPressTimer();
+    _isPointerDown = false;
+    _didTrigger = false;
+    if (status == AnimationStatus.forward) {
       widget.onLikeGestureCancel();
-      _retractRing();
+      _ringController.reverse();
+    } else if (!didTrigger) {
+      widget.onLikeGestureCancel();
     }
   }
 
@@ -196,10 +183,11 @@ class LiveLikeButtonState extends State<LiveLikeButton>
   @override
   Widget build(BuildContext context) {
     final isLoggedIn = widget.isLoggedIn;
+    final colorScheme = ColorScheme.of(context);
     return Material(
       type: MaterialType.transparency,
       child: InkWell(
-        overlayColor: _overlayColor(ColorScheme.of(context)),
+        overlayColor: _overlayColor(colorScheme),
         customBorder: const CircleBorder(),
         onTap: isLoggedIn ? null : widget.onNotLogin,
         onTapDown: isLoggedIn ? _onTapDown : null,
@@ -207,8 +195,11 @@ class LiveLikeButtonState extends State<LiveLikeButton>
         onTapCancel: isLoggedIn ? _onTapCancel : null,
         child: SizedBox.square(
           dimension: _kLikeButtonSize,
-          child: CustomPaint(
-            foregroundPainter: _LikeRingPainter(animation: _ringController),
+          child: TripleWidget(
+            size: _kLikeButtonSize,
+            color: colorScheme.primary,
+            strokeWidth: _kLikeRingStrokeWidth,
+            animation: _ringAnimation,
             child: const Center(
               child: Icon(
                 size: _kLikeIconSize,
@@ -225,42 +216,8 @@ class LiveLikeButtonState extends State<LiveLikeButton>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _cancelLongPressTimer();
-    _ringController
-      ..removeListener(_onRingProgress)
-      ..dispose();
+    _cancelPressTimer();
+    _ringController.dispose();
     super.dispose();
-  }
-}
-
-class _LikeRingPainter extends CustomPainter {
-  _LikeRingPainter({required this.animation}) : super(repaint: animation);
-
-  final Animation<double> animation;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final progress = animation.value;
-    if (progress <= 0) {
-      return;
-    }
-    final radius =
-        (math.min(size.width, size.height) - _kLikeRingStrokeWidth) / 2;
-    final paint = Paint()
-      ..color = BiliColors.pinkLight
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = _kLikeRingStrokeWidth;
-    canvas.drawArc(
-      Rect.fromCircle(center: size.center(Offset.zero), radius: radius),
-      -math.pi / 2,
-      math.pi * 2 * progress,
-      false,
-      paint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _LikeRingPainter oldDelegate) {
-    return oldDelegate.animation != animation;
   }
 }

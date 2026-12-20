@@ -1,8 +1,8 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
+import 'package:PiliPlus/common/widgets/modal_bottom_sheet_layout.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/sliver/sliver_pinned_header.dart';
 import 'package:PiliPlus/common/widgets/view_insets_safe_area.dart';
@@ -39,21 +39,21 @@ class DynMentionPanel extends StatefulWidget {
       context: Get.context!,
       useSafeArea: true,
       isScrollControlled: true,
-      constraints: BoxConstraints(
-        maxWidth: min(600, MediaQuery.shortestSideOf(context)),
-      ),
-      builder: (context) => DraggableScrollableSheet(
-        expand: false,
-        snap: true,
-        minChildSize: 0,
-        maxChildSize: 1,
-        initialChildSize: offset == 0 ? 0.65 : 1,
-        initialScrollOffset: offset,
-        snapSizes: const [0.65],
-        builder: (context, scrollController) => DynMentionPanel(
-          scrollController: scrollController,
-          onCachePos: onCachePos,
-          top: top,
+      constraints: const BoxConstraints(),
+      builder: (context) => ModalBottomSheetLayout.width(
+        child: DraggableScrollableSheet(
+          expand: false,
+          snap: true,
+          minChildSize: 0,
+          maxChildSize: 1,
+          initialChildSize: offset == 0 ? 0.65 : 1,
+          initialScrollOffset: offset,
+          snapSizes: const [0.65],
+          builder: (context, scrollController) => DynMentionPanel(
+            scrollController: scrollController,
+            onCachePos: onCachePos,
+            top: top,
+          ),
         ),
       ),
     );

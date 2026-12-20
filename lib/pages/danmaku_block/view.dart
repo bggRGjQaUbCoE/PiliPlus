@@ -4,6 +4,8 @@ import 'package:PiliPlus/common/widgets/keep_alive_wrapper.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
+import 'package:PiliPlus/common/widgets/view_safe_area.dart';
+import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/models/common/dm_block_type.dart';
 import 'package:PiliPlus/models/user/danmaku_block.dart';
 import 'package:PiliPlus/models/user/danmaku_rule.dart';
@@ -26,18 +28,11 @@ class DanmakuBlockPage extends StatefulWidget {
 class _DanmakuBlockPageState extends State<DanmakuBlockPage> {
   final DanmakuBlockController _controller = Get.put(DanmakuBlockController());
   late PlPlayerController plPlayerController;
-  late EdgeInsets padding;
 
   @override
   void initState() {
     super.initState();
     plPlayerController = Get.arguments as PlPlayerController;
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    padding = MediaQuery.viewPaddingOf(context);
   }
 
   @override
@@ -83,11 +78,9 @@ class _DanmakuBlockPageState extends State<DanmakuBlockPage> {
           ),
         ],
       ),
-      fab: Padding(
-        padding: .only(
-          right: kFloatingActionButtonMargin + padding.right,
-          bottom: kFloatingActionButtonMargin + padding.bottom,
-        ),
+      fab: ViewSafeArea.fab(
+        minRight: kFloatingActionButtonMargin,
+        minBottom: kFloatingActionButtonMargin,
         child: FloatingActionButton(
           tooltip: '添加',
           onPressed: () => _showAddDialog(
@@ -103,51 +96,58 @@ class _DanmakuBlockPageState extends State<DanmakuBlockPage> {
     if (list.isEmpty) {
       return scrollableError;
     }
-    return ListView.builder(
-      itemCount: list.length,
-      padding: .only(bottom: padding.bottom + 100),
-      itemBuilder: (context, itemIndex) {
-        final SimpleRule item = list[itemIndex];
-        final child = iconButton(
-          iconSize: 20,
-          tooltip: '删除',
-          icon: const Icon(Icons.delete_outlined),
-          onPressed: () => showConfirmDialog(
-            context: context,
-            title: const Text('确定删除该规则？'),
-            onConfirm: () => _controller.danmakuFilterDel(
-              tabIndex,
-              itemIndex,
-              item.id,
-            ),
-          ),
-        );
-        return ListTile(
-          title: Text(
-            item.filter,
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
-          trailing: tabIndex == 2
-              ? child
-              : Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    iconButton(
-                      iconSize: 20,
-                      tooltip: '编辑',
-                      icon: const Icon(Icons.edit_outlined),
-                      onPressed: () => _showAddDialog(
-                        DmBlockType.values[_controller.tabController.index],
-                        initFilter: item.filter,
-                        itemIndex: itemIndex,
-                        itemId: item.id,
-                      ),
-                    ),
-                    child,
-                  ],
+    return CustomScrollView(
+      slivers: [
+        ViewSliverSafeArea.bottom(
+          sliver: SliverList.builder(
+            itemCount: list.length,
+            itemBuilder: (context, itemIndex) {
+              final SimpleRule item = list[itemIndex];
+              final child = iconButton(
+                iconSize: 20,
+                tooltip: '删除',
+                icon: const Icon(Icons.delete_outlined),
+                onPressed: () => showConfirmDialog(
+                  context: context,
+                  title: const Text('确定删除该规则？'),
+                  onConfirm: () => _controller.danmakuFilterDel(
+                    tabIndex,
+                    itemIndex,
+                    item.id,
+                  ),
                 ),
-        );
-      },
+              );
+              return ListTile(
+                title: Text(
+                  item.filter,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                trailing: tabIndex == 2
+                    ? child
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          iconButton(
+                            iconSize: 20,
+                            tooltip: '编辑',
+                            icon: const Icon(Icons.edit_outlined),
+                            onPressed: () => _showAddDialog(
+                              DmBlockType.values[_controller
+                                  .tabController
+                                  .index],
+                              initFilter: item.filter,
+                              itemIndex: itemIndex,
+                              itemId: item.id,
+                            ),
+                          ),
+                          child,
+                        ],
+                      ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 

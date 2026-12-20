@@ -1,8 +1,17 @@
 diff --git a/packages/flutter/lib/src/widgets/layout_builder.dart b/packages/flutter/lib/src/widgets/layout_builder.dart
-index 9dbefb7132d..68af3a95739 100644
+index 82cd3014a26..171218834c5 100644
 --- a/packages/flutter/lib/src/widgets/layout_builder.dart
 +++ b/packages/flutter/lib/src/widgets/layout_builder.dart
-@@ -115,43 +115,43 @@ class _LayoutBuilderElement<LayoutInfoType> extends RenderObjectElement {
+@@ -106,6 +106,8 @@ abstract class ConstrainedLayoutBuilder<ConstraintType extends Constraints>
+   final Widget Function(BuildContext context, ConstraintType constraints) builder;
+ }
+ 
++typedef LayoutBuilderElement<LayoutInfoType> = _LayoutBuilderElement<LayoutInfoType>;
++
+ class _LayoutBuilderElement<LayoutInfoType> extends RenderObjectElement {
+   _LayoutBuilderElement(AbstractLayoutBuilder<LayoutInfoType> super.widget);
+ 
+@@ -115,43 +117,43 @@ class _LayoutBuilderElement<LayoutInfoType> extends RenderObjectElement {
  
    Element? _child;
  
@@ -77,3 +86,30 @@ index 9dbefb7132d..68af3a95739 100644
  
    @override
    void visitChildren(ElementVisitor visitor) {
+@@ -170,7 +172,7 @@ class _LayoutBuilderElement<LayoutInfoType> extends RenderObjectElement {
+   @override
+   void mount(Element? parent, Object? newSlot) {
+     super.mount(parent, newSlot); // Creates the renderObject.
+-    renderObject._updateCallback(_rebuildWithConstraints);
++    renderObject._updateCallback(rebuildWithConstraints);
+   }
+ 
+   @override
+@@ -180,7 +182,7 @@ class _LayoutBuilderElement<LayoutInfoType> extends RenderObjectElement {
+     super.update(newWidget);
+     assert(widget == newWidget);
+ 
+-    renderObject._updateCallback(_rebuildWithConstraints);
++    renderObject._updateCallback(rebuildWithConstraints);
+     if (newWidget.updateShouldRebuild(oldWidget)) {
+       _needsBuild = true;
+       renderObject.scheduleLayoutCallback();
+@@ -222,7 +224,7 @@ class _LayoutBuilderElement<LayoutInfoType> extends RenderObjectElement {
+   LayoutInfoType? _previousLayoutInfo;
+   bool _needsBuild = true;
+ 
+-  void _rebuildWithConstraints(Constraints _) {
++  void rebuildWithConstraints(Constraints _) {
+     final LayoutInfoType layoutInfo = renderObject.layoutInfo;
+     @pragma('vm:notify-debugger-on-exception')
+     void updateChildCallback() {

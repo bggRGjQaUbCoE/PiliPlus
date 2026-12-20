@@ -7,14 +7,19 @@ import 'package:PiliPlus/common/widgets/scroll_physics.dart'
     show ReloadScrollPhysics;
 import 'package:PiliPlus/common/widgets/sliver/sliver_floating_header.dart';
 import 'package:PiliPlus/common/widgets/video_card/video_card_h.dart';
+import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/video/source_type.dart';
 import 'package:PiliPlus/models/model_hot_video_item.dart';
 import 'package:PiliPlus/models_new/popular/popular_series_one/config.dart';
+import 'package:PiliPlus/pages/common/play_all_btn_mixin.dart';
 import 'package:PiliPlus/pages/popular_series/controller.dart';
+import 'package:PiliPlus/utils/device_utils.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
+import 'package:PiliPlus/utils/scroll_offset_helper.dart'
+    show calcItemCenteredOffset;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -25,8 +30,17 @@ class PopularSeriesPage extends StatefulWidget {
   State<PopularSeriesPage> createState() => _PopularSeriesPageState();
 }
 
-class _PopularSeriesPageState extends State<PopularSeriesPage> with GridMixin {
+class _PopularSeriesPageState extends State<PopularSeriesPage>
+    with GridMixin, PlayAllBtnMixin {
   final _controller = Get.put(PopularSeriesController());
+
+  late ColorScheme colorScheme;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    colorScheme = ColorScheme.of(context);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -45,18 +59,53 @@ class _PopularSeriesPageState extends State<PopularSeriesPage> with GridMixin {
         child: CustomScrollView(
           physics: ReloadScrollPhysics(controller: _controller),
           slivers: [
-            ViewSliverSafeArea(
+            ViewSliverSafeArea.all(
               sliver: Obx(() => _buildBody(_controller.loadingState.value)),
             ),
           ],
         ),
       ),
+      fab: ViewSafeArea.fab(
+        minRight: kFloatingActionButtonMargin,
+        minBottom: kFloatingActionButtonMargin,
+        child: Obx(() {
+          if (_controller.loadingState.value case Success(:final response)) {
+            return playAllBtn(() => toVideoPage(response!.first));
+          }
+          return const SizedBox.shrink();
+        }),
+      ),
+    );
+  }
+
+  void toVideoPage(
+    HotVideoItemModel item, {
+    int index = 0,
+    bool isPlayAll = true,
+  }) {
+    final config = _controller.config.value;
+    PageUtils.toVideoPage(
+      bvid: item.bvid,
+      cid: item.cid!,
+      dimension: item.dimension,
+      title: item.title,
+      cover: item.cover,
+      extraArguments: isPlayAll
+          ? {
+              'sourceType': SourceType.playlist,
+              'favTitle': '每周必看 ${config?.label ?? ''}',
+              'mediaId': config?.mediaId,
+              'desc': true,
+              'oid': item.aid,
+              'isContinuePlaying': index != 0,
+            }
+          : null,
     );
   }
 
   Widget _buildBody(LoadingState<List<HotVideoItemModel>?> value) {
     switch (value) {
-      case Loading():
+      case Loading _:
         return gridSkeleton;
       case Success<List<HotVideoItemModel>?>(:final response):
         Widget sliver;
@@ -68,22 +117,8 @@ class _PopularSeriesPageState extends State<PopularSeriesPage> with GridMixin {
               final item = response[index];
               return VideoCardH(
                 videoItem: item,
-                onTap: () {
-                  final config = _controller.config.value;
-                  PageUtils.toVideoPage(
-                    bvid: item.bvid,
-                    cid: item.cid!,
-                    dimension: item.dimension,
-                    extraArguments: {
-                      'sourceType': SourceType.playlist,
-                      'favTitle': '每周必看 ${config?.label ?? ''}',
-                      'mediaId': config?.mediaId,
-                      'desc': true,
-                      'oid': item.aid,
-                      'isContinuePlaying': index != 0,
-                    },
-                  );
-                },
+                onTap: () =>
+                    toVideoPage(item, index: index, isPlayAll: isPlayAll.value),
               );
             },
           );
@@ -108,67 +143,9 @@ class _PopularSeriesPageState extends State<PopularSeriesPage> with GridMixin {
   }
 
   Widget _buildSeriesList(PopularSeriesConfig config) {
-    final colorScheme = ColorScheme.of(context);
     Widget child = GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () {
-        final number = _controller.number;
-        final seriesList = _controller.seriesList!;
-        final size = MediaQuery.sizeOf(context);
-        final padding = MediaQuery.viewPaddingOf(context);
-        final width = min(
-          min(
-            size.width - padding.horizontal - 80,
-            size.height - padding.vertical - 48,
-          ),
-          525.0,
-        );
-        final currIndex = seriesList.indexWhere((e) => e.number == number);
-        final controller = ScrollController(
-          initialScrollOffset: max(0, currIndex * 44 + 34 - width / 2),
-        );
-        showDialog(
-          context: context,
-          builder: (context) => Dialog(
-            clipBehavior: Clip.hardEdge,
-            child: SizedBox(
-              width: width,
-              height: width,
-              child: ListView.builder(
-                controller: controller,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                itemCount: seriesList.length,
-                itemExtent: 44,
-                itemBuilder: (context, index) {
-                  final item = seriesList[index];
-                  final isCurr = index == currIndex;
-                  return ListTile(
-                    dense: true,
-                    minTileHeight: 44,
-                    enabled: !isCurr,
-                    onTap: () {
-                      Get.back();
-                      if (!isCurr) {
-                        _controller
-                          ..number = item.number!
-                          ..onReload();
-                      }
-                    },
-                    title: Text(
-                      item.name!,
-                      style: const TextStyle(fontSize: 14),
-                    ),
-                    trailing: isCurr ? const Icon(Icons.check, size: 20) : null,
-                    contentPadding: const EdgeInsetsGeometry.symmetric(
-                      horizontal: 16,
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
-        ).whenComplete(controller.dispose);
-      },
+      behavior: .opaque,
+      onTap: _showSeriesList,
       child: Text.rich(
         style: TextStyle(
           height: 1,
@@ -180,7 +157,7 @@ class _PopularSeriesPageState extends State<PopularSeriesPage> with GridMixin {
           children: [
             TextSpan(text: config.label!),
             WidgetSpan(
-              alignment: PlaceholderAlignment.middle,
+              alignment: .middle,
               child: Icon(
                 size: 18,
                 Icons.keyboard_arrow_down,
@@ -210,5 +187,70 @@ class _PopularSeriesPageState extends State<PopularSeriesPage> with GridMixin {
         child: child,
       ),
     );
+  }
+
+  void _showSeriesList() {
+    const kItemExtent = 44.0;
+    const kPadding = 12.0;
+    final number = _controller.number;
+    final seriesList = _controller.seriesList!;
+    final size = DeviceUtils.size;
+    final padding = MediaQuery.viewPaddingOf(context);
+    final width = min(
+      min(
+        size.width - padding.horizontal - 80,
+        size.height - padding.vertical - 48,
+      ),
+      525.0,
+    );
+    final currIndex = seriesList.indexWhere((e) => e.number == number);
+    final controller = ScrollController();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final position = controller.position;
+      final offset = calcItemCenteredOffset(
+        index: currIndex,
+        itemCount: seriesList.length,
+        extent: kItemExtent,
+        viewportDimension: position.viewportDimension,
+        padding: kPadding,
+      );
+      position.jumpTo(offset);
+    });
+    showDialog(
+      context: context,
+      builder: (context) => Dialog(
+        clipBehavior: .hardEdge,
+        child: SizedBox.square(
+          dimension: width,
+          child: ListView.builder(
+            controller: controller,
+            padding: const .symmetric(vertical: kPadding),
+            itemCount: seriesList.length,
+            itemExtent: kItemExtent,
+            itemBuilder: (context, index) {
+              final item = seriesList[index];
+              final isCurr = index == currIndex;
+              return ListTile(
+                dense: true,
+                minTileHeight: kItemExtent,
+                enabled: !isCurr,
+                onTap: () {
+                  Get.back();
+                  _controller
+                    ..number = item.number!
+                    ..onReload();
+                },
+                title: Text(
+                  item.name!,
+                  style: const TextStyle(fontSize: 14),
+                ),
+                trailing: isCurr ? const Icon(Icons.check, size: 20) : null,
+                contentPadding: const .symmetric(horizontal: 16),
+              );
+            },
+          ),
+        ),
+      ),
+    ).whenComplete(controller.dispose);
   }
 }

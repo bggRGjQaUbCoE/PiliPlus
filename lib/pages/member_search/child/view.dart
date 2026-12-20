@@ -1,5 +1,6 @@
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
+import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/member/search_type.dart';
 import 'package:PiliPlus/pages/dynamics/widgets/dynamic_panel.dart';
@@ -39,11 +40,8 @@ class _MemberSearchChildPageState extends State<MemberSearchChildPage>
         controller: _controller.scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          SliverPadding(
-            padding: EdgeInsets.only(
-              top: widget.searchType == MemberSearchType.archive ? 7 : 0,
-              bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
-            ),
+          ViewSliverSafeArea.bottom(
+            minTop: widget.searchType == .archive ? 7 : 0,
             sliver: switch (widget.searchType) {
               MemberSearchType.archive => Obx(
                 () => _buildBody(_controller.loadingState.value),

@@ -36,23 +36,16 @@ class FavArticleItem extends StatelessWidget {
                 vertical: 5,
               ),
               child: Row(
+                spacing: 10,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (item.cover != null) ...[
-                    AspectRatio(
-                      aspectRatio: Style.aspectRatio,
-                      child: LayoutBuilder(
-                        builder: (context, boxConstraints) {
-                          return NetworkImgLayer(
-                            src: item.cover!.url,
-                            width: boxConstraints.maxWidth,
-                            height: boxConstraints.maxHeight,
-                          );
-                        },
-                      ),
+                  if (item.cover case final cover?)
+                    NetworkImgLayer(
+                      width: 160,
+                      height: 100,
+                      src: cover.url,
+                      isCacheWidth: cover.isCacheWidth,
                     ),
-                    const SizedBox(width: 10),
-                  ],
                   Expanded(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,

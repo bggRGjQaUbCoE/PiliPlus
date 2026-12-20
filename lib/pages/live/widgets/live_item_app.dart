@@ -41,27 +41,23 @@ class LiveCardVApp extends StatelessWidget {
             child: Column(
               crossAxisAlignment: .start,
               children: [
-                AspectRatio(
-                  aspectRatio: Style.aspectRatio,
-                  child: LayoutBuilder(
-                    builder: (context, boxConstraints) => Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        NetworkImgLayer(
-                          src: showFirstFrame ? item.systemCover : item.cover,
-                          width: boxConstraints.maxWidth,
-                          height: boxConstraints.maxHeight,
-                          borderRadius: const .vertical(top: .circular(12)),
-                        ),
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          bottom: 0,
-                          child: videoStat(),
-                        ),
-                      ],
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    AspectRatio(
+                      aspectRatio: Style.aspectRatio,
+                      child: NetworkImgLayer.adaptive(
+                        src: showFirstFrame ? item.systemCover : item.cover,
+                        borderRadius: const .vertical(top: .circular(12)),
+                      ),
                     ),
-                  ),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: videoStat(),
+                    ),
+                  ],
                 ),
                 liveContent(theme),
               ],

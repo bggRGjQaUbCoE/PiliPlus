@@ -129,3 +129,25 @@ mixin ScrollOffsetMixin<T extends StatefulWidget> on State<T> {
     position.jumpTo(adjustOffset);
   }
 }
+
+double calcItemCenteredOffset({
+  required int index,
+  required int itemCount,
+  required double extent,
+  required double viewportDimension,
+  double padding = 0.0,
+}) {
+  if (index <= 0) return 0.0;
+  final halfExtent = extent / 2.0;
+  final halfViewport = viewportDimension / 2;
+  final offset = math.max(
+    0.0,
+    index * extent + padding + halfExtent - halfViewport,
+  );
+  final remain = (itemCount - index - 1) * extent + padding;
+  final total = remain + halfViewport + halfExtent;
+  if (total < viewportDimension) {
+    return math.max(0.0, offset - viewportDimension + total);
+  }
+  return offset;
+}

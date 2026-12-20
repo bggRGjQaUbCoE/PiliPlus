@@ -19,10 +19,63 @@ class SpaceOpusItemGrpc extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final flowItemOpus = item.flowItemOpus;
-    final hasPic = flowItemOpus.hasCoverPic();
-    final coverPic = hasPic ? flowItemOpus.coverPic : null;
     final hasExtend = item.hasExtend();
     final extend = hasExtend ? item.extend : null;
+
+    final Widget? cover;
+    final hasPic = flowItemOpus.hasCoverPic();
+    if (hasPic) {
+      final coverPic = flowItemOpus.coverPic;
+      final double aspectRatio;
+      final Alignment alignment;
+      if (coverPic.hasWidth() && coverPic.hasHeight()) {
+        aspectRatio = clampDouble(
+          coverPic.width.toInt() / coverPic.height.toInt(),
+          0.37,
+          1.47,
+        );
+        alignment = aspectRatio >= Style.imgMaxRatio ? .topCenter : .center;
+      } else {
+        aspectRatio = 1;
+        alignment = .center;
+      }
+      cover = Stack(
+        children: [
+          AspectRatio(
+            aspectRatio: aspectRatio,
+            child: NetworkImgLayer.adaptive(
+              quality: 60,
+              src: coverPic.src,
+              alignment: alignment,
+              borderRadius: const .vertical(top: .circular(6)),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            bottom: 0,
+            right: 0,
+            child: Container(
+              padding: const .only(left: 8, top: 8, bottom: 4),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: .bottomCenter,
+                  end: .topCenter,
+                  colors: [Colors.black54, Colors.transparent],
+                ),
+              ),
+              child: StatWidget(
+                type: StatType.like,
+                value: flowItemOpus.bottomLeftText2.text,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ],
+      );
+    } else {
+      cover = null;
+    }
+
     return Card(
       shape: const RoundedRectangleBorder(borderRadius: Style.borderRadius6),
       child: InkWell(
@@ -31,57 +84,7 @@ class SpaceOpusItemGrpc extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (hasPic)
-              Stack(
-                children: [
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final double height;
-                      final bool isLongPic;
-                      if (coverPic!.hasWidth() && coverPic.hasHeight()) {
-                        final ratio = clampDouble(
-                          coverPic.height.toInt() / coverPic.width.toInt(),
-                          0.68,
-                          2.7,
-                        );
-                        isLongPic = ratio >= Style.imgMaxRatio;
-                        height = constraints.maxWidth * ratio;
-                      } else {
-                        isLongPic = false;
-                        height = constraints.maxWidth;
-                      }
-                      return NetworkImgLayer(
-                        width: constraints.maxWidth,
-                        height: height,
-                        src: coverPic.src,
-                        borderRadius: const .vertical(top: .circular(6)),
-                        quality: 60,
-                        alignment: isLongPic ? .topCenter : .center,
-                      );
-                    },
-                  ),
-                  Positioned(
-                    left: 0,
-                    bottom: 0,
-                    right: 0,
-                    child: Container(
-                      padding: const .only(left: 8, top: 8, bottom: 4),
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: .bottomCenter,
-                          end: .topCenter,
-                          colors: [Colors.black54, Colors.transparent],
-                        ),
-                      ),
-                      child: StatWidget(
-                        type: StatType.like,
-                        value: flowItemOpus.bottomLeftText2.text,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+            ?cover,
             if (hasExtend)
               Padding(
                 padding: const EdgeInsets.symmetric(

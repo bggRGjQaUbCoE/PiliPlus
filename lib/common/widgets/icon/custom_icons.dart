@@ -1,8 +1,9 @@
+// dart format width=200
+
 // ignore_for_file: constant_identifier_names
 
 import 'package:flutter/widgets.dart' show IconData;
 
-// dart format off
 abstract final class CustomIcons {
   static const _kFontFam = 'custom_icon';
 

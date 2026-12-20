@@ -1,12 +1,9 @@
-import 'dart:math' as math;
-
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/widgets/sliver/sliver_reverse.dart';
 import 'package:PiliPlus/models_new/article/article_view/ops.dart';
 import 'package:PiliPlus/pages/article/view.dart';
-import 'package:PiliPlus/common/widgets/sliver/sliver_reverse.dart';
 import 'package:PiliPlus/pages/dynamics/widgets/vote.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
-import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,12 +13,10 @@ class ArticleOpus extends StatelessWidget {
     super.key,
     required this.reverse,
     required this._ops,
-    required this.maxWidth,
   });
 
   final bool reverse;
   final List<ArticleOps>? _ops;
-  final double maxWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -41,14 +36,7 @@ class ArticleOpus extends StatelessWidget {
             case Insert(:final card):
               if (card != null) {
                 if (card.url?.isNotEmpty == true) {
-                  double? width = card.width == null
-                      ? null
-                      : math.min(maxWidth, card.width!);
-                  final height = width == null || card.height == null
-                      ? null
-                      : width * card.height! / card.width!;
-                  width ??= maxWidth;
-                  return GestureDetector(
+                  final child = GestureDetector(
                     onTap: () {
                       switch (item.attributes?.clazz) {
                         case 'article-card card':
@@ -71,15 +59,21 @@ class ArticleOpus extends StatelessWidget {
                     child: ClipRRect(
                       borderRadius: Style.mdRadius,
                       child: CachedNetworkImage(
-                        width: width,
-                        height: height,
                         gaplessPlayback: true,
-                        memCacheWidth: width.cacheSize(context),
-                        imageUrl: ImageUtils.thumbnailUrl(card.url, 60),
-                        placeholder: (_, _) => const SizedBox.shrink(),
+                        imageUrl: ImageUtils.thumbnailUrl(
+                          card.url,
+                          quality: 60,
+                        ),
                       ),
                     ),
                   );
+                  if (card.width != null && card.height != null) {
+                    return AspectRatio(
+                      aspectRatio: card.width! / card.height!,
+                      child: child,
+                    );
+                  }
+                  return child;
                 }
               }
           }

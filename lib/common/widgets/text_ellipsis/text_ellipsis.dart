@@ -1,3 +1,5 @@
+import 'dart:ui' as ui show Hyphens;
+
 import 'package:PiliPlus/common/widgets/flutter/text/text.dart';
 import 'package:PiliPlus/common/widgets/text_ellipsis/rich_text_ellipsis.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,13 +15,13 @@ class TextEllipsis extends BaseText {
     super.locale,
     super.softWrap,
     super.overflow,
-    super.textScaleFactor,
     super.textScaler,
     super.maxLines,
     super.semanticsLabel,
     super.semanticsIdentifier,
     super.textWidthBasis,
     super.textHeightBehavior,
+    super.hyphens,
     super.selectionColor,
   });
 
@@ -33,13 +35,13 @@ class TextEllipsis extends BaseText {
     super.locale,
     super.softWrap,
     super.overflow,
-    super.textScaleFactor,
     super.textScaler,
     super.maxLines,
     super.semanticsLabel,
     super.semanticsIdentifier,
     super.textWidthBasis,
     super.textHeightBehavior,
+    super.hyphens,
     super.selectionColor,
   }) : super.rich();
 
@@ -55,6 +57,7 @@ class TextEllipsis extends BaseText {
     StrutStyle? strutStyle,
     required TextWidthBasis textWidthBasis,
     TextHeightBehavior? textHeightBehavior,
+    required ui.Hyphens hyphens,
     required Color selectionColor,
     required TextSpan text,
   }) {
@@ -69,6 +72,7 @@ class TextEllipsis extends BaseText {
       strutStyle: strutStyle,
       textWidthBasis: textWidthBasis,
       textHeightBehavior: textHeightBehavior,
+      hyphens: hyphens,
       selectionColor: selectionColor,
       text: text,
     );

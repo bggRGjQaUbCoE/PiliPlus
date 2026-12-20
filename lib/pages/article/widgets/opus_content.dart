@@ -1,22 +1,22 @@
-import 'dart:math' as math;
-
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
-import 'package:PiliPlus/common/widgets/emote_tooltip.dart';
+import 'package:PiliPlus/common/widgets/button/style.dart';
+import 'package:PiliPlus/common/widgets/emote_tooltip_builder.dart';
 import 'package:PiliPlus/common/widgets/gesture/tap_gesture_recognizer.dart';
 import 'package:PiliPlus/common/widgets/image/cached_network_svg_image.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
+import 'package:PiliPlus/common/widgets/image/opus_image_layout.dart';
 import 'package:PiliPlus/common/widgets/image_grid/image_grid_view.dart';
 import 'package:PiliPlus/common/widgets/image_viewer/hero.dart';
+import 'package:PiliPlus/common/widgets/sliver/sliver_reverse.dart';
 import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/models/common/image_preview_type.dart';
 import 'package:PiliPlus/models/dynamics/article_content_model.dart'
     show ArticleContentModel, Rich, Style, Word, Node;
 import 'package:PiliPlus/models/dynamics/result.dart';
-import 'package:PiliPlus/common/widgets/sliver/sliver_reverse.dart';
+import 'package:PiliPlus/pages/article/widgets/dyn_blocked_layout.dart';
 import 'package:PiliPlus/pages/dynamics/widgets/vote.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
-import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
@@ -38,7 +38,6 @@ import 'package:re_highlight/styles/github.dart';
 class OpusContent extends StatelessWidget {
   final List<ArticleContentModel> opus;
   final ValueGetter<List<SourceModel>> images;
-  final double maxWidth;
   final String opusId;
   final bool reverse;
 
@@ -46,7 +45,6 @@ class OpusContent extends StatelessWidget {
     super.key,
     required this.opus,
     required this.images,
-    required this.maxWidth,
     required this.opusId,
     required this.reverse,
   });
@@ -101,6 +99,15 @@ class OpusContent extends StatelessWidget {
                   alignment: .middle,
                   child: Icon(
                     Icons.play_circle_outline_rounded,
+                    color: color,
+                    size: iconSize,
+                  ),
+                );
+              case 'RICH_TEXT_NODE_TYPE_OPUS':
+                icon = WidgetSpan(
+                  alignment: .middle,
+                  child: Icon(
+                    Icons.article_outlined,
                     color: color,
                     size: iconSize,
                   ),
@@ -182,7 +189,8 @@ class OpusContent extends StatelessWidget {
               style: _getStyle(rich.style, color: color),
               children: [
                 ?icon,
-                if (isRich) const TextSpan(text: ' '),
+                if (isRich)
+                  const TextSpan(text: ' ', style: TextStyle(height: 1)),
                 TextSpan(
                   text: '${rich.text}',
                   recognizer: NoDeadlineTapGestureRecognizer()
@@ -228,8 +236,21 @@ class OpusContent extends StatelessWidget {
           ),
         );
       default:
+        if (item.link case final link?) {
+          return TextSpan(
+            text: link.showText,
+            style: _getStyle(
+              link.style,
+              color: colorScheme.primary,
+              fontSize: link.effectiveFontSize,
+            ),
+            recognizer: NoDeadlineTapGestureRecognizer()
+              ..onTap = () => PiliScheme.routePushFromUrl(link.link!),
+          );
+        }
         return _getSpan(
           item.word,
+          brightness: colorScheme.brightness,
           surfaceLuminance: surfaceLuminance,
           defaultColor: isQuote ? colorScheme.onSurfaceVariant : null,
         );
@@ -254,10 +275,11 @@ class OpusContent extends StatelessWidget {
   static TextSpan _getSpan(
     Word? word, {
     Color? defaultColor,
+    required Brightness brightness,
     required ValueGetter<double> surfaceLuminance,
   }) {
     Color? color;
-    if (word?.color case final c?) {
+    if (word?.adaptiveColor(brightness) case final c?) {
       final tmpColor = Color(c);
       double max = tmpColor.computeLuminance();
       double min = surfaceLuminance();
@@ -360,19 +382,9 @@ class OpusContent extends StatelessWidget {
               final pics = element.pic!.pics!;
               if (pics.length == 1) {
                 final pic = pics.first;
-                double? width = pic.width == null
-                    ? null
-                    : math.min(maxWidth, pic.width!);
-                final height = width == null || pic.height == null
-                    ? null
-                    : width * pic.height! / pic.width!;
-                width ??= maxWidth;
                 Widget child = CachedNetworkImage(
-                  width: width,
-                  height: height,
                   gaplessPlayback: true,
-                  memCacheWidth: width.cacheSize(context),
-                  imageUrl: ImageUtils.thumbnailUrl(pic.url!, 60),
+                  imageUrl: ImageUtils.thumbnailUrl(pic.url!, quality: 60),
                   fadeInDuration: const Duration(milliseconds: 120),
                   fadeOutDuration: const Duration(milliseconds: 120),
                   placeholder: (_, _) => Image.asset(Assets.loading),
@@ -383,8 +395,16 @@ class OpusContent extends StatelessWidget {
                     child: child,
                   );
                 }
+                if (pic.width != null && pic.height != null) {
+                  child = OpusImageLayout(
+                    width: pic.width!,
+                    height: pic.height!,
+                    child: child,
+                  );
+                }
                 final images = this.images();
-                return GestureDetector(
+                child = GestureDetector(
+                  behavior: .translucent,
                   onTap: () => PageUtils.imageView(
                     imgList: images,
                     initialPage: images.indexWhere((e) => e.url == pic.url),
@@ -393,6 +413,22 @@ class OpusContent extends StatelessWidget {
                   ),
                   child: child,
                 );
+                if (pic.comment != null) {
+                  child = Column(
+                    spacing: 6,
+                    mainAxisSize: .min,
+                    crossAxisAlignment: .stretch,
+                    children: [
+                      child,
+                      Text(
+                        pic.comment!,
+                        textAlign: .center,
+                        style: TextStyle(color: colorScheme.outline),
+                      ),
+                    ],
+                  );
+                }
+                return child;
               } else {
                 return ImageGridView(
                   picArr: pics
@@ -412,11 +448,9 @@ class OpusContent extends StatelessWidget {
                 return CachedNetworkImage(
                   fit: .contain,
                   height: height,
-                  width: maxWidth,
+                  isCacheWidth: height != null,
                   gaplessPlayback: true,
-                  memCacheWidth: maxWidth.cacheSize(context),
                   imageUrl: ImageUtils.thumbnailUrl(pic.url!),
-                  placeholder: (_, _) => const SizedBox.shrink(),
                 );
               } else {
                 return const Divider();
@@ -466,6 +500,7 @@ class OpusContent extends StatelessWidget {
                           if (item.word != null) {
                             return _getSpan(
                               item.word,
+                              brightness: colorScheme.brightness,
                               surfaceLuminance: getSurfaceLuminance,
                             );
                           }
@@ -919,16 +954,16 @@ class OpusContent extends StatelessWidget {
                                 overflow: .ellipsis,
                               ),
                             ),
-                            if (info.content?.isNotEmpty ?? false)
-                              Text(
-                                info.content!,
-                                maxLines: 1,
-                                overflow: .ellipsis,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: colorScheme.outline,
-                                ),
-                              ),
+                            // if (info.content?.isNotEmpty ?? false)
+                            //   Text(
+                            //     info.content!,
+                            //     maxLines: 1,
+                            //     overflow: .ellipsis,
+                            //     style: TextStyle(
+                            //       fontSize: 13,
+                            //       color: colorScheme.outline,
+                            //     ),
+                            //   ),
                             Text.rich(
                               TextSpan(
                                 children:
@@ -945,7 +980,10 @@ class OpusContent extends StatelessWidget {
                                             TextSpan(text: info.reply!),
                                         ]
                                         .expand((e) sync* {
-                                          yield const TextSpan(text: ' ');
+                                          yield const TextSpan(
+                                            text: ' ',
+                                            style: TextStyle(height: 1),
+                                          );
                                           yield e;
                                         })
                                         .skip(1)
@@ -1219,6 +1257,7 @@ class OpusContent extends StatelessWidget {
                         .map<TextSpan>(
                           (item) => _getSpan(
                             item.word,
+                            brightness: colorScheme.brightness,
                             surfaceLuminance: getSurfaceLuminance,
                           ),
                         )
@@ -1257,167 +1296,86 @@ Widget moduleBlockedItem(
 ) {
   late final isDarkMode = colorScheme.isDark;
 
-  BoxDecoration? bgImg(double width) {
-    return moduleBlocked.bgImg == null
+  final isType1 = moduleBlocked.blockedType == 1;
+  final bgImg = moduleBlocked.bgImg;
+  final icon = moduleBlocked.icon;
+  final button = moduleBlocked.button;
+  final title = moduleBlocked.title;
+  final hintMessage = moduleBlocked.hintMessage;
+  return DynBlockedLayout(
+    blockedType: moduleBlocked.blockedType,
+    backgroundColor: isDarkMode
+        ? colorScheme.surfaceContainerHighest
+        : colorScheme.surfaceContainerHigh,
+    background: bgImg == null
         ? null
-        : BoxDecoration(
-            borderRadius: const .all(.circular(6)),
-            border: .all(
-              width: 0.8,
-              color: isDarkMode
-                  ? colorScheme.surfaceContainerHighest
-                  : colorScheme.surfaceContainerHigh,
+        : CachedNetworkImage(
+            fit: .fill,
+            imageUrl: ImageUtils.thumbnailUrl(bgImg.imgDay),
+          ),
+    icon: icon == null
+        ? null
+        : CachedNetworkImage(
+            fit: .contain,
+            gaplessPlayback: true,
+            imageUrl: ImageUtils.thumbnailUrl(
+              isDarkMode ? icon.imgDark : icon.imgDay,
             ),
-            image: DecorationImage(
-              fit: .fill,
-              image: ResizeImage(
-                CachedNetworkImageProvider(
-                  ImageUtils.thumbnailUrl(
-                    isDarkMode
-                        ? moduleBlocked.bgImg!.imgDark
-                        : moduleBlocked.bgImg!.imgDay,
-                  ),
-                ),
-                width: width.cacheSize(context),
-              ),
+          ),
+    title: !isType1 && title != null ? Text(title) : null,
+    subtitle: hintMessage == null
+        ? null
+        : Text(
+            hintMessage,
+            textAlign: isType1 ? .center : null,
+            style: TextStyle(
+              fontSize: isType1 ? null : 13,
+              color: colorScheme.outline,
             ),
-          );
-  }
-
-  Widget icon(double width) {
-    return CachedNetworkImage(
-      width: width,
-      memCacheWidth: width.cacheSize(context),
-      fit: .contain,
-      gaplessPlayback: true,
-      imageUrl: ImageUtils.thumbnailUrl(
-        isDarkMode ? moduleBlocked.icon!.imgDark : moduleBlocked.icon!.imgDay,
-      ),
-      placeholder: (_, _) => const SizedBox.shrink(),
-    );
-  }
-
-  Widget btn(
-    BuildContext context, {
-    OutlinedBorder? shape,
-    VisualDensity? visualDensity,
-    EdgeInsetsGeometry? padding,
-  }) {
-    return FilledButton.tonal(
-      style: FilledButton.styleFrom(
-        tapTargetSize: .shrinkWrap,
-        visualDensity: visualDensity,
-        shape: shape,
-        padding: padding,
-        foregroundColor: Colors.white,
-        backgroundColor: colorScheme.btnColor,
-      ),
-      onPressed: () {
-        if (moduleBlocked.button!.jumpUrl?.isNotEmpty == true) {
-          PiliScheme.routePushFromUrl(moduleBlocked.button!.jumpUrl!);
-        }
-      },
-      child: Row(
-        mainAxisSize: .min,
-        children: [
-          if (moduleBlocked.button!.icon?.isNotEmpty == true)
-            CachedNetworkImage(
-              height: 16,
-              color: Colors.white,
-              gaplessPlayback: true,
-              memCacheHeight: 16.cacheSize(context),
-              placeholder: (_, _) => const SizedBox.shrink(),
-              imageUrl: ImageUtils.safeThumbnailUrl(moduleBlocked.button!.icon),
-            ),
-          Text(moduleBlocked.button!.text ?? ''),
-        ],
-      ),
-    );
-  }
-
-  if (moduleBlocked.blockedType == 1) {
-    return Align(
-      alignment: .centerLeft,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          var maxWidth = constraints.maxWidth;
-          maxWidth = maxWidth <= 255 ? maxWidth : math.min(400, maxWidth * 0.8);
-          return Container(
-            width: maxWidth,
-            height: maxWidth,
-            decoration: bgImg(maxWidth),
-            padding: const .all(12),
-            child: Column(
-              mainAxisAlignment: .center,
-              children: [
-                if (moduleBlocked.icon != null)
-                  icon(math.max(40, maxWidth / 7)),
-                if (moduleBlocked.hintMessage?.isNotEmpty == true) ...[
-                  const SizedBox(height: 5),
-                  Text(
-                    moduleBlocked.hintMessage!,
-                    textAlign: .center,
-                    style: TextStyle(color: colorScheme.outline),
-                  ),
-                ],
-                if (moduleBlocked.button != null) ...[
-                  const SizedBox(height: 8),
-                  btn(
-                    context,
-                    visualDensity: const VisualDensity(vertical: -2.5),
-                  ),
-                ],
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-  return LayoutBuilder(
-    builder: (context, constraints) {
-      return Container(
-        decoration: bgImg(constraints.maxWidth),
-        padding: const .all(12),
-        child: Row(
-          spacing: 8,
-          children: [
-            if (moduleBlocked.icon != null) icon(42),
-            Expanded(
-              child: Column(
-                spacing: 2,
-                mainAxisSize: .min,
-                crossAxisAlignment: .start,
-                children: [
-                  if (moduleBlocked.title?.isNotEmpty == true)
-                    Text(moduleBlocked.title!),
-                  if (moduleBlocked.hintMessage?.isNotEmpty == true)
-                    Text(
-                      moduleBlocked.hintMessage!,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: colorScheme.outline,
+          ),
+    button: button == null
+        ? null
+        : FilledButton.tonal(
+            style: ButtonStyle(
+              tapTargetSize: .shrinkWrap,
+              visualDensity: isType1
+                  ? const VisualDensity(vertical: -2.5)
+                  : const VisualDensity(vertical: -3, horizontal: -4),
+              shape: isType1
+                  ? null
+                  : const WidgetStatePropertyAll(
+                      RoundedRectangleBorder(
+                        borderRadius: .all(.circular(6)),
                       ),
                     ),
-                ],
-              ),
+              padding: isType1
+                  ? null
+                  : const WidgetStatePropertyAll(.symmetric(horizontal: 10)),
+              overlayColor: overlayColor(Colors.white),
+              foregroundColor: const WidgetStatePropertyAll(Colors.white),
+              backgroundColor: WidgetStatePropertyAll(colorScheme.btnColor),
             ),
-            if (moduleBlocked.button != null)
-              btn(
-                context,
-                visualDensity: const VisualDensity(
-                  vertical: -3,
-                  horizontal: -4,
-                ),
-                shape: const RoundedRectangleBorder(
-                  borderRadius: .all(.circular(6)),
-                ),
-                padding: const .symmetric(horizontal: 10),
-              ),
-          ],
-        ),
-      );
-    },
+            onPressed: () {
+              final jumpUrl = button.jumpUrl;
+              if (jumpUrl != null && jumpUrl.isNotEmpty) {
+                PiliScheme.routePushFromUrl(jumpUrl);
+              }
+            },
+            child: Row(
+              mainAxisSize: .min,
+              children: [
+                if (button.icon?.isNotEmpty == true)
+                  CachedNetworkImage(
+                    height: 16,
+                    isCacheWidth: false,
+                    gaplessPlayback: true,
+                    color: Colors.white,
+                    imageUrl: ImageUtils.safeThumbnailUrl(button.icon),
+                  ),
+                Text(button.text ?? ''),
+              ],
+            ),
+          ),
   );
 }
 

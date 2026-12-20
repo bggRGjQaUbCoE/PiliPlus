@@ -28,6 +28,7 @@ import 'package:PiliPlus/pages/live_room/superchat/superchat_panel.dart';
 import 'package:PiliPlus/pages/live_room/widgets/bottom_control.dart';
 import 'package:PiliPlus/pages/live_room/widgets/chat_panel.dart';
 import 'package:PiliPlus/pages/live_room/widgets/header_control.dart';
+import 'package:PiliPlus/pages/live_room/widgets/like_button.dart';
 import 'package:PiliPlus/pages/live_room/widgets/live_player_layout.dart';
 import 'package:PiliPlus/pages/live_room/widgets/live_room_layout.dart';
 import 'package:PiliPlus/pages/video/widgets/player_focus.dart';
@@ -95,6 +96,8 @@ class _LiveRoomPageState extends State<LiveRoomPage>
   FansMedalController get medalController => liveController.medalController;
 
   AnimationController? _toolbarAnimCtr;
+  final GlobalKey<LiveLikeButtonState> _likeButtonKey =
+      GlobalKey<LiveLikeButtonState>();
   AnimationController get toolbarAnimCtr =>
       _toolbarAnimCtr ??= AnimationController(
         vsync: this,
@@ -183,6 +186,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
 
   @override
   void didPushNext() {
+    _likeButtonKey.currentState?.cancelInteraction();
     removeObserverMobile(this);
     plPlayerController.removeStatusLister(playerListener);
     liveController
@@ -767,78 +771,52 @@ class _LiveRoomPageState extends State<LiveRoomPage>
       builder: (context) {
         final isLogin = kDebugMode || liveController.isMainLogin;
         final colorScheme = ColorScheme.of(context);
-        return Material(
-          type: MaterialType.transparency,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              InkWell(
-                overlayColor: _overlayColor(colorScheme),
-                customBorder: const CircleBorder(),
-                onTap: isLogin ? null : liveController.toastNotLogin,
-                onTapDown: isLogin ? liveController.onLikeTapDown : null,
-                onTapUp: isLogin ? liveController.onLikeTapUp : null,
-                onTapCancel: isLogin ? liveController.onLikeTapUp : null,
-                child: const SizedBox.square(
-                  dimension: 34,
-                  child: Icon(
-                    size: 22,
-                    color: baseWhite,
-                    Icons.thumb_up_off_alt,
-                  ),
-                ),
-              ),
-              Positioned(
-                left: 30,
-                top: -12,
-                child: Obx(() {
-                  final likeClickTime = liveController.likeClickTime.value;
-                  if (likeClickTime == 0) {
-                    return const SizedBox.shrink();
-                  }
-                  return AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 160),
-                    transitionBuilder: (child, animation) {
-                      return ScaleTransition(
-                        scale: animation,
-                        child: child,
-                      );
-                    },
-                    child: Text(
-                      key: ValueKey(likeClickTime),
-                      'x$likeClickTime',
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: colorScheme.isDark
-                            ? colorScheme.primary
-                            : colorScheme.inversePrimary,
-                      ),
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            LiveLikeButton(
+              key: _likeButtonKey,
+              isLoggedIn: isLogin,
+              onNotLogin: liveController.toastNotLogin,
+              onLikePressStart: liveController.onLikePressStart,
+              onLikeTap: liveController.onLikeTap,
+              onLikeGestureCancel: liveController.onLikeGestureCancel,
+              onLikeLongPress: liveController.onLikeLongPress,
+            ),
+            Positioned(
+              left: 30,
+              top: -12,
+              child: Obx(() {
+                final likeClickTime = liveController.likeClickTime.value;
+                if (likeClickTime == 0) {
+                  return const SizedBox.shrink();
+                }
+                return AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 160),
+                  transitionBuilder: (child, animation) {
+                    return ScaleTransition(
+                      scale: animation,
+                      child: child,
+                    );
+                  },
+                  child: Text(
+                    key: ValueKey(likeClickTime),
+                    'x$likeClickTime',
+                    style: TextStyle(
+                      fontSize: 16,
+                      color: colorScheme.isDark
+                          ? colorScheme.primary
+                          : colorScheme.inversePrimary,
                     ),
-                  );
-                }),
-              ),
-            ],
-          ),
+                  ),
+                );
+              }),
+            ),
+          ],
         );
       },
     );
   }
-
-  static WidgetStateProperty<Color?>? _overlayColor(ColorScheme colorScheme) =>
-      WidgetStateProperty.resolveWith((Set<WidgetState> states) {
-        final color = states.contains(WidgetState.selected)
-            ? colorScheme.primary
-            : colorScheme.onSurfaceVariant;
-        if (states.contains(WidgetState.pressed)) {
-          return color.withValues(alpha: 0.1);
-        } else if (states.contains(WidgetState.hovered)) {
-          return color.withValues(alpha: 0.08);
-        } else if (states.contains(WidgetState.focused)) {
-          return color.withValues(alpha: 0.1);
-        } else {
-          return Colors.transparent;
-        }
-      });
 }
 
 class _BorderIndicator extends LeafRenderObjectWidget {

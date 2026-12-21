@@ -100,6 +100,10 @@ abstract final class LoginHttp {
     String? geeSeccode,
     String? geeValidate,
     String? recaptchaToken,
+    String? lotNumber,
+    String? captchaOutput,
+    String? passToken,
+    String? genTime,
   }) async {
     int timestamp = DateTime.now().millisecondsSinceEpoch;
     final data = {
@@ -113,6 +117,10 @@ abstract final class LoginHttp {
       'gee_challenge': ?geeChallenge,
       'gee_seccode': ?geeSeccode,
       'gee_validate': ?geeValidate,
+      'lot_number': ?lotNumber,
+      'captcha_output': ?captchaOutput,
+      'pass_token': ?passToken,
+      'gen_time': ?genTime,
       'local_id': _buvid,
       // https://chinggg.github.io/post/appre/
       'login_session_id': md5
@@ -198,6 +206,10 @@ abstract final class LoginHttp {
     String? geeSeccode,
     String? geeValidate,
     String? recaptchaToken,
+    String? lotNumber,
+    String? captchaOutput,
+    String? passToken,
+    String? genTime,
   }) async {
     dynamic publicKey = RSAKeyParser().parse(key);
     String passwordEncrypted = Encrypter(
@@ -226,6 +238,10 @@ abstract final class LoginHttp {
       'gee_challenge': ?geeChallenge,
       'gee_seccode': ?geeSeccode,
       'gee_validate': ?geeValidate,
+      'lot_number': ?lotNumber,
+      'captcha_output': ?captchaOutput,
+      'pass_token': ?passToken,
+      'gen_time': ?genTime,
       'local_id': _buvid, //LoginUtils.generateBuvid(),
       'mobi_app': 'android_hd',
       'password': passwordEncrypted,
@@ -329,11 +345,10 @@ abstract final class LoginHttp {
   static Future safeCenterGetInfo({
     required String tmpCode,
   }) async {
+    final Map<String, dynamic> params = {'tmp_code': tmpCode};
     final res = await Request().get(
       Api.safeCenterGetInfo,
-      queryParameters: {
-        'tmp_code': tmpCode,
-      },
+      queryParameters: params,
     );
     if (res.data['code'] == 0) {
       return {'status': true, 'data': res.data['data']};
@@ -389,17 +404,32 @@ abstract final class LoginHttp {
     String? geeSeccode,
     String? geeValidate,
     String? recaptchaToken,
+    String? lotNumber,
+    String? captchaOutput,
+    String? passToken,
+    String? genTime,
     required String refererUrl,
   }) async {
+    // 对齐 B 站 passport-h5 风控页的真实协议：
+    //   v3 -> gee_challenge / gee_seccode / gee_validate
+    //   v4 -> gee_lot_number / gee_captcha_output / gee_pass_token / gee_gen_time
+    // 注意 v4 的字段带 `gee_` 前缀（无前缀会被服务端忽略，返回 -105）。
+    final bool isV4 = lotNumber != null && lotNumber.isNotEmpty;
     Map<String, String> data = {
       'disable_rcmd': '0',
       'sms_type': smsType ?? 'loginTelCheck',
       'tmp_code': tmpCode,
-      'gee_challenge': ?geeChallenge,
-      'gee_seccode': ?geeSeccode,
-      'gee_validate': ?geeValidate,
-      'recaptcha_token': ?recaptchaToken,
     };
+    if (!isV4) {
+      if (geeChallenge != null) data['gee_challenge'] = geeChallenge;
+      if (geeSeccode != null) data['gee_seccode'] = geeSeccode;
+      if (geeValidate != null) data['gee_validate'] = geeValidate;
+    }
+    if (recaptchaToken != null) data['recaptcha_token'] = recaptchaToken;
+    if (lotNumber != null) data['gee_lot_number'] = lotNumber;
+    if (captchaOutput != null) data['gee_captcha_output'] = captchaOutput;
+    if (passToken != null) data['gee_pass_token'] = passToken;
+    if (genTime != null) data['gee_gen_time'] = genTime;
     AppSign.appSign(data);
     final res = await Request().post(
       Api.safeCenterSmsCode,
@@ -464,6 +494,78 @@ abstract final class LoginHttp {
         'data': res.data['data'],
       };
     }
+  }
+
+  // 风控验证手机（scene=secLogin 新形态）：提交短信验证码，返回 data.code
+  static Future safeCenterSecVerify({
+    String? verifyType,
+    required String tmpCode,
+    required String captchaKey,
+    required String code,
+  }) async {
+    Map<String, String> data = {
+      'verify_type': verifyType ?? 'sms',
+      'tmp_code': tmpCode,
+      'captcha_key': captchaKey,
+      'code': code,
+    };
+    AppSign.appSign(data);
+    final res = await Request().post(
+      Api.safeCenterSecVerify,
+      data: data,
+      options: Options(
+        contentType: Headers.formUrlEncodedContentType,
+        headers: {"Referer": "https://passport.bilibili.com/"},
+      ),
+    );
+    if (res.data is Map && res.data['code'] == 0) {
+      return {'status': true, 'data': res.data['data']};
+    }
+    return {
+      'status': false,
+      'code': res.data is Map ? res.data['code'] : -1,
+      'msg': res.data is Map ? res.data['message'] : '${res.data}',
+      'data': res.data is Map ? res.data['data'] : res.data,
+    };
+  }
+
+  // 风控验证成功后，用 code 换登录 cookie（从响应头 Set-Cookie 解析）
+  static Future webExchangeCookie({
+    required String source,
+    required String code,
+    required String goUrl,
+  }) async {
+    final Map<String, String> data = {
+      'source': source.isEmpty ? 'main_web' : source,
+      'code': code,
+      'go_url': goUrl,
+    };
+    final res = await Request().post(
+      Api.webExchangeCookie,
+      data: data,
+      options: Options(
+        contentType: Headers.formUrlEncodedContentType,
+        responseType: ResponseType.plain,
+        headers: {"Referer": "https://passport.bilibili.com/"},
+      ),
+    );
+    final Map<String, String> cookies = <String, String>{};
+    final List<String>? setCookies = res.headers.map['set-cookie'];
+    if (setCookies != null) {
+      for (final raw in setCookies) {
+        final first = raw.split(';').first.trim();
+        final eq = first.indexOf('=');
+        if (eq > 0) {
+          final name = first.substring(0, eq).trim();
+          final value = first.substring(eq + 1).trim();
+          if (name.isNotEmpty && value.isNotEmpty) cookies[name] = value;
+        }
+      }
+    }
+    if (cookies.containsKey('SESSDATA') && cookies.containsKey('DedeUserID')) {
+      return {'status': true, 'cookies': cookies};
+    }
+    return {'status': false, 'cookies': cookies, 'msg': '未获取到登录凭证'};
   }
 
   // 风控验证手机：用oauthCode换回accessToken

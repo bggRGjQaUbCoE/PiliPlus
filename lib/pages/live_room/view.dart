@@ -310,6 +310,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
         !plPlayerController.isDesktopPip) {
       liveController.fsSC.value = null;
     }
+    liveController.isFullScreen = isFullScreen;
     Widget player = Obx(
       () => LivePlayerLayout(
         scWidth: fullScreenSCWidth,

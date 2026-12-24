@@ -625,6 +625,9 @@ abstract final class Pref {
   static String get webdavDirectory =>
       _setting.get(SettingBoxKey.webdavDirectory, defaultValue: '/');
 
+  static bool get webdavAutoSync =>
+      _setting.get(SettingBoxKey.webdavAutoSync, defaultValue: false);
+
   static bool get showPgcTimeline =>
       _setting.get(SettingBoxKey.showPgcTimeline, defaultValue: true);
 

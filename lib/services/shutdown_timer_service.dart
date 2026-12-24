@@ -4,6 +4,7 @@ import 'dart:async' show Timer;
 
 import 'package:PiliPlus/models/common/enum_with_label.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/widgets/menu_row.dart';
+import 'package:PiliPlus/pages/webdav/webdav.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/utils/device_utils.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
@@ -117,7 +118,7 @@ class ShutdownTimerService {
     }
   }
 
-  void _syncProgressAndExit() {
+  Future<void> _syncProgressAndExit() async {
     if (PlPlayerController.instance case final player?) {
       final res = player.makeHeartBeat(
         player.position.value,
@@ -125,10 +126,14 @@ class ShutdownTimerService {
         isManual: true,
       );
       if (res != null) {
-        res.whenComplete(DeviceUtils.exitApp);
-        return;
+        try {
+          await res;
+        } catch (e) {
+          debugPrint('退出时同步播放进度失败: $e');
+        }
       }
     }
+    await WebDav().autoBackup();
     DeviceUtils.exitApp();
   }
 

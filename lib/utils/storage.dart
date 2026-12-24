@@ -63,7 +63,9 @@ abstract final class GStorage {
         },
       ).then((res) => watchProgress = res),
     ]);
+  }
 
+  static Future<void> initReply() async {
     if (Pref.saveReply) {
       reply = await Hive.openBox<Uint8List>(
         'reply',

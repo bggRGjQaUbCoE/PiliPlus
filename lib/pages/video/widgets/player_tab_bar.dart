@@ -134,7 +134,7 @@ class _RenderPlayerTabBarLayout extends RenderBox
     setOffset(sendBtn, Offset(dx, _kSendBtnDy));
 
     final tabbar = this.tabbar;
-    final tabbarWidth = math.min(dx, 96.0 * _tabsLength);
+    final tabbarWidth = math.max(0.0, math.min(dx, 96.0 * _tabsLength));
     tabbar.layout(
       BoxConstraints.tightFor(width: tabbarWidth, height: _kTabBarHeight),
     );
@@ -172,4 +172,7 @@ class _RenderPlayerTabBarLayout extends RenderBox
     }
     return false;
   }
+
+  @override
+  bool hitTestSelf(Offset position) => true;
 }

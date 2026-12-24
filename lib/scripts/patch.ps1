@@ -252,6 +252,14 @@ try {
     if ($MaterialUiDir) {
         Remove-Item -Path $MaterialUiDir.FullName -Recurse -Force
     }
+
+    $CupertinoUiDir = Get-ChildItem "$PubCacheDir/hosted/pub.dev" -Directory |
+        Where-Object { $_.Name -like "cupertino_ui-*" } |
+        Select-Object -Last 1
+
+    if ($CupertinoUiDir) {
+        Remove-Item -Path $CupertinoUiDir.FullName -Recurse -Force
+    }
 } catch {
 }
 

@@ -60,9 +60,9 @@ class _MemberVideoState extends State<MemberVideo>
         .getGeometryForChildIndex(index)
         .scrollOffset;
     try {
-      final state = Get.find<MemberController>(
-        tag: widget.heroTag,
-      ).scrollKey.currentState;
+      final state = Get.find<MemberController>(tag: widget.heroTag)
+          .nestedKey
+          .currentState;
       if (state != null && state.mounted) {
         state.innerNestedPositions.first.localJumpTo(scrollOffset);
       }

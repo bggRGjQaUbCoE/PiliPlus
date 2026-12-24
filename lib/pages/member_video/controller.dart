@@ -61,7 +61,7 @@ class MemberVideoCtr
 
   set onlyInnerScroll(bool value) {
     final state = Get.find<MemberController>(tag: heroTag)
-        .scrollKey
+        .nestedKey
         .currentState;
     if (state != null && state.mounted) {
       state.onlyInnerScroll = value;

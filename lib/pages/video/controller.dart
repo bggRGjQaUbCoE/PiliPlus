@@ -68,7 +68,7 @@ import 'package:PiliPlus/utils/video_utils.dart';
 import 'package:collection/collection.dart';
 import 'package:dio/dio.dart' show Options;
 import 'package:extended_nested_scroll_view/extended_nested_scroll_view.dart'
-    show ExtendedNestedScrollViewState;
+    show ExtendedNestedScrollViewState, NestedScrollPosition;
 import 'package:flutter/foundation.dart' show kDebugMode, compute;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:flutter_volume_controller/flutter_volume_controller.dart';
@@ -189,17 +189,17 @@ class VideoDetailController extends GetxController
 
   PlayerStatus? playerStatus;
 
-  late final scrollKey = GlobalKey<ExtendedNestedScrollViewState>();
+  late final nestedKey = GlobalKey<ExtendedNestedScrollViewState>();
+  ScrollController? _nestedScrollController;
+  ScrollController get nestedScrollController =>
+      _nestedScrollController ??= ScrollController();
+
   late final RxBool isVertical;
   late final RxDouble scrollRatio = 0.0.obs;
-
-  ScrollController? _scrollCtr;
-  ScrollController get scrollCtr => _scrollCtr ??= ScrollController();
 
   late double minVideoHeight;
   late double maxVideoHeight;
   late double videoHeight;
-  double? tmpVideoHeight;
   late double lastPinnedHeight = maxVideoHeight;
 
   void onSetVideoConstraints(
@@ -212,12 +212,15 @@ class VideoDetailController extends GetxController
     this.maxVideoHeight = maxVideoHeight;
   }
 
-  void refreshPage() {
-    scrollKey.currentState?.refresh();
+  void _refreshPage() {
+    final positions = _nestedScrollController?.positions;
+    if (positions == null || positions.isEmpty) return;
+    (positions.single as NestedScrollPosition).localJumpTo(0);
+    nestedKey.currentState?.refresh();
   }
 
   void animToTop([_]) {
-    scrollKey.currentState?.animToTop();
+    nestedKey.currentState?.animToTop();
   }
 
   bool _needRefreshOnDimensionChanged(bool isVertical) {
@@ -253,7 +256,7 @@ class VideoDetailController extends GetxController
         }
       }
       final newIsVertical = height > width;
-      if (_scrollCtr?.hasClients != true) {
+      if (_nestedScrollController?.hasClients != true) {
         videoHeight = newIsVertical ? maxVideoHeight : minVideoHeight;
         if (isVertical.rawValue != newIsVertical) {
           isVertical.value = newIsVertical;
@@ -269,41 +272,32 @@ class VideoDetailController extends GetxController
             // current minVideoHeight
             videoHeight = maxVideoHeight;
             if (_needRefreshOnDimensionChanged(newIsVertical)) {
-              tmpVideoHeight = maxVideoHeight;
-              refreshPage();
+              _refreshPage();
             }
           } else {
             // current maxVideoHeight
-            final currentHeight = (maxVideoHeight - scrollCtr.offset)
-                .toPrecision(2);
+            final currentHeight =
+                (maxVideoHeight - nestedScrollController.offset).toPrecision(2);
             double minVideoHeightPrecise = minVideoHeight.toPrecision(2);
             if (currentHeight == minVideoHeightPrecise) {
               videoHeight = minVideoHeight;
               if (_needRefreshOnDimensionChanged(newIsVertical)) {
-                tmpVideoHeight = minVideoHeight;
-                refreshPage();
+                _refreshPage();
               }
             } else if (currentHeight < minVideoHeightPrecise) {
               // expand
               videoHeight = minVideoHeight;
               if (_needRefreshOnDimensionChanged(newIsVertical)) {
-                tmpVideoHeight = minVideoHeight;
-                refreshPage();
+                _refreshPage();
               }
             } else {
               // collapse
               videoHeight = minVideoHeight;
               if (_needRefreshOnDimensionChanged(newIsVertical)) {
-                tmpVideoHeight = minVideoHeight;
-                refreshPage();
+                _refreshPage();
               }
             }
           }
-        }
-      } else {
-        if (scrollCtr.offset != 0 && autoPlay) {
-          tmpVideoHeight = maxVideoHeight;
-          refreshPage();
         }
       }
     } catch (_) {}
@@ -1275,7 +1269,7 @@ class VideoDetailController extends GetxController
     introScrollCtr?.dispose();
     introScrollCtr = null;
     tabCtr.dispose();
-    _scrollCtr?.dispose();
+    _nestedScrollController?.dispose();
     subtitles.clear();
     vttSubtitles.clear();
     _toolbarAnimCtr?.dispose();

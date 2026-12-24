@@ -5,6 +5,7 @@ import 'package:PiliPlus/models/model_owner.dart';
 import 'package:PiliPlus/models/user/danmaku_rule_adapter.dart';
 import 'package:PiliPlus/models/user/info.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/accounts/account_adapter.dart';
 import 'package:PiliPlus/utils/accounts/account_type_adapter.dart';
 import 'package:PiliPlus/utils/accounts/cookie_jar_adapter.dart';
@@ -63,6 +64,12 @@ abstract final class GStorage {
         },
       ).then((res) => watchProgress = res),
     ]);
+
+    for (final account in Accounts.account.values) {
+      account
+        ..cookieJar.setBuvid3()
+        ..refreshTokenIfNeeded();
+    }
 
     if (Pref.saveReply) {
       reply = await Hive.openBox<Uint8List>(

@@ -15,174 +15,76 @@
  * along with PiliPlus.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import 'dart:math' as math;
+part of '../dynamic_sliver_app_bar.dart';
 
-import 'package:PiliPlus/common/widgets/dynamic_sliver_app_bar/sliver_persistent_header.dart';
-import 'package:PiliPlus/common/widgets/only_layout_widget.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/rendering.dart' hide LayoutCallback;
-import 'package:flutter/widgets.dart'
-    hide SliverPersistentHeader, SliverPersistentHeaderDelegate;
+typedef _LayoutCallback = void Function(double height);
 
-/// ref [SliverPersistentHeader]
-
-Rect? _trim(
-  Rect? original, {
-  double top = -double.infinity,
-  double right = double.infinity,
-  double bottom = double.infinity,
-  double left = -double.infinity,
-}) => original?.intersect(Rect.fromLTRB(left, top, right, bottom));
-
-abstract class RenderSliverPersistentHeader extends RenderSliver
-    with RenderObjectWithChildMixin<RenderBox>, RenderSliverHelpers {
-  RenderSliverPersistentHeader({RenderBox? child}) {
-    this.child = child;
-  }
-
-  SliverPersistentHeaderElement? element;
-
-  double get minExtent =>
-      (element!.widget as SliverPinnedHeader).delegate.minExtent;
-
-  bool _needsUpdateChild = true;
-
-  double get lastShrinkOffset => _lastShrinkOffset;
-  double _lastShrinkOffset = 0.0;
-
-  bool get lastOverlapsContent => _lastOverlapsContent;
-  bool _lastOverlapsContent = false;
-
-  @protected
-  void updateChild(
-    double shrinkOffset,
-    bool overlapsContent,
-    double? maxExtent,
-  ) {
-    assert(element != null);
-    element!.build(shrinkOffset, overlapsContent, maxExtent);
-  }
-
-  @override
-  void markNeedsLayout() {
-    _needsUpdateChild = true;
-    super.markNeedsLayout();
-  }
-
-  @protected
-  void updateChildIfNeeded(
-    double scrollOffset,
-    double? maxExtent, {
-    bool overlapsContent = false,
-  }) {
-    final double shrinkOffset = maxExtent == null
-        ? scrollOffset
-        : math.min(scrollOffset, maxExtent);
-    if (_needsUpdateChild ||
-        _lastShrinkOffset != shrinkOffset ||
-        _lastOverlapsContent != overlapsContent) {
-      invokeLayoutCallback<SliverConstraints>((SliverConstraints constraints) {
-        assert(constraints == this.constraints);
-        updateChild(shrinkOffset, overlapsContent, maxExtent);
-      });
-      _lastShrinkOffset = shrinkOffset;
-      _lastOverlapsContent = overlapsContent;
-      _needsUpdateChild = false;
-    }
-  }
-
-  @override
-  double childMainAxisPosition(covariant RenderObject child) =>
-      super.childMainAxisPosition(child);
-
-  @override
-  bool hitTestChildren(
-    SliverHitTestResult result, {
-    required double mainAxisPosition,
-    required double crossAxisPosition,
-  }) {
-    assert(geometry!.hitTestExtent > 0.0);
-    if (child != null) {
-      return hitTestBoxChild(
-        BoxHitTestResult.wrap(result),
-        child!,
-        mainAxisPosition: mainAxisPosition,
-        crossAxisPosition: crossAxisPosition,
-      );
-    }
-    return false;
-  }
-
-  @override
-  void applyPaintTransform(RenderObject child, Matrix4 transform) {
-    assert(child == this.child);
-    applyPaintTransformForBoxChild(child as RenderBox, transform);
-  }
-
-  void triggerRebuild() {
-    markNeedsLayout();
-  }
-}
-
-class SliverPinnedHeader extends RenderObjectWidget {
-  const SliverPinnedHeader({
-    super.key,
-    required this.delegate,
-    this.onPerformLayout,
+class _SliverPinnedHeader extends SliverPersistentHeaderRenderObjectWidget {
+  const _SliverPinnedHeader({
+    required super.delegate,
+    this.layoutCallback,
   });
 
-  final SliverPersistentHeaderDelegate delegate;
-  final LayoutCallback? onPerformLayout;
+  final _LayoutCallback? layoutCallback;
 
   @override
-  SliverPersistentHeaderElement createElement() =>
-      SliverPersistentHeaderElement(this);
-
-  @override
-  RenderSliverPinnedHeader createRenderObject(BuildContext context) {
-    return RenderSliverPinnedHeader(onPerformLayout: onPerformLayout);
+  _RenderSliverPinnedHeader createRenderObject(BuildContext context) {
+    return _RenderSliverPinnedHeader(layoutCallback: layoutCallback);
   }
 
   @override
   void updateRenderObject(
     BuildContext context,
-    RenderSliverPinnedHeader renderObject,
+    _RenderSliverPinnedHeader renderObject,
   ) {
-    renderObject.onPerformLayout = onPerformLayout;
+    renderObject.layoutCallback = layoutCallback;
   }
 }
 
-class RenderSliverPinnedHeader extends RenderSliverPersistentHeader {
-  RenderSliverPinnedHeader({
-    super.child,
-    this.onPerformLayout,
+class _RenderSliverPinnedHeader extends RenderSliverPersistentHeader
+    with RenderSliverPersistentHeaderForWidgetsMixin {
+  _RenderSliverPinnedHeader({
+    this.layoutCallback,
   });
 
-  LayoutCallback? onPerformLayout;
+  _LayoutCallback? layoutCallback;
 
-  ({double crossAxisExtent, double maxExtent})? _maxExtent;
-  double? get maxExtent => _maxExtent?.maxExtent;
+  Size? _childSize;
+  late Size _clipSize;
 
-  void _rawLayout() {
-    child!.layout(constraints.asBoxConstraints(), parentUsesSize: true);
-    _maxExtent = (
-      crossAxisExtent: constraints.crossAxisExtent,
-      maxExtent: child!.size.height,
-    );
-    onPerformLayout?.call(child!.size);
+  bool _needsUpdateChild = true;
+
+  @protected
+  void updateChildIfNeeded(
+    double scrollOffset, {
+    double? childExtent,
+    bool overlapsContent = false,
+  }) {
+    final double shrinkOffset = childExtent == null
+        ? scrollOffset
+        : math.min(scrollOffset, childExtent);
+    final needsUpdate =
+        _needsUpdateChild ||
+        lastShrinkOffset != shrinkOffset ||
+        lastOverlapsContent != overlapsContent;
+    if (needsUpdate) {
+      invokeLayoutCallback<SliverConstraints>((SliverConstraints constraints) {
+        assert(constraints == this.constraints);
+        updateChild(shrinkOffset, overlapsContent, childExtent: childExtent);
+      });
+      lastShrinkOffset = shrinkOffset;
+      lastOverlapsContent = overlapsContent;
+      _needsUpdateChild = false;
+    }
   }
 
-  void _layout() {
-    final double shrinkOffset = math.min(
-      constraints.scrollOffset,
-      _maxExtent!.maxExtent,
-    );
-    child!.layout(
-      constraints.asBoxConstraints(
-        maxExtent: math.max(minExtent, _maxExtent!.maxExtent - shrinkOffset),
-      ),
-      parentUsesSize: true,
-    );
+  void _layoutChild() {
+    final lastChildSize = _childSize;
+    child!.layout(constraints.asBoxConstraints(), parentUsesSize: true);
+    _childSize = Size(constraints.crossAxisExtent, child!.size.height);
+    if (lastChildSize?.height != _childSize!.height) {
+      layoutCallback?.call(_childSize!.height);
+    }
   }
 
   @override
@@ -190,57 +92,56 @@ class RenderSliverPinnedHeader extends RenderSliverPersistentHeader {
     final constraints = this.constraints;
     final bool overlapsContent = constraints.overlap > 0.0;
 
-    if (_maxExtent == null) {
+    if (_childSize == null) {
       updateChildIfNeeded(
         constraints.scrollOffset,
-        _maxExtent?.maxExtent,
         overlapsContent: overlapsContent,
       );
-      _rawLayout();
+      _layoutChild();
     } else {
-      if (_maxExtent!.crossAxisExtent == constraints.crossAxisExtent) {
+      if (_childSize!.width == constraints.crossAxisExtent) {
         updateChildIfNeeded(
           constraints.scrollOffset,
-          _maxExtent?.maxExtent,
+          childExtent: _childSize!.height,
           overlapsContent: overlapsContent,
         );
-        _layout();
+        _layoutChild();
       } else {
-        _needsUpdateChild = true;
+        final lastHeight = _childSize!.height;
+        _layoutChild();
+        _needsUpdateChild =
+            constraints.scrollOffset > 0 && lastHeight != _childSize!.height;
         updateChildIfNeeded(
           constraints.scrollOffset,
-          null,
+          childExtent: _childSize!.height,
           overlapsContent: overlapsContent,
         );
-        _rawLayout();
-        if (constraints.scrollOffset > 0.0) {
-          _needsUpdateChild = true;
-          updateChildIfNeeded(
-            constraints.scrollOffset,
-            _maxExtent?.maxExtent,
-            overlapsContent: overlapsContent,
-          );
-          _layout();
-        }
       }
     }
     final childExtent = child!.size.height;
-    final maxExtent = _maxExtent!.maxExtent;
     final double effectiveRemainingPaintExtent = math.max(
       0,
       constraints.remainingPaintExtent - constraints.overlap,
     );
     final double layoutExtent = clampDouble(
-      maxExtent - constraints.scrollOffset,
+      childExtent - constraints.scrollOffset,
       0.0,
       effectiveRemainingPaintExtent,
     );
+    final paintExtent = math.max(
+      minExtent,
+      math.min(
+        childExtent - math.min(childExtent, constraints.scrollOffset),
+        effectiveRemainingPaintExtent,
+      ),
+    );
+    _clipSize = Size(constraints.crossAxisExtent, paintExtent);
     geometry = SliverGeometry(
-      scrollExtent: maxExtent,
+      scrollExtent: childExtent,
       paintOrigin: constraints.overlap,
-      paintExtent: math.min(childExtent, effectiveRemainingPaintExtent),
+      paintExtent: paintExtent,
       layoutExtent: layoutExtent,
-      maxPaintExtent: maxExtent,
+      maxPaintExtent: childExtent,
       maxScrollObstructionExtent: minExtent,
       cacheExtent: layoutExtent > 0.0
           ? -constraints.cacheOrigin + layoutExtent
@@ -249,37 +150,21 @@ class RenderSliverPinnedHeader extends RenderSliverPersistentHeader {
     );
   }
 
+  void _onPaint(PaintingContext context, Offset offset) {
+    context.paintChild(child!, offset);
+  }
+
   @override
   void paint(PaintingContext context, Offset offset) {
-    if (child != null && geometry!.visible) {
-      context.paintChild(child!, offset);
-    }
+    layer = context.pushClipRect(
+      needsCompositing,
+      offset,
+      offset & _clipSize,
+      _onPaint,
+      oldLayer: layer as ClipRectLayer?,
+    );
   }
 
   @override
   double childMainAxisPosition(RenderBox child) => 0.0;
-
-  @override
-  void showOnScreen({
-    RenderObject? descendant,
-    Rect? rect,
-    Duration duration = Duration.zero,
-    Curve curve = Curves.ease,
-  }) {
-    final Rect? localBounds = descendant != null
-        ? MatrixUtils.transformRect(
-            descendant.getTransformTo(this),
-            rect ?? descendant.paintBounds,
-          )
-        : rect;
-
-    final Rect? newRect = _trim(localBounds, top: 0);
-
-    super.showOnScreen(
-      descendant: this,
-      rect: newRect,
-      duration: duration,
-      curve: curve,
-    );
-  }
 }

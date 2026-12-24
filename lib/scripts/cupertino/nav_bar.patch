@@ -1,0 +1,13 @@
+diff --git a/lib/src/nav_bar.dart b/lib/src/nav_bar.dart
+index 3280df9..f133be8 100644
+--- a/lib/src/nav_bar.dart
++++ b/lib/src/nav_bar.dart
+@@ -1513,7 +1513,7 @@ class _LargeTitleNavigationBarSliverDelegate extends SliverPersistentHeaderDeleg
+   OverScrollHeaderStretchConfiguration? stretchConfiguration;
+ 
+   @override
+-  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
++  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent, {double? childExtent}) {
+     final double largeTitleThreshold = maxExtent - minExtent - _kNavBarShowLargeTitleThreshold;
+     final bool showLargeTitle = shrinkOffset < largeTitleThreshold;
+ 

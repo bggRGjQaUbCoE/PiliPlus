@@ -1,0 +1,160 @@
+diff --git a/packages/flutter/lib/src/widgets/sliver_persistent_header.dart b/packages/flutter/lib/src/widgets/sliver_persistent_header.dart
+index 1c840e2bb14..c262cbc09fc 100644
+--- a/packages/flutter/lib/src/widgets/sliver_persistent_header.dart
++++ b/packages/flutter/lib/src/widgets/sliver_persistent_header.dart
+@@ -42,7 +42,7 @@ abstract class SliverPersistentHeaderDelegate {
+   /// otherwise, but that is not guaranteed. See [NestedScrollView] for an
+   /// example of a case where `overlapsContent`'s value can be unrelated to
+   /// `shrinkOffset`.
+-  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent);
++  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent, {double? childExtent});
+ 
+   /// The smallest size to allow the header to reach, when it shrinks at the
+   /// start of the viewport.
+@@ -247,6 +247,8 @@ class _FloatingHeaderState extends State<_FloatingHeader> {
+   Widget build(BuildContext context) => widget.child;
+ }
+ 
++typedef SliverPersistentHeaderElement = _SliverPersistentHeaderElement;
++
+ class _SliverPersistentHeaderElement extends RenderObjectElement {
+   _SliverPersistentHeaderElement(
+     _SliverPersistentHeaderRenderObjectWidget super.widget, {
+@@ -297,13 +299,14 @@ class _SliverPersistentHeaderElement extends RenderObjectElement {
+   void _updateChild(
+     SliverPersistentHeaderDelegate delegate,
+     double shrinkOffset,
+-    bool overlapsContent,
+-  ) {
+-    final Widget newWidget = delegate.build(this, shrinkOffset, overlapsContent);
++    bool overlapsContent, {
++    double? childExtent,
++  }) {
++    final Widget newWidget = delegate.build(this, shrinkOffset, overlapsContent, childExtent: childExtent);
+     child = updateChild(child, floating ? _FloatingHeader(child: newWidget) : newWidget, null);
+   }
+ 
+-  void _build(double shrinkOffset, bool overlapsContent) {
++  void build(double shrinkOffset, bool overlapsContent, {double? childExtent}) {
+     owner!.buildScope(this, () {
+       final sliverPersistentHeaderRenderObjectWidget =
+           widget as _SliverPersistentHeaderRenderObjectWidget;
+@@ -311,6 +314,7 @@ class _SliverPersistentHeaderElement extends RenderObjectElement {
+         sliverPersistentHeaderRenderObjectWidget.delegate,
+         shrinkOffset,
+         overlapsContent,
++        childExtent: childExtent,
+       );
+     });
+   }
+@@ -346,6 +350,8 @@ class _SliverPersistentHeaderElement extends RenderObjectElement {
+   }
+ }
+ 
++typedef SliverPersistentHeaderRenderObjectWidget = _SliverPersistentHeaderRenderObjectWidget;
++
+ abstract class _SliverPersistentHeaderRenderObjectWidget extends RenderObjectWidget {
+   const _SliverPersistentHeaderRenderObjectWidget({required this.delegate, this.floating = false});
+ 
+@@ -366,6 +372,8 @@ abstract class _SliverPersistentHeaderRenderObjectWidget extends RenderObjectWid
+   }
+ }
+ 
++typedef RenderSliverPersistentHeaderForWidgetsMixin = _RenderSliverPersistentHeaderForWidgetsMixin;
++
+ mixin _RenderSliverPersistentHeaderForWidgetsMixin on RenderSliverPersistentHeader {
+   _SliverPersistentHeaderElement? _element;
+ 
+@@ -378,9 +386,9 @@ mixin _RenderSliverPersistentHeaderForWidgetsMixin on RenderSliverPersistentHead
+       (_element!.widget as _SliverPersistentHeaderRenderObjectWidget).delegate.maxExtent;
+ 
+   @override
+-  void updateChild(double shrinkOffset, bool overlapsContent) {
++  void updateChild(double shrinkOffset, bool overlapsContent, {double? childExtent}) {
+     assert(_element != null);
+-    _element!._build(shrinkOffset, overlapsContent);
++    _element!.build(shrinkOffset, overlapsContent, childExtent: childExtent);
+   }
+ 
+   @protected
+diff --git a/packages/flutter/lib/src/cupertino/nav_bar.dart b/packages/flutter/lib/src/cupertino/nav_bar.dart
+index 793993d1ac0..261f2023c89 100644
+--- a/packages/flutter/lib/src/cupertino/nav_bar.dart
++++ b/packages/flutter/lib/src/cupertino/nav_bar.dart
+@@ -1475,7 +1475,7 @@ class _LargeTitleNavigationBarSliverDelegate extends SliverPersistentHeaderDeleg
+   OverScrollHeaderStretchConfiguration? stretchConfiguration;
+ 
+   @override
+-  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
++  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent, {double? childExtent}) {
+     final double largeTitleThreshold = maxExtent - minExtent - _kNavBarShowLargeTitleThreshold;
+     final bool showLargeTitle = shrinkOffset < largeTitleThreshold;
+ 
+diff --git a/packages/flutter/lib/src/material/app_bar.dart b/packages/flutter/lib/src/material/app_bar.dart
+index 5c948061c07..0d7772a66a1 100644
+--- a/packages/flutter/lib/src/material/app_bar.dart
++++ b/packages/flutter/lib/src/material/app_bar.dart
+@@ -1356,7 +1356,7 @@ class _SliverAppBarDelegate extends SliverPersistentHeaderDelegate {
+   final PersistentHeaderShowOnScreenConfiguration? showOnScreenConfiguration;
+ 
+   @override
+-  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
++  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent, {double? childExtent}) {
+     final double visibleMainHeight = maxExtent - shrinkOffset - topPadding;
+     final double extraToolbarHeight = math.max(
+       minExtent - _bottomHeight - topPadding - (toolbarHeight ?? kToolbarHeight),
+diff --git a/packages/flutter/lib/src/rendering/sliver_persistent_header.dart b/packages/flutter/lib/src/rendering/sliver_persistent_header.dart
+index e20d1f0e1b1..04b8a3f88a6 100644
+--- a/packages/flutter/lib/src/rendering/sliver_persistent_header.dart
++++ b/packages/flutter/lib/src/rendering/sliver_persistent_header.dart
+@@ -156,15 +156,13 @@ abstract class RenderSliverPersistentHeader extends RenderSliver
+     };
+   }
+ 
+-  bool _needsUpdateChild = true;
++  bool needsUpdateChild = true;
+ 
+   /// The most recent `shrinkOffset` passed to [updateChild].
+-  double get lastShrinkOffset => _lastShrinkOffset;
+-  double _lastShrinkOffset = 0.0;
++  double lastShrinkOffset = 0.0;
+ 
+   /// The most recent `overlapsContent` passed to [updateChild].
+-  bool get lastOverlapsContent => _lastOverlapsContent;
+-  bool _lastOverlapsContent = false;
++  bool lastOverlapsContent = false;
+ 
+   /// Defines the parameters used to execute an [AsyncCallback] when a
+   /// stretching header over-scrolls.
+@@ -204,7 +202,7 @@ abstract class RenderSliverPersistentHeader extends RenderSliver
+   void markNeedsLayout() {
+     // This is automatically called whenever the child's intrinsic dimensions
+     // change, at which point we should remeasure them during the next layout.
+-    _needsUpdateChild = true;
++    needsUpdateChild = true;
+     super.markNeedsLayout();
+   }
+ 
+@@ -219,16 +217,16 @@ abstract class RenderSliverPersistentHeader extends RenderSliver
+   @protected
+   void layoutChild(double scrollOffset, double maxExtent, {bool overlapsContent = false}) {
+     final double shrinkOffset = math.min(scrollOffset, maxExtent);
+-    if (_needsUpdateChild ||
+-        _lastShrinkOffset != shrinkOffset ||
+-        _lastOverlapsContent != overlapsContent) {
++    if (needsUpdateChild ||
++        lastShrinkOffset != shrinkOffset ||
++        lastOverlapsContent != overlapsContent) {
+       invokeLayoutCallback<SliverConstraints>((SliverConstraints constraints) {
+         assert(constraints == this.constraints);
+         updateChild(shrinkOffset, overlapsContent);
+       });
+-      _lastShrinkOffset = shrinkOffset;
+-      _lastOverlapsContent = overlapsContent;
+-      _needsUpdateChild = false;
++      lastShrinkOffset = shrinkOffset;
++      lastOverlapsContent = overlapsContent;
++      needsUpdateChild = false;
+     }
+     assert(() {
+       if (minExtent <= maxExtent) {

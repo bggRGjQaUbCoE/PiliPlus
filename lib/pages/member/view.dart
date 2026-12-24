@@ -95,15 +95,18 @@ class _MemberPageState extends State<MemberPage> {
     super.dispose();
   }
 
-  List<Widget> _headerSliverBuilder(
-    BuildContext context,
-    bool innerBoxIsScrolled,
-    SpaceData? response,
-  ) {
+  double? _appBarHeight;
+  void _layoutCallback(double height, double topPadding) {
+    _appBarHeight = height;
+  }
+
+  List<Widget> _headerSliverBuilder(SpaceData? response) {
     if (response != null) {
       return [
         DynamicSliverAppBar.medium(
           actions: _actions(),
+          maxExtent: _appBarHeight,
+          layoutCallback: _layoutCallback,
           title: Text(_userController.username ?? ''),
           flexibleSpace: Obx(
             () => UserInfoCard(
@@ -156,8 +159,7 @@ class _MemberPageState extends State<MemberPage> {
             controller: _userController.scrollController,
             scrollBehavior: const NoOverscrollIndicator(),
             pinnedHeaderSliverHeightBuilder: _pinnedHeaderSliverHeightBuilder,
-            headerSliverBuilder: (context, innerBoxIsScrolled) =>
-                _headerSliverBuilder(context, innerBoxIsScrolled, response),
+            headerSliverBuilder: (_, _) => _headerSliverBuilder(response),
             body: _userController.tab2?.isNotEmpty == true
                 ? ViewSafeArea.horizontal(
                     child: Column(

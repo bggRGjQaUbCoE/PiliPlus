@@ -773,10 +773,10 @@ packages:
     dependency: "direct main"
     description:
       name: flutter_staggered_grid_view
-      sha256: "9219198957fe1d9634771b43b32d66f716b6d40d7a9cac303a49199cdfb0a4ba"
+      sha256: da4d1c9dab0324a10d08f1f27d37b0cee5930fa456aa98a2e033d890e6e2e80c
       url: "https://pub.dev"
     source: hosted
-    version: "0.8.0"
+    version: "0.9.0"
   flutter_svg:
     dependency: "direct main"
     description:
@@ -841,10 +841,10 @@ packages:
     dependency: "direct main"
     description:
       name: hive_ce
-      sha256: "819e229ef6136ddd34709072b8d69a67613e81bee0c0cd4c48ef30804cad805a"
+      sha256: "3e46dcd719c13183336687bbe608b3008cff49056538ec7724cdcdbd74fd3176"
       url: "https://pub.dev"
     source: hosted
-    version: "2.26.2"
+    version: "2.26.4"
   hooks:
     dependency: transitive
     description:

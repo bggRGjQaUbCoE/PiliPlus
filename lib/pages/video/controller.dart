@@ -199,14 +199,17 @@ class VideoDetailController extends GetxController
   late final RxBool isVertical;
   late final RxDouble scrollRatio = 0.0.obs;
 
+  late double videoHeight;
   late double minVideoHeight;
   late double maxVideoHeight;
   late double lastPinnedHeight = maxVideoHeight;
 
   void onSetVideoConstraints(
+    double videoHeight,
     double minVideoHeight,
     double maxVideoHeight,
   ) {
+    this.videoHeight = videoHeight;
     this.minVideoHeight = minVideoHeight;
     this.maxVideoHeight = maxVideoHeight;
   }

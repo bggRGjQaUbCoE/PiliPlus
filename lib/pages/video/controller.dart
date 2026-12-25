@@ -55,7 +55,6 @@ import 'package:PiliPlus/services/download/download_service.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/connectivity_utils.dart';
 import 'package:PiliPlus/utils/extension/nested_scroll_ext.dart';
-import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/path_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -196,20 +195,18 @@ class VideoDetailController extends GetxController
       _nestedScrollController ??= ScrollController();
 
   late double ratio;
+  late bool verticalLayout;
   late final RxBool isVertical;
   late final RxDouble scrollRatio = 0.0.obs;
 
   late double minVideoHeight;
   late double maxVideoHeight;
-  late double videoHeight;
   late double lastPinnedHeight = maxVideoHeight;
 
   void onSetVideoConstraints(
-    double videoHeight,
     double minVideoHeight,
     double maxVideoHeight,
   ) {
-    this.videoHeight = videoHeight;
     this.minVideoHeight = minVideoHeight;
     this.maxVideoHeight = maxVideoHeight;
   }
@@ -261,55 +258,24 @@ class VideoDetailController extends GetxController
       final layoutInfo = Dimension.calcLayoutInfo(width, height);
       final newRatio = layoutInfo.ratio;
       final newIsVertical = layoutInfo.isVertical;
+      verticalLayout = layoutInfo.verticalLayout;
+      final needsRefresh = ratio != newRatio;
+      ratio = newRatio;
+
       if (_nestedScrollController?.hasClients != true) {
-        videoHeight = newIsVertical ? maxVideoHeight : minVideoHeight;
         if (isVertical.rawValue != newIsVertical) {
           isVertical.value = newIsVertical;
           _needRefreshOnDimensionChanged(newIsVertical);
         }
         return;
       }
-      final needsRefresh = ratio != newRatio;
-      ratio = newRatio;
       if (isVertical.rawValue != newIsVertical) {
         isVertical.value = newIsVertical;
-        final newVideoHeight = newIsVertical ? maxVideoHeight : minVideoHeight;
-        if (videoHeight != newVideoHeight) {
-          if (newVideoHeight > videoHeight) {
-            // current minVideoHeight
-            videoHeight = maxVideoHeight;
-            if (_needRefreshOnDimensionChanged(newIsVertical)) {
-              _refreshPage();
-            }
-          } else {
-            // current maxVideoHeight
-            final currentHeight =
-                (maxVideoHeight - nestedScrollController.offset).toPrecision(2);
-            double minVideoHeightPrecise = minVideoHeight.toPrecision(2);
-            if (currentHeight == minVideoHeightPrecise) {
-              videoHeight = minVideoHeight;
-              if (_needRefreshOnDimensionChanged(newIsVertical)) {
-                _refreshPage();
-              }
-            } else if (currentHeight < minVideoHeightPrecise) {
-              // expand
-              videoHeight = minVideoHeight;
-              if (_needRefreshOnDimensionChanged(newIsVertical)) {
-                _refreshPage();
-              }
-            } else {
-              // collapse
-              videoHeight = minVideoHeight;
-              if (_needRefreshOnDimensionChanged(newIsVertical)) {
-                _refreshPage();
-              }
-            }
-          }
-        }
-      } else {
-        if (needsRefresh) {
+        if (_needRefreshOnDimensionChanged(newIsVertical) || needsRefresh) {
           _refreshPage();
         }
+      } else if (needsRefresh) {
+        _refreshPage();
       }
     } catch (_) {}
   }
@@ -403,6 +369,7 @@ class VideoDetailController extends GetxController
     final layoutInfo = dimension?.layoutInfo ?? Dimension.kVideoLayoutInfo;
     ratio = layoutInfo.ratio;
     isVertical = RxBool(layoutInfo.isVertical);
+    verticalLayout = layoutInfo.verticalLayout;
 
     sourceType = args['sourceType'] ?? SourceType.normal;
     isFileSource = sourceType == SourceType.file;

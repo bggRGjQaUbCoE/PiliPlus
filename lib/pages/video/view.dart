@@ -509,7 +509,9 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       VideoHeader(
         padding: padding,
         ratio: videoDetailController.ratio,
-        isVertical: videoDetailController.isVertical.value,
+        isVertical:
+            videoDetailController.isVertical.value ||
+            videoDetailController.verticalLayout,
         isFullScreen: isFullScreen || !isPortrait || isPipMode,
         callback: videoDetailController.onSetVideoConstraints,
         child: videoPlayer(),

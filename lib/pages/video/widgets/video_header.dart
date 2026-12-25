@@ -29,7 +29,6 @@ import 'package:piliplus_share/video_box_constraints.dart';
 const _kMinExtent = kToolbarHeight;
 
 typedef VideoHeaderCallback = void Function(
-  double videoHeight,
   double minVideoHeight,
   double maxVideoHeight,
 );
@@ -146,7 +145,7 @@ class _RenderVideoHeader extends RenderSliverSingleBoxAdapter {
 
   void _initVideoHeight() {
     _videoHeight = isVertical ? _maxVideoHeight : _minVideoHeight;
-    _callback(_videoHeight, _minVideoHeight, _maxVideoHeight);
+    _callback(_minVideoHeight, _maxVideoHeight);
   }
 
   @override

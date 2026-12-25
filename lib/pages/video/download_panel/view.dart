@@ -6,8 +6,6 @@ import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/stat/stat.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
-import 'package:PiliPlus/models/common/badge_type.dart';
-import 'package:PiliPlus/models/common/stat_type.dart';
 import 'package:PiliPlus/models/common/video/base_quality.dart';
 import 'package:PiliPlus/models_new/pgc/pgc_info_model/episode.dart' as pgc;
 import 'package:PiliPlus/models_new/pgc/pgc_info_model/result.dart';
@@ -21,6 +19,7 @@ import 'package:PiliPlus/pages/video/introduction/ugc/widgets/page.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
+import 'package:PiliPlus/utils/extension/context_ext.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -263,42 +262,50 @@ class _DownloadPanelState extends State<DownloadPanel> {
                 listController: _listController,
                 itemBuilder: (context, index) {
                   final episode = episodes[index];
+                  final isCurr = index == widget.index;
                   final hasParts =
                       episode is ugc.EpisodeItem && episode.pages!.length > 1;
-                  Widget child = _buildItem(
-                    index: index,
-                    hasParts: hasParts,
-                    episode: episode,
-                    isCurrentIndex: index == widget.index,
-                  );
-                  if (hasParts) {
-                    return Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        child,
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 5,
-                          ),
-                          child: PagePanel(
-                            parts: episode.pages,
-                            cover: episode.arc?.pic,
-                            ugcIntroController: widget.ugcIntroController!,
-                            bvid: episode.bvid ?? IdUtils.av2bv(episode.aid!),
-                            cidSet: cidSet,
-                            onDownload: (part) => _onDownload(
-                              indexInSeason: index,
-                              episode: part,
-                              parent: episode,
+                  return Builder(
+                    builder: (context) {
+                      Widget child = _buildItem(
+                        context,
+                        index: index,
+                        hasParts: hasParts,
+                        episode: episode,
+                        isCurrentIndex: isCurr,
+                      );
+                      if (hasParts) {
+                        return Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            child,
+                            Padding(
+                              padding: const .symmetric(
+                                horizontal: 12,
+                                vertical: 5,
+                              ),
+                              child: PagePanel(
+                                isCurr: isCurr,
+                                parts: episode.pages,
+                                cover: episode.arc?.pic,
+                                ugcIntroController: widget.ugcIntroController!,
+                                bvid:
+                                    episode.bvid ?? IdUtils.av2bv(episode.aid!),
+                                cidSet: cidSet,
+                                onDownload: (part) => _onDownload(
+                                  indexInSeason: index,
+                                  episode: part,
+                                  parent: episode,
+                                ),
+                              ),
                             ),
-                          ),
-                        ),
-                      ],
-                    );
-                  }
-                  return child;
+                          ],
+                        );
+                      }
+                      return child;
+                    },
+                  );
                 },
               ),
             ),
@@ -312,7 +319,6 @@ class _DownloadPanelState extends State<DownloadPanel> {
   bool _onDownload({
     required int indexInSeason,
     required ugc.BaseEpisodeItem episode,
-    bool isFromList = false,
     bool isDownloadAll = false,
     ugc.EpisodeItem? parent,
   }) {
@@ -333,9 +339,6 @@ class _DownloadPanelState extends State<DownloadPanel> {
     if (episode is ugc.EpisodeItem) {
       final pages = episode.pages!;
       if (pages.length > 1) {
-        if (isFromList && kDebugMode) {
-          SmartDialog.showToast('hasParts');
-        }
         if (isDownloadAll) {
           for (int i = 0; i < pages.length; i++) {
             _onDownload(
@@ -394,7 +397,8 @@ class _DownloadPanelState extends State<DownloadPanel> {
     return false;
   }
 
-  Widget _buildItem({
+  Widget _buildItem(
+    BuildContext parentContext, {
     required int index,
     required bool hasParts,
     required bool isCurrentIndex,
@@ -454,146 +458,150 @@ class _DownloadPanelState extends State<DownloadPanel> {
     late final primary = colorScheme.primary;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
+      padding: const .only(bottom: 2),
       child: SizedBox(
         height: 110,
-        child: Builder(
-          builder: (context) {
-            return Material(
-              type: MaterialType.transparency,
-              child: InkWell(
-                onTap: () {
-                  if (_onDownload(
-                    indexInSeason: index,
-                    episode: episode,
-                    isFromList: true,
-                  )) {
-                    (context as Element).markNeedsBuild();
-                  }
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: Style.safeSpace,
-                    vertical: 5,
-                  ),
-                  child: Row(
-                    spacing: 10,
-                    children: [
-                      if (cover?.isNotEmpty == true)
-                        Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            NetworkImgLayer(
-                              src: cover,
-                              width: 160,
-                              height: 100,
-                              isCacheWidth: isCacheWidth ?? true,
-                            ),
-                            if (duration != null && duration > 0)
-                              PBadge(
-                                text: DurationUtils.formatDuration(duration),
-                                right: 6.0,
-                                bottom: 6.0,
-                                type: PBadgeType.gray,
-                              ),
-                            if (isCharging == true)
-                              const PBadge(
-                                text: '充电专属',
-                                top: 6,
-                                right: 6,
-                                type: PBadgeType.error,
-                              )
-                            else if (episode.badge != null)
-                              PBadge(
-                                text: episode.badge,
-                                top: 6,
-                                right: 6,
-                                type: episode.badgeType,
-                              ),
-                          ],
-                        )
-                      else if (isCurrentIndex)
-                        Image.asset(
-                          Assets.livingStatic,
-                          color: primary,
-                          height: 12,
-                          cacheHeight: 12.cacheSize(context),
-                          semanticLabel: '正在播放：',
+        child: Material(
+          type: .transparency,
+          child: InkWell(
+            onTap: () async {
+              bool isDownloadAll = false;
+              if (episode is ugc.EpisodeItem) {
+                if (episode.pages!.length > 1) {
+                  isDownloadAll = await showConfirmDialog(
+                    context: parentContext,
+                    title: const Text('确定缓存全部分 P？'),
+                  );
+                }
+              }
+              if (!parentContext.mounted) return;
+              if (_onDownload(
+                indexInSeason: index,
+                episode: episode,
+                isDownloadAll: isDownloadAll,
+              )) {
+                parentContext.refresh();
+              }
+            },
+            child: Padding(
+              padding: const .symmetric(
+                horizontal: Style.safeSpace,
+                vertical: 5,
+              ),
+              child: Row(
+                spacing: 10,
+                children: [
+                  if (cover?.isNotEmpty == true)
+                    Stack(
+                      clipBehavior: .none,
+                      children: [
+                        NetworkImgLayer(
+                          src: cover,
+                          width: 160,
+                          height: 100,
+                          isCacheWidth: isCacheWidth ?? true,
                         ),
-                      Expanded(
-                        child: Stack(
-                          clipBehavior: Clip.none,
+                        if (duration != null && duration > 0)
+                          PBadge(
+                            text: DurationUtils.formatDuration(duration),
+                            right: 6.0,
+                            bottom: 6.0,
+                            type: .gray,
+                          ),
+                        if (isCharging == true)
+                          const PBadge(
+                            text: '充电专属',
+                            top: 6,
+                            right: 6,
+                            type: .error,
+                          )
+                        else if (episode.badge != null)
+                          PBadge(
+                            text: episode.badge,
+                            top: 6,
+                            right: 6,
+                            type: episode.badgeType,
+                          ),
+                      ],
+                    )
+                  else if (isCurrentIndex)
+                    Image.asset(
+                      Assets.livingStatic,
+                      color: primary,
+                      height: 12,
+                      cacheHeight: 12.cacheSize(context),
+                      semanticLabel: '正在播放：',
+                    ),
+                  Expanded(
+                    child: Stack(
+                      clipBehavior: .none,
+                      children: [
+                        Column(
+                          mainAxisSize: .min,
+                          crossAxisAlignment: .start,
                           children: [
-                            Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                            Expanded(
+                              child: Text(
+                                title,
+                                textAlign: .start,
+                                style: TextStyle(
+                                  height: 1.42,
+                                  letterSpacing: 0.3,
+                                  fontWeight: isCurrentIndex ? .bold : null,
+                                  color: isCurrentIndex ? primary : null,
+                                ),
+                                maxLines: 2,
+                                overflow: .ellipsis,
+                              ),
+                            ),
+                            if (pubdate != null)
+                              Text(
+                                DateFormatUtils.format(pubdate),
+                                maxLines: 1,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  height: 1,
+                                  color: colorScheme.outline,
+                                  overflow: .clip,
+                                ),
+                              ),
+                            const SizedBox(height: 2),
+                            Row(
+                              spacing: 8,
                               children: [
-                                Expanded(
-                                  child: Text(
-                                    title,
-                                    textAlign: TextAlign.start,
-                                    style: TextStyle(
-                                      height: 1.42,
-                                      letterSpacing: 0.3,
-                                      fontWeight: isCurrentIndex
-                                          ? FontWeight.bold
-                                          : null,
-                                      color: isCurrentIndex ? primary : null,
-                                    ),
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
+                                if (view != null)
+                                  StatWidget(
+                                    value: view,
+                                    type: .play,
                                   ),
-                                ),
-                                if (pubdate != null)
-                                  Text(
-                                    DateFormatUtils.format(pubdate),
-                                    maxLines: 1,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      height: 1,
-                                      color: colorScheme.outline,
-                                      overflow: TextOverflow.clip,
-                                    ),
+                                if (danmaku != null)
+                                  StatWidget(
+                                    value: danmaku,
+                                    type: .danmaku,
                                   ),
-                                const SizedBox(height: 2),
-                                Row(
-                                  spacing: 8,
-                                  children: [
-                                    if (view != null)
-                                      StatWidget(
-                                        value: view,
-                                        type: StatType.play,
-                                      ),
-                                    if (danmaku != null)
-                                      StatWidget(
-                                        value: danmaku,
-                                        type: StatType.danmaku,
-                                      ),
-                                  ],
-                                ),
                               ],
                             ),
-                            if (!hasParts && cidSet.contains(cid))
-                              Positioned(
-                                bottom: 0,
-                                right: 0,
-                                child: Icon(
-                                  size: 13,
-                                  color: colorScheme.secondary.withValues(
-                                    alpha: 0.8,
-                                  ),
-                                  FontAwesomeIcons.circleDown,
-                                ),
-                              ),
                           ],
                         ),
-                      ),
-                    ],
+                        if (!hasParts && cidSet.contains(cid))
+                          Positioned(
+                            bottom: 0,
+                            right: 0,
+                            child: Icon(
+                              size: 13,
+                              color: colorScheme.secondary.withValues(
+                                alpha: 0.8,
+                              ),
+                              FontAwesomeIcons.circleDown,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
+                ],
               ),
-            );
-          },
+            ),
+          ),
         ),
       ),
     );

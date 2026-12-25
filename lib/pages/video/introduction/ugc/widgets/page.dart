@@ -262,7 +262,7 @@ class _PagePanelState extends State<PagePanel> {
                     strutStyle: const .new(height: 1.1, fontSize: 13),
                     TextSpan(
                       children: [
-                        if (isCurr)
+                        if (isCurr && _isCurr)
                           WidgetSpan(
                             alignment: .middle,
                             child: Padding(
@@ -279,12 +279,15 @@ class _PagePanelState extends State<PagePanel> {
                         else if (widget.cidSet?.contains(item.cid) ?? false)
                           WidgetSpan(
                             alignment: .middle,
-                            child: Icon(
-                              size: 13,
-                              color: colorScheme.secondary.withValues(
-                                alpha: .8,
+                            child: Padding(
+                              padding: const .only(right: 6),
+                              child: Icon(
+                                size: 13,
+                                color: colorScheme.secondary.withValues(
+                                  alpha: .8,
+                                ),
+                                FontAwesomeIcons.circleDown,
                               ),
-                              FontAwesomeIcons.circleDown,
                             ),
                           ),
                         TextSpan(text: item.part),

@@ -212,6 +212,10 @@ class DetailItem extends StatelessWidget {
             return;
           }
           if (entry.isCompleted) {
+            if (entry.audioOnly) {
+              entry.toAudioPage();
+              return;
+            }
             await PageUtils.toVideoPage(
               aid: entry.avid,
               cid: cid!,

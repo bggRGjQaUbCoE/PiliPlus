@@ -31,6 +31,7 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:get/get.dart';
+import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
 
@@ -67,6 +68,7 @@ class _DownloadPanelState extends State<DownloadPanel> {
   final ListController _listController = ListController();
 
   late final cidSet = widget.cidSet;
+  bool _audioOnly = false;
   VideoQuality _quality = VideoQuality.fromCode(Pref.defaultVideoQa);
   AudioQuality _audioQuality = AudioQuality.fromCode(Pref.defaultAudioQa);
 
@@ -120,9 +122,8 @@ class _DownloadPanelState extends State<DownloadPanel> {
         children: [
           Expanded(
             child: Row(
-              spacing: 12,
               children: [
-                Text('画质', style: textStyle),
+                Text('画质 ', style: textStyle),
                 Builder(
                   builder: (context) => PopupMenuButton<VideoQuality>(
                     initialValue: _quality,
@@ -132,16 +133,13 @@ class _DownloadPanelState extends State<DownloadPanel> {
                     },
                     itemBuilder: (context) => VideoQuality.values
                         .map(
-                          (e) => PopupMenuItem(
-                            value: e,
-                            child: Text(e.desc),
-                          ),
+                          (e) => PopupMenuItem(value: e, child: Text(e.desc)),
                         )
                         .toList(),
-                    child: _buildPopupMenuChild(_quality.desc),
+                    child: _buildPopupMenuChild(_quality.shortDesc),
                   ),
                 ),
-                Text('音质', style: textStyle),
+                Text('  音质 ', style: textStyle),
                 Builder(
                   builder: (context) => PopupMenuButton<AudioQuality>(
                     initialValue: _audioQuality,
@@ -151,16 +149,30 @@ class _DownloadPanelState extends State<DownloadPanel> {
                     },
                     itemBuilder: (context) => AudioQuality.values
                         .map(
-                          (e) => PopupMenuItem(
-                            value: e,
-                            child: Text(e.desc),
-                          ),
+                          (e) => PopupMenuItem(value: e, child: Text(e.desc)),
                         )
                         .toList(),
-                    child: _buildPopupMenuChild(_audioQuality.desc),
+                    child: _buildPopupMenuChild(_audioQuality.shortDesc),
                   ),
                 ),
               ],
+            ),
+          ),
+          Builder(
+            builder: (context) => iconButton(
+              size: 34,
+              iconSize: 20,
+              tooltip: '只缓存音频',
+              onPressed: () {
+                _audioOnly = !_audioOnly;
+                (context as Element).markNeedsBuild();
+              },
+              icon: Icon(
+                _audioOnly ? MdiIcons.musicCircle : MdiIcons.musicCircleOutline,
+                color: _audioOnly
+                    ? colorScheme.onSurfaceVariant
+                    : colorScheme.outline,
+              ),
             ),
           ),
           Builder(
@@ -348,6 +360,7 @@ class _DownloadPanelState extends State<DownloadPanel> {
             videoQuality: _quality,
             audioQuality: _audioQuality,
             seasonInfo: widget.videoDetail?.seasonInfo(indexInSeason),
+            audioOnly: _audioOnly,
           );
           break;
         case ugc.EpisodeItem episode:
@@ -358,6 +371,7 @@ class _DownloadPanelState extends State<DownloadPanel> {
             videoQuality: _quality,
             audioQuality: _audioQuality,
             seasonInfo: widget.videoDetail?.seasonInfo(indexInSeason),
+            audioOnly: _audioOnly,
           );
           break;
         case pgc.EpisodeItem episode:
@@ -367,6 +381,7 @@ class _DownloadPanelState extends State<DownloadPanel> {
             episode: episode,
             quality: _quality,
             audioQuality: _audioQuality,
+            audioOnly: _audioOnly,
           );
           break;
       }

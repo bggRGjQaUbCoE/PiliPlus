@@ -734,16 +734,8 @@ class VideoDetailController extends GetxController
     seek ??= getFirstSegment();
     await plPlayerController.setDataSource(
       isFileSource
-          ? FileSource(
-              dir: entry.entryDirPath,
-              typeTag: entry.typeTag!,
-              isMp4: entry.mediaType == 1,
-              hasDashAudio: entry.hasDashAudio,
-            )
-          : NetworkSource(
-              videoSource: videoUrl!,
-              audioSource: audioUrl,
-            ),
+          ? FileSource.fromEntry(entry)
+          : NetworkSource(videoSource: videoUrl!, audioSource: audioUrl),
       seekTo: seek,
       duration: data.timeLength == null
           ? null

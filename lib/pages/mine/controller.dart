@@ -83,6 +83,11 @@ class MineController extends GetxController with AccountMixin {
         }
       },
     ),
+    (
+      icon: MdiIcons.chartLine,
+      title: '创作中心',
+      onTap: openCreatorCenter,
+    ),
   ];
 
   late final Set<MineTabType> mineTabs;
@@ -286,6 +291,16 @@ class MineController extends GetxController with AccountMixin {
     late final mid = userInfo.value.mid;
     if (isLogin && mid != null) {
       Get.toNamed('/$name?mid=$mid');
+    }
+  }
+
+  /// 进入创作中心；未登录先提示并跳转登录页。
+  void openCreatorCenter() {
+    if (isLogin || Accounts.main.isLogin) {
+      Get.toNamed('/creatorCenter');
+    } else {
+      SmartDialog.showToast('请先登录');
+      Get.toNamed('/loginPage');
     }
   }
 

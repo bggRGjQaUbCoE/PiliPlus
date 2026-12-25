@@ -41,6 +41,7 @@ class VideoHeader extends SingleChildRenderObjectWidget {
     required this.isFullScreen,
     required this.padding,
     required this.callback,
+    required this.controller,
     required super.child,
   });
 
@@ -49,6 +50,7 @@ class VideoHeader extends SingleChildRenderObjectWidget {
   final bool isFullScreen;
   final EdgeInsets padding;
   final VideoHeaderCallback callback;
+  final ScrollController controller;
 
   @override
   RenderObject createRenderObject(BuildContext context) {
@@ -58,6 +60,7 @@ class VideoHeader extends SingleChildRenderObjectWidget {
       isFullScreen: isFullScreen,
       padding: padding,
       callback: callback,
+      controller: controller,
     );
   }
 
@@ -81,9 +84,11 @@ class _RenderVideoHeader extends RenderSliverSingleBoxAdapter {
     required this._isFullScreen,
     required this.padding,
     required this._callback,
+    required this._controller,
   });
 
   final VideoHeaderCallback _callback;
+  final ScrollController _controller;
 
   EdgeInsets padding;
 
@@ -97,10 +102,17 @@ class _RenderVideoHeader extends RenderSliverSingleBoxAdapter {
     markNeedsLayout();
   }
 
+  double _lastOffset = 0.0;
+
   bool _isFullScreen;
   bool get isFullScreen => _isFullScreen;
   set isFullScreen(bool value) {
     if (_isFullScreen == value) return;
+    if (value) {
+      _lastOffset = constraints.scrollOffset;
+    } else {
+      _controller.positions.single.correctPixels(_lastOffset);
+    }
     _isFullScreen = value;
     markNeedsLayout();
   }

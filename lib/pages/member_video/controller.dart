@@ -219,16 +219,13 @@ class MemberVideoCtr
                   (isVideo ? order == .click : sort == .asc)
               ? !desc
               : desc;
-          bool isVertical = false;
-          if (element.uri case final uri?) {
-            isVertical = uri.isVerticalFromUri;
-          }
+          final dimension = element.uri?.dimension;
           PageUtils.toVideoPage(
             bvid: element.bvid,
             cid: element.cid!,
             cover: element.cover,
             title: element.title,
-            isVertical: isVertical,
+            dimension: dimension,
             extraArguments: {
               'sourceType': SourceType.archive,
               'mediaId': seasonId ?? seriesId ?? mid,

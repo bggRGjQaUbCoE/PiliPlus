@@ -4,6 +4,7 @@ import 'package:PiliPlus/models/common/video/video_type.dart';
 import 'package:PiliPlus/models/video/play/url.dart' show Volume;
 import 'package:PiliPlus/models_new/download/download_info.dart';
 import 'package:PiliPlus/models_new/sponsor_block/segment_item.dart';
+import 'package:PiliPlus/models_new/video/video_detail/dimension.dart';
 import 'package:PiliPlus/models_new/video/video_play_info/subtitle.dart';
 import 'package:PiliPlus/models_new/video/video_play_info/view_point.dart';
 import 'package:PiliPlus/pages/audio/view.dart';
@@ -129,7 +130,7 @@ class BiliDownloadEntryInfo with MultiSelectData {
       epId: ep?.episodeId,
       title: title,
       cover: cover,
-      isVertical: pageData?.isVertical ?? false,
+      dimension: pageData?.dimension,
     );
   }
 
@@ -396,7 +397,8 @@ class PageInfo {
 
   bool get isCacheWidth => width <= height;
 
-  bool get isVertical => rotate == 1 ? width > height : height > width;
+  Dimension get dimension =>
+      Dimension(rotate: rotate == 1, width: width, height: height);
 
   PageInfo({
     required this.cid,

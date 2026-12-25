@@ -30,6 +30,7 @@ import 'package:PiliPlus/models_new/download/bili_download_entry_info.dart';
 import 'package:PiliPlus/models_new/media_list/media_list.dart';
 import 'package:PiliPlus/models_new/pgc/pgc_info_model/result.dart';
 import 'package:PiliPlus/models_new/video/video_detail/data.dart';
+import 'package:PiliPlus/models_new/video/video_detail/dimension.dart';
 import 'package:PiliPlus/models_new/video/video_detail/episode.dart' as ugc;
 import 'package:PiliPlus/models_new/video/video_pbp/data.dart';
 import 'package:PiliPlus/models_new/video/video_play_info/subtitle.dart';
@@ -194,6 +195,7 @@ class VideoDetailController extends GetxController
   ScrollController get nestedScrollController =>
       _nestedScrollController ??= ScrollController();
 
+  late double ratio;
   late final RxBool isVertical;
   late final RxDouble scrollRatio = 0.0.obs;
 
@@ -244,10 +246,10 @@ class VideoDetailController extends GetxController
           final part = ugcIntroCtr.videoDetail.value.pages?.firstWhereOrNull(
             (e) => e.cid == cid,
           );
-          if (part != null) {
+          if (part != null && part.dimension != null) {
             final dimension = part.dimension!;
-            width = dimension.width!;
-            height = dimension.height!;
+            width = dimension.width;
+            height = dimension.height;
           } else {
             return;
           }
@@ -255,7 +257,10 @@ class VideoDetailController extends GetxController
           return;
         }
       }
-      final newIsVertical = height > width;
+
+      final layoutInfo = Dimension.calcLayoutInfo(width, height);
+      final newRatio = layoutInfo.ratio;
+      final newIsVertical = layoutInfo.isVertical;
       if (_nestedScrollController?.hasClients != true) {
         videoHeight = newIsVertical ? maxVideoHeight : minVideoHeight;
         if (isVertical.rawValue != newIsVertical) {
@@ -264,6 +269,8 @@ class VideoDetailController extends GetxController
         }
         return;
       }
+      final needsRefresh = ratio != newRatio;
+      ratio = newRatio;
       if (isVertical.rawValue != newIsVertical) {
         isVertical.value = newIsVertical;
         final newVideoHeight = newIsVertical ? maxVideoHeight : minVideoHeight;
@@ -298,6 +305,10 @@ class VideoDetailController extends GetxController
               }
             }
           }
+        }
+      } else {
+        if (needsRefresh) {
+          _refreshPage();
         }
       }
     } catch (_) {}
@@ -387,7 +398,11 @@ class VideoDetailController extends GetxController
     pgcType = args['pgcType'];
     heroTag = args['heroTag'];
     cover = RxString(args['cover'] ?? '');
-    isVertical = RxBool(args['isVertical'] ?? false);
+
+    final Dimension? dimension = args['dimension'];
+    final layoutInfo = dimension?.layoutInfo ?? Dimension.kVideoLayoutInfo;
+    ratio = layoutInfo.ratio;
+    isVertical = RxBool(layoutInfo.isVertical);
 
     sourceType = args['sourceType'] ?? SourceType.normal;
     isFileSource = sourceType == SourceType.file;

@@ -45,6 +45,7 @@ class MouseInteractiveViewer extends StatefulWidget {
     required this.onPanStart,
     required this.onPanUpdate,
     required this.onScaleUpdate,
+    this.onTouchPinch,
     this.panEnabled = true,
     this.scaleEnabled = true,
     this.scaleFactor = kDefaultMouseScrollToScaleFactor,
@@ -82,6 +83,10 @@ class MouseInteractiveViewer extends StatefulWidget {
   final GestureScaleStartCallback onPanStart;
   final GestureScaleUpdateCallback onPanUpdate;
   final ValueChanged<double> onScaleUpdate;
+
+  /// Replaces two-finger touch zoom. True for spread, false for pinch.
+  final ValueChanged<bool>? onTouchPinch;
+
   final TransformationController transformationController;
   final GlobalKey childKey;
   final ScaleGestureRecognizer scaleGestureRecognizer;
@@ -287,11 +292,26 @@ class _MouseInteractiveViewerState extends State<MouseInteractiveViewer>
   }
 
   bool _isSinglePointer = false;
+  bool _isTouchPinch = false;
+  bool _pinchHandled = false;
+
+  void _onPointerDown(PointerDownEvent event) {
+    // Lifting one finger restarts scale recognition. Ignore the remaining
+    // finger until a fresh gesture so it cannot seek or change the volume.
+    if (_scaleGestureRecognizer.pointerCount == 0) {
+      _isTouchPinch = false;
+      _pinchHandled = false;
+    }
+    widget.onPointerDown(event);
+  }
 
   // Handle the start of a gesture. All of pan, scale, and rotate are handled
   // with GestureDetector's scale gesture.
   void _onScaleStart(ScaleStartDetails details) {
-    if (_isSinglePointer = details.pointerCount == 1) {
+    _isTouchPinch = details.kind == PointerDeviceKind.touch &&
+        widget.onTouchPinch != null &&
+        (details.pointerCount == 2 || _isTouchPinch);
+    if (_isSinglePointer = details.pointerCount == 1 && !_isTouchPinch) {
       widget.onPanStart(details);
       return;
     }
@@ -321,6 +341,17 @@ class _MouseInteractiveViewerState extends State<MouseInteractiveViewer>
   // Handle an update to an ongoing gesture. All of pan, scale, and rotate are
   // handled with GestureDetector's scale gesture.
   void _onScaleUpdate(ScaleUpdateDetails details) {
+    if (_isTouchPinch) {
+      if (!_pinchHandled &&
+          widget.scaleEnabled &&
+          details.pointerCount == 2 &&
+          (details.scale >= 1.15 || details.scale <= 0.85)) {
+        _pinchHandled = true;
+        widget.onTouchPinch?.call(details.scale > 1);
+      }
+      return;
+    }
+
     if (_isSinglePointer) {
       widget.onPanUpdate(details);
       return;
@@ -701,7 +732,7 @@ class _MouseInteractiveViewerState extends State<MouseInteractiveViewer>
       key: _parentKey,
       behavior: HitTestBehavior.opaque,
       onPointerSignal: _receivedPointerSignal,
-      onPointerDown: widget.onPointerDown,
+      onPointerDown: _onPointerDown,
       onPointerUp: widget.onPointerUp,
       onPointerCancel: widget.onPointerCancel,
       onPointerPanZoomStart: _scaleGestureRecognizer.addPointerPanZoom,

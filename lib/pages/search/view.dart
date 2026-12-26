@@ -102,6 +102,15 @@ class _SearchPageState extends State<SearchPage> {
               )
             : const SizedBox.shrink(),
       ),
+      Obx(
+        () => _searchController.showVideoBtn.value
+            ? IconButton(
+                tooltip: '跳转视频',
+                icon: const Icon(Icons.play_circle_outline, size: 22),
+                onPressed: _searchController.onOpenVideo,
+              )
+            : const SizedBox.shrink(),
+      ),
       IconButton(
         tooltip: '清空',
         icon: const Icon(Icons.clear, size: 22),

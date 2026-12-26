@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:PiliPlus/grpc/im.dart';
 import 'package:PiliPlus/http/api.dart';
 import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/init.dart';
@@ -347,6 +348,15 @@ abstract final class MsgHttp {
     required int talkerId,
     required int ackSeqno,
   }) async {
+    // 官方消息中心走 ImInterface/UpdateAck；Web update_ack 不会更新 IM 未读。
+    final grpcRes = await ImGrpc.updateAck(
+      talkerId: talkerId,
+      ackSeqno: ackSeqno,
+    );
+    if (grpcRes.isSuccess) {
+      return const Success(null);
+    }
+
     String csrf = Accounts.main.csrf;
     final params = await WbiSign.makSign({
       'talker_id': talkerId,

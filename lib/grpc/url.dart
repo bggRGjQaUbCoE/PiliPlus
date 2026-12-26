@@ -36,6 +36,7 @@ abstract final class GrpcUrl {
   static const sessionMain = '$im2/SessionMain';
   static const sessionSecondary = '$im2/SessionSecondary';
   static const clearUnread = '$im2/ClearUnread';
+  static const updateAck = '$im/UpdateAck';
   static const sessionUpdate = '$im2/SessionUpdate';
   static const pinSession = '$im2/PinSession';
   static const unpinSession = '$im2/UnpinSession';

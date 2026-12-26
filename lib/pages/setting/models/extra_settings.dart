@@ -15,6 +15,7 @@ import 'package:PiliPlus/pages/common/slide/common_slide_page.dart';
 import 'package:PiliPlus/pages/home/controller.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
 import 'package:PiliPlus/pages/setting/widgets/slider_dialog.dart';
+import 'package:PiliPlus/services/bubble_read_service.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
@@ -81,6 +82,19 @@ List<SettingsModel> get extraSettings => [
     onSelected: (value, setState) => GStorage.setting
         .put(SettingBoxKey.pgcSkipType, value.index)
         .whenComplete(setState),
+  ),
+  SplitModel(
+    normalModel: const NormalModel.split(
+      title: '小站已读记录',
+      subtitle: '点击配置',
+      leading: Icon(Icons.visibility_outlined),
+    ),
+    switchModel: SwitchModel.split(
+      defaultVal: false,
+      setKey: SettingBoxKey.bubbleReadEnable,
+      onChanged: (_) => BubbleReadService.notifyChanged(),
+      onTap: (context) => Get.toNamed('/bubbleReadSetting'),
+    ),
   ),
   const SwitchModel(
     title: '禁用 SSL 证书验证',

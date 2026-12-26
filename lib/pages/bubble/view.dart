@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/keep_alive_wrapper.dart';
@@ -11,8 +13,10 @@ import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/bubble/dyn_list.dart';
 import 'package:PiliPlus/pages/article/view.dart';
 import 'package:PiliPlus/pages/bubble/controller.dart';
+import 'package:PiliPlus/services/bubble_read_service.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:PiliPlus/utils/grid.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:collection/collection.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart'
@@ -31,13 +35,23 @@ class _BubblePageState extends State<BubblePage>
     with AutomaticKeepAliveClientMixin {
   late final BubbleController _controller;
 
+  /// 小站页面令牌，用于单次模式在所有小站页退出后清空已读
+  late final int _pageToken;
+
   @override
   void initState() {
     super.initState();
+    _pageToken = BubbleReadService.enterPage();
     _controller = Get.put(
       BubbleController(widget.categoryId),
       tag: widget.categoryId ?? 'all',
     );
+  }
+
+  @override
+  void dispose() {
+    BubbleReadService.leavePage(_pageToken);
+    super.dispose();
   }
 
   BubbleController currCtr([int? index]) {
@@ -62,7 +76,13 @@ class _BubblePageState extends State<BubblePage>
         controller: _controller.scrollController,
         slivers: [
           ViewSliverSafeArea.bottom(
-            sliver: Obx(() => _buildBody(_controller.loadingState.value)),
+            sliver: Obx(() {
+              final loadingState = _controller.loadingState.value;
+              return ValueListenableBuilder<int>(
+                valueListenable: BubbleReadService.revision,
+                builder: (_, _, _) => _buildBody(context, loadingState),
+              );
+            }),
           ),
         ],
       ),
@@ -179,12 +199,35 @@ class _BubblePageState extends State<BubblePage>
     maxCrossAxisExtent: 2 * Grid.smallCardWidth,
   );
 
-  Widget _buildBody(LoadingState<List<DynList>?> loadingState) {
+  /// 打开帖子。停留满设置里的秒数才记为已读，提前返回不算。
+  Future<void> _openPost(DynList item) async {
+    final id = item.dynId;
+    if (id == null) {
+      return;
+    }
+    Timer? timer;
+    if (Pref.bubbleReadEnable) {
+      timer = Timer(Duration(seconds: Pref.bubbleReadDelay), () {
+        if (!mounted) {
+          return;
+        }
+        BubbleReadService.markRead(id);
+      });
+    }
+    await ArticlePage.toArticlePage(id: id, type: .opus);
+    timer?.cancel();
+  }
+
+  Widget _buildBody(
+    BuildContext context,
+    LoadingState<List<DynList>?> loadingState,
+  ) {
     switch (loadingState) {
       case Loading():
         return const SliverFillRemaining(child: m3eLoading);
       case Success(:final response):
         if (response != null && response.isNotEmpty) {
+          final theme = Theme.of(context);
           return SliverGrid.builder(
             gridDelegate: gridDelegate,
             itemBuilder: (context, index) {
@@ -198,18 +241,27 @@ class _BubblePageState extends State<BubblePage>
                   safeArea: false,
                   visualDensity: .standard,
                   // PageUtils.pushDynFromId(id: item.dynId);
-                  onTap: () =>
-                      ArticlePage.toArticlePage(id: item.dynId!, type: .opus),
+                  onTap: () => _openPost(item),
                   title: Text(
                     item.title!,
                     maxLines: 1,
                     overflow: .ellipsis,
+                    style: item.read
+                        ? TextStyle(
+                            color: theme.colorScheme.onSurface.withValues(
+                              alpha: 0.45,
+                            ),
+                          )
+                        : null,
                   ),
                   trailing: item.meta?.timeText == null
                       ? null
-                      : Text(
-                          item.meta!.timeText!,
-                          style: const TextStyle(fontSize: 13),
+                      : Opacity(
+                          opacity: item.read ? 0.5 : 1,
+                          child: Text(
+                            item.meta!.timeText!,
+                            style: const TextStyle(fontSize: 13),
+                          ),
                         ),
                 ),
               );

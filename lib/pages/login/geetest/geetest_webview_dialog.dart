@@ -46,8 +46,7 @@ class GeetestWebviewDialog extends StatefulWidget {
   }) {
     return showDialog<Map<String, dynamic>>(
       context: Get.context!,
-      builder: (context) =>
-          GeetestWebviewDialog(gt, challenge, isV4: isV4),
+      builder: (context) => GeetestWebviewDialog(gt, challenge, isV4: isV4),
     );
   }
 }
@@ -85,7 +84,8 @@ class _GeetestWebviewDialogState extends State<GeetestWebviewDialog> {
 
   // ---------- 注入脚本（iOS：真实载体 origin 就绪后 evaluateJavascript 执行） ----------
 
-  String _injectV4() => '''
+  String _injectV4() =>
+      '''
 (function(){
   if (window.__piliGt) { return; }
   var S = window.__piliGt = { step: 'inject-start', t: Date.now(), result: null, error: null };
@@ -127,7 +127,8 @@ class _GeetestWebviewDialogState extends State<GeetestWebviewDialog> {
 })();
 ''';
 
-  String _injectV3() => '''
+  String _injectV3() =>
+      '''
 (function(){
   if (window.__piliGt) { return; }
   var S = window.__piliGt = { step: 'inject-start', t: Date.now(), result: null, error: null };
@@ -211,8 +212,7 @@ class _GeetestWebviewDialogState extends State<GeetestWebviewDialog> {
       await ctr.evaluateJavascript(
         source: widget.isV4 ? _injectV4() : _injectV3(),
       );
-    } catch (e) {
-    }
+    } catch (_) {}
   }
 
   void _startPolling(InAppWebViewController ctr) {
@@ -231,8 +231,7 @@ class _GeetestWebviewDialogState extends State<GeetestWebviewDialog> {
     });
     Timer(const Duration(seconds: 12), () {
       if (_done) return;
-      if (_lastHost != 'passport.bilibili.com') {
-      }
+      if (_lastHost != 'passport.bilibili.com') {}
     });
   }
 
@@ -263,7 +262,7 @@ class _GeetestWebviewDialogState extends State<GeetestWebviewDialog> {
     if (state is! Map) return;
 
     final String host = '${state['host']}';
-    final String href = '${state['href']}';
+    // final String href = '${state['href']}';
     if (host != _lastHost) {
       _lastHost = host;
     }
@@ -318,7 +317,6 @@ class _GeetestWebviewDialogState extends State<GeetestWebviewDialog> {
 
   @override
   Widget build(BuildContext context) {
-
     if (Platform.isLinux) {
       final html = widget.isV4
           ? _htmlV4(widget.gt)
@@ -339,8 +337,7 @@ class _GeetestWebviewDialogState extends State<GeetestWebviewDialog> {
                 try {
                   final data = jsonDecode(dataStr);
                   Get.back(result: data);
-                } catch (e) {
-                }
+                } catch (_) {}
               } else if (msgStr.startsWith("error:")) {
               } else if (msgStr.startsWith("jserror:")) {
               } else if (msgStr.startsWith("log:")) {

@@ -268,7 +268,6 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
       bool exitFlag = true;
 
-      /// 顺序播放 列表循环
       if (shutdownTimerService.isWaiting) {
         shutdownTimerService.handleWaiting();
       } else {
@@ -280,6 +279,8 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           case PlayRepeat.listCycle:
           case PlayRepeat.autoPlayRelated:
             exitFlag = !introController.nextPlay();
+          case PlayRepeat.partsOnly:
+            exitFlag = !introController.nextPart();
           case PlayRepeat.pause:
         }
       }

@@ -274,6 +274,7 @@ mixin BaseAudioController<T>
                 }
                 break;
               case .autoPlayRelated:
+              case .partsOnly:
             }
           }
         }

@@ -518,7 +518,7 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
       final String? cover = episode.cover;
 
       // 重新获取视频资源
-      if (videoDetailCtr.isPlayAll) {
+      if (videoDetailCtr.isPlayAll && bvid != this.bvid) {
         if (videoDetailCtr.mediaList.indexWhere((item) => item.bvid == bvid) ==
             -1) {
           if (dimension == null && episode is EpisodeItem) {
@@ -648,6 +648,25 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
     } else {
       return false;
     }
+  }
+
+  @override
+  bool nextPart() {
+    final pages = videoDetail.value.pages;
+    if (pages == null || pages.length < 2) return false;
+
+    final currentCid = cid.rawValue;
+    final current = pages.indexWhere((part) => part.cid == currentCid);
+    if (current == -1) return false;
+
+    final next = pages.indexWhere(
+      (part) => part.cid != null && part.cid != currentCid,
+      current + 1,
+    );
+    if (next == -1) return false;
+
+    onChangeEpisode(pages[next]);
+    return true;
   }
 
   /// 列表循环或者顺序播放时，自动播放下一个

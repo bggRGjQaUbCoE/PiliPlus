@@ -239,6 +239,8 @@ abstract final class SettingBoxKey {
       customColor = 'customColor',
       displayMode = 'displayMode',
       smallCardWidth = 'smallCardWidth',
+      recommendMargin = 'recommendMargin',
+      recommendGap = 'recommendGap',
       recommendCardWidth = 'recommendCardWidth',
       dynamicsWaterfallFlow = 'dynamicsWaterfallFlow',
       upPanelPosition = 'upPanelPosition',

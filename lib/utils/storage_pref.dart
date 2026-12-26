@@ -184,6 +184,12 @@ abstract final class Pref {
   static double get smallCardWidth =>
       _setting.get(SettingBoxKey.smallCardWidth, defaultValue: 240.0);
 
+  static double get recommendMargin =>
+      _setting.get(SettingBoxKey.recommendMargin, defaultValue: 12.0);
+
+  static double get recommendGap =>
+      _setting.get(SettingBoxKey.recommendGap, defaultValue: 8.0);
+
   static double get recommendCardWidth =>
       _setting.get(SettingBoxKey.recommendCardWidth, defaultValue: 240.0);
 

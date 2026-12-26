@@ -95,6 +95,9 @@ class SSearchController extends GetxController
   // uid
   final RxBool showUidBtn = false.obs;
 
+  // av/bv
+  final RxBool showVideoBtn = false.obs;
+
   // history
   RxBool get recordSearchHistory => _baseCtr.recordSearchHistory;
   RxList<String> get historyList => _baseCtr.historyList;
@@ -122,6 +125,7 @@ class SSearchController extends GetxController
     final text = params['text'];
     if (text != null) {
       controller.text = text;
+      validateInput();
     }
 
     if (searchSuggestion) {
@@ -140,8 +144,30 @@ class SSearchController extends GetxController
     showUidBtn.value = IdUtils.digitOnlyRegExp.hasMatch(controller.text);
   }
 
-  void onChange(String value) {
+  void validateVideo() {
+    final text = controller.text;
+    showVideoBtn.value =
+        IdUtils.avRegexExact.hasMatch(text) ||
+        IdUtils.bvRegexExact.hasMatch(text);
+  }
+
+  void validateInput() {
     validateUid();
+    validateVideo();
+  }
+
+  void onOpenVideo() {
+    final text = controller.text;
+    final avMatch = IdUtils.avRegexExact.firstMatch(text);
+    if (avMatch != null) {
+      PiliScheme.videoPush(int.parse(avMatch.group(1)!), null);
+    } else if (IdUtils.bvRegexExact.hasMatch(text)) {
+      PiliScheme.videoPush(null, text);
+    }
+  }
+
+  void onChange(String value) {
+    validateInput();
     if (searchSuggestion) {
       if (value.isEmpty) {
         searchSuggestList.clear();
@@ -156,7 +182,7 @@ class SSearchController extends GetxController
       controller.clear();
       if (searchSuggestion) searchSuggestList.clear();
       searchFocusNode.requestFocus();
-      showUidBtn.value = false;
+      validateInput();
     } else {
       Get.back();
     }
@@ -167,7 +193,7 @@ class SSearchController extends GetxController
     if (controller.text.isEmpty) {
       if (hintText.isNullOrEmpty) return;
       controller.text = hintText!;
-      validateUid();
+      validateInput();
     }
 
     final text = controller.text;
@@ -204,7 +230,7 @@ class SSearchController extends GetxController
 
   void onClickKeyword(String keyword, {bool clearSuggest = true}) {
     controller.text = keyword;
-    validateUid();
+    validateInput();
 
     if (searchSuggestion && clearSuggest) searchSuggestList.clear();
     submit();

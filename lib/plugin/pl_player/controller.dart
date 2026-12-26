@@ -27,8 +27,10 @@ import 'package:PiliPlus/plugin/pl_player/models/heart_beat_type.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_repeat.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_status.dart';
 import 'package:PiliPlus/plugin/pl_player/models/video_fit_type.dart';
+import 'package:PiliPlus/plugin/pl_player/utils/background_audio.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/danmaku_options.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
+import 'package:PiliPlus/plugin/pl_player/utils/http_range.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/screenshot_layout.dart';
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/utils/accounts.dart';
@@ -181,6 +183,28 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
   /// 听视频
   late final RxBool onlyPlayAudio = false.obs;
+
+  AppLifecycleListener? _backgroundListener;
+  BackgroundAudio? _backgroundAudio;
+
+  void _syncBackgroundAudio() {
+    final player = _videoPlayerController;
+    final audio = _backgroundAudio;
+    if (player == null || audio == null || _processing) return;
+    final vid = audio.selectVideo(
+      canSwitch:
+          !isLive &&
+          !isFileSource &&
+          !onlyPlayAudio.value &&
+          dataSource.audioSource?.isNotEmpty == true,
+      inPip: isPipMode,
+      hasVideo: player.state.track.video.id != 'no',
+    );
+    if (vid != null) {
+      // The separate EDL video stream can stop reading without reopening audio.
+      player.setProperty('file-local-options/vid', vid);
+    }
+  }
 
   /// 镜像
   late final RxBool flipX = false.obs;
@@ -657,6 +681,22 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
   // 添加一个私有构造函数
   PlPlayerController._() {
+    if (Platform.isAndroid) {
+      _backgroundListener = AppLifecycleListener(
+        onPause: () {
+          if (continuePlayInBackground.value && !isPipMode) {
+            final mode = Pref.backgroundAudioMode;
+            if (mode != .off) {
+              (_backgroundAudio ??= BackgroundAudio(
+                _syncBackgroundAudio,
+              )).enter(mode);
+            }
+          }
+        },
+        onShow: () => _backgroundAudio?.leave(),
+        onDetach: () => _backgroundAudio?.leave(),
+      );
+    }
     if (PlatformUtils.isMobile && !DeviceUtils.isChromeOS) {
       _orientationListener = NativeDeviceOrientationPlatform.instance
           .onOrientationChanged(
@@ -791,6 +831,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       }
     } finally {
       _processing = false;
+      _syncBackgroundAudio();
     }
   }
 
@@ -931,6 +972,11 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
         ...liveBuffer
       else
         ...buffer,
+      ...?httpRangeOptions(
+        dataSource.videoSource,
+        enabled: Pref.enableHttpRange,
+        isLive: isLive,
+      ),
       'video-rotate': ?rotate?.toString(),
     };
 
@@ -1034,6 +1080,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     assert(_subscriptions == null);
     final stream = player.stream;
     _subscriptions = [
+      if (Platform.isAndroid)
+        stream.track.listen((_) => _syncBackgroundAudio()),
+
       /// playing
       stream.playing.listen((bool playing) {
         if (playing) {
@@ -1671,6 +1720,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     }
 
     _playerCount = 0;
+    _backgroundListener?.dispose();
+    _backgroundAudio?.dispose();
     if (removeSafeArea) {
       showSystemBar();
     }

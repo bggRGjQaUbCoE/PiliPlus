@@ -76,9 +76,13 @@ class _BubblePageState extends State<BubblePage>
         controller: _controller.scrollController,
         slivers: [
           ViewSliverSafeArea.bottom(
-            sliver: Obx(
-              () => _buildBody(context, _controller.loadingState.value),
-            ),
+            sliver: Obx(() {
+              final loadingState = _controller.loadingState.value;
+              return ValueListenableBuilder<int>(
+                valueListenable: BubbleReadService.revision,
+                builder: (_, _, _) => _buildBody(context, loadingState),
+              );
+            }),
           ),
         ],
       ),
@@ -208,7 +212,6 @@ class _BubblePageState extends State<BubblePage>
           return;
         }
         BubbleReadService.markRead(id);
-        setState(() {});
       });
     }
     await ArticlePage.toArticlePage(id: id, type: .opus);

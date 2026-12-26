@@ -1,4 +1,5 @@
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:flutter/foundation.dart';
 
 /// 小站帖子已读记录。
 ///
@@ -13,6 +14,13 @@ abstract final class BubbleReadService {
 
   /// 参与已读计算的页面数，减到 0 时按模式决定是否清空
   static int _activePages = 0;
+
+  static final ValueNotifier<int> _revision = ValueNotifier(0);
+
+  /// 已读记录或相关设置变化时通知所有小站列表重建
+  static ValueListenable<int> get revision => _revision;
+
+  static void notifyChanged() => _revision.value++;
 
   static bool get _enabled => Pref.bubbleReadEnable;
 
@@ -34,9 +42,10 @@ abstract final class BubbleReadService {
       final ids = Pref.bubbleReadDynIds;
       if (ids.add(dynId)) {
         Pref.bubbleReadDynIds = ids;
+        notifyChanged();
       }
-    } else {
-      _session.add(dynId);
+    } else if (_session.add(dynId)) {
+      notifyChanged();
     }
   }
 
@@ -63,6 +72,7 @@ abstract final class BubbleReadService {
   static void clearAll() {
     _session.clear();
     Pref.bubbleReadDynIds = <String>{};
+    notifyChanged();
   }
 
   /// 供设置页显示已记录条数

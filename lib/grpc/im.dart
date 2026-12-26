@@ -213,6 +213,27 @@ abstract final class ImGrpc {
     );
   }
 
+  /// UpdateAck 的响应为空；这里只关心 gRPC 状态，避免再生成新的空消息类。
+  static Future<LoadingState<void>> updateAck({
+    required int talkerId,
+    required int ackSeqno,
+    int sessionType = 1,
+  }) async {
+    final res = await GrpcReq.request(
+      GrpcUrl.updateAck,
+      ReqUpdateAck(
+        talkerId: Int64(talkerId),
+        sessionType: sessionType,
+        ackSeqno: Int64(ackSeqno),
+      ),
+      RspUpdateTotalUnread.fromBuffer,
+    );
+    if (res is Success) {
+      return const Success(null);
+    }
+    return Error(res.toString());
+  }
+
   static Future<LoadingState<SessionInfo>> sessionDetail({
     Int64? talkerId,
     int? sessionType,

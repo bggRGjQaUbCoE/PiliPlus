@@ -2,7 +2,10 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
+import 'package:PiliPlus/grpc/bilibili/im/interfaces/v1.pb.dart'
+    show RspTotalUnread;
 import 'package:PiliPlus/grpc/dyn.dart';
+import 'package:PiliPlus/grpc/im.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/msg.dart';
 import 'package:PiliPlus/models/common/dynamic/dynamic_badge_mode.dart';
@@ -16,6 +19,7 @@ import 'package:PiliPlus/services/account_service.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
+import 'package:PiliPlus/utils/msg_badge_clean_state.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -56,6 +60,7 @@ class MainController extends GetxController
   late DynamicBadgeMode msgBadgeMode = Pref.msgBadgeMode;
   late Set<MsgUnReadType> msgUnReadTypes = Pref.msgUnReadTypeV2;
   late final RxnString msgUnReadCount = RxnString(null);
+  late final MsgBadgeCleanState _msgBadgeState;
   late int lastCheckUnreadAt = 0;
 
   final enableMYBar = Pref.enableMYBar;
@@ -111,6 +116,18 @@ class MainController extends GetxController
     }
 
     hasHome = navigationBars.contains(NavigationBarType.home);
+    final lastTotal = GStorage.setting.get(SettingBoxKey.msgBadgeLastTotal);
+    _msgBadgeState = MsgBadgeCleanState(
+      accountMid: GStorage.setting.get(
+        SettingBoxKey.msgBadgeAccountMid,
+        defaultValue: 0,
+      ),
+      cleaned: GStorage.setting.get(
+        SettingBoxKey.msgBadgeCleaned,
+        defaultValue: false,
+      ),
+      lastTotal: lastTotal is int && lastTotal >= 0 ? lastTotal : null,
+    );
     if (msgBadgeMode != DynamicBadgeMode.hidden) {
       if (hasHome) {
         lastCheckUnreadAt = DateTime.now().millisecondsSinceEpoch;
@@ -123,12 +140,8 @@ class MainController extends GetxController
     if (msgUnReadTypes.contains(MsgUnReadType.pm)) {
       final res = await MsgHttp.msgUnread();
       if (res case Success(:final response)) {
-        return response.followUnread +
-            response.unfollowUnread +
-            response.bizMsgFollowUnread +
-            response.bizMsgUnfollowUnread +
-            response.unfollowPushMsg +
-            response.customUnread;
+        // 官方角标只统计关注/未关注会话，biz、推送等字段不是可见消息。
+        return response.followUnread + response.unfollowUnread;
       }
     }
     return 0;
@@ -164,8 +177,67 @@ class MainController extends GetxController
     return count;
   }
 
+  Future<int> _grpcUnread() async {
+    final res = await ImGrpc.getTotalUnread(unreadType: 0);
+    if (res case Success(:final response)) {
+      return _unreadFromGrpc(response);
+    }
+    return -1;
+  }
+
+  int _unreadFromGrpc(RspTotalUnread response) {
+    final feedUnread = response.msgFeedUnread.unread;
+    final like = feedUnread['like']?.toInt() ?? 0;
+    if (msgUnReadTypes.length == MsgUnReadType.values.length) {
+      final total = response.hasNewTotalUnread()
+          ? response.newTotalUnread.unreadCount
+          : 0;
+      if (total > 0) {
+        return math.max(0, total - (disableLikeMsg ? like : 0));
+      }
+    }
+    int count = 0;
+    for (final item in msgUnReadTypes) {
+      switch (item) {
+        case MsgUnReadType.pm:
+          final single = response.sessionSingleUnread;
+          count += single.followUnread.toInt() + single.unfollowUnread.toInt();
+          break;
+        case MsgUnReadType.reply:
+          count += feedUnread['reply']?.toInt() ?? 0;
+          break;
+        case MsgUnReadType.at:
+          count += feedUnread['at']?.toInt() ?? 0;
+          break;
+        case MsgUnReadType.like:
+          if (!disableLikeMsg) count += like;
+          break;
+        case MsgUnReadType.sysMsg:
+          count += feedUnread['sys_msg']?.toInt() ?? 0;
+          break;
+      }
+    }
+    return count;
+  }
+
   void clearUnreadMsg() {
     msgUnReadCount.value = null;
+  }
+
+  void markMsgBadgeCleaned() {
+    final mid = Pref.userInfoCache?.mid ?? 0;
+    _msgBadgeState.markCleaned(mid);
+    clearUnreadMsg();
+    lastCheckUnreadAt = DateTime.now().millisecondsSinceEpoch;
+    _saveMsgBadgeState();
+  }
+
+  void _saveMsgBadgeState() {
+    GStorage.setting.putAll({
+      SettingBoxKey.msgBadgeAccountMid: _msgBadgeState.accountMid,
+      SettingBoxKey.msgBadgeCleaned: _msgBadgeState.cleaned,
+      SettingBoxKey.msgBadgeLastTotal: _msgBadgeState.lastTotal ?? -1,
+    });
   }
 
   Future<void> queryUnreadMsg([bool isChangeType = false]) async {
@@ -177,9 +249,14 @@ class MainController extends GetxController
       return;
     }
 
-    final res = await Future.wait([_msgUnread(), _msgFeedUnread()]);
+    int count = await _grpcUnread();
+    if (count < 0) {
+      final res = await Future.wait([_msgUnread(), _msgFeedUnread()]);
+      count = res.sum;
+    }
 
-    final count = res.sum;
+    count = _msgBadgeState.resolve(Pref.userInfoCache?.mid ?? 0, count);
+    _saveMsgBadgeState();
 
     final countStr = count == 0
         ? null

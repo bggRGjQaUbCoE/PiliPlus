@@ -4,6 +4,7 @@ import 'package:PiliPlus/grpc/im.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/msg/msgfeed_unread.dart';
 import 'package:PiliPlus/pages/common/common_whisper_controller.dart';
+import 'package:PiliPlus/pages/main/controller.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
@@ -33,6 +34,9 @@ class WhisperController extends CommonWhisperController<SessionMainReply> {
   @override
   void onInit() {
     super.onInit();
+    if (Get.isRegistered<MainController>()) {
+      Get.find<MainController>().markMsgBadgeCleaned();
+    }
     msgFeedTopItems = [
       const (
         name: "回复我的",

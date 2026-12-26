@@ -276,9 +276,7 @@ Widget msgBadge(MainController mainController) {
         return IconButton(
           tooltip: '消息',
           onPressed: () {
-            mainController
-              ..clearUnreadMsg()
-              ..lastCheckUnreadAt = DateTime.now().millisecondsSinceEpoch;
+            mainController.markMsgBadgeCleaned();
             Get.toNamed('/whisper');
           },
           icon: Badge(

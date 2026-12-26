@@ -1,0 +1,32 @@
+name: jnigen
+
+on:
+    workflow_dispatch:
+
+jobs:
+    build-macos-app:
+        name: jnigen
+        runs-on: macos-26
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v7
+
+            - name: Setup flutter
+              uses: subosito/flutter-action@v2
+              with:
+                  channel: stable
+                  flutter-version-file: pubspec.yaml
+
+            - name: Apply Patches
+              shell: pwsh
+              run: lib/scripts/patch.ps1 android
+
+            - name: Run jnigen
+              run: dart tool/jnigen.dart
+
+            - name: Upload jni binding
+              uses: actions/upload-artifact@v7
+              with:
+                  archive: false
+                  name: jnigen
+                  path: lib/utils/android/bindings.g.dart

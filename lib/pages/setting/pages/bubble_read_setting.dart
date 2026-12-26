@@ -9,7 +9,6 @@ import 'package:material_ui/material_ui.dart';
 /// 小站帖子已读记录设置。
 ///
 /// 接口不下发已读状态，已读完全由本地维护：
-/// - 总开关关闭时下面两项置灰
 /// - 单次：退出小站页即清零；持久：落盘，重启仍在
 /// - 停留满设定秒数才计入已读
 class BubbleReadSettingPage extends StatefulWidget {
@@ -20,7 +19,6 @@ class BubbleReadSettingPage extends StatefulWidget {
 }
 
 class _BubbleReadSettingPageState extends State<BubbleReadSettingPage> {
-  late bool _enable = Pref.bubbleReadEnable;
   late bool _persistent = Pref.bubbleReadPersistent;
   late int _delay = Pref.bubbleReadDelay;
 
@@ -38,19 +36,7 @@ class _BubbleReadSettingPageState extends State<BubbleReadSettingPage> {
         child: ListView(
           padding: const EdgeInsets.symmetric(vertical: 8),
           children: [
-            SwitchListTile(
-              title: const Text('记录已读'),
-              subtitle: const Text('打开过的帖子在列表里置灰显示'),
-              value: _enable,
-              onChanged: (value) {
-                setState(() => _enable = value);
-                Pref.bubbleReadEnable = value;
-                BubbleReadService.notifyChanged();
-              },
-            ),
-            const Divider(height: 1),
             ListTile(
-              enabled: _enable,
               title: const Text('保持方式'),
               subtitle: Text(
                 _persistent ? '持久：读过的帖子一直显示已读' : '单次：退出小站页面后全部恢复未读',
@@ -58,22 +44,21 @@ class _BubbleReadSettingPageState extends State<BubbleReadSettingPage> {
               trailing: Text(
                 _persistent ? '持久' : '单次',
                 style: theme.textTheme.labelLarge?.copyWith(
-                  color: _enable ? colorScheme.primary : colorScheme.outline,
+                  color: colorScheme.primary,
                 ),
               ),
-              onTap: _enable ? _pickMode : null,
+              onTap: _pickMode,
             ),
             ListTile(
-              enabled: _enable,
               title: const Text('已读判定时长'),
               subtitle: const Text('在帖子页停留满该时长才计为已读'),
               trailing: Text(
                 '${_delay}秒',
                 style: theme.textTheme.labelLarge?.copyWith(
-                  color: _enable ? colorScheme.primary : colorScheme.outline,
+                  color: colorScheme.primary,
                 ),
               ),
-              onTap: _enable ? _pickDelay : null,
+              onTap: _pickDelay,
             ),
             if (BubbleReadService.count > 0) ...[
               const Divider(height: 1),

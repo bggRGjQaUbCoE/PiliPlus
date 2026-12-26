@@ -24,6 +24,7 @@ import 'package:PiliPlus/models/common/theme/theme_color_type.dart';
 import 'package:PiliPlus/models/common/theme/theme_type.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
 import 'package:PiliPlus/pages/mine/controller.dart';
+import 'package:PiliPlus/pages/rcmd/controller.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
 import 'package:PiliPlus/pages/setting/slide_color_picker.dart';
 import 'package:PiliPlus/pages/setting/widgets/dual_slider_dialog.dart';
@@ -167,6 +168,13 @@ List<SettingsModel> get styleSettings => [
     setKey: SettingBoxKey.enableEmoteTooltip,
     defaultVal: false,
     onChanged: (value) => enableEmoteTooltip = value,
+  ),
+  NormalModel(
+    title: '首页推荐卡片间距',
+    getSubtitle: () =>
+        '左右边距 ${Pref.recommendMargin.toInt()} dp，卡片间距 ${Pref.recommendGap.toInt()} dp',
+    onTap: _showSpacingDialog,
+    leading: const Icon(Icons.grid_view),
   ),
   NormalModel(
     leading: const Icon(Icons.calendar_view_week_outlined),
@@ -709,6 +717,55 @@ Future<void> _showTransitionDialog(
     await GStorage.setting.put(SettingBoxKey.pageTransition, res.index);
     setState();
   }
+}
+
+Future<void> _showSpacingDialog(
+  BuildContext context,
+  VoidCallback refresh,
+) async {
+  final result = await showDialog<(double, double)>(
+    context: context,
+    builder: (context) => DualSliderDialog(
+      title: const Text('首页推荐卡片间距'),
+      description1: const Text('左右边距（默认 12 dp）'),
+      description2: const Text('卡片间距（默认 8 dp）'),
+      value1: Pref.recommendMargin,
+      value2: Pref.recommendGap,
+      min: 0,
+      max: 24,
+      divisions: 24,
+      suffix: ' dp',
+      precise: 0,
+      preview: (margin, gap) => Padding(
+        padding: EdgeInsets.symmetric(horizontal: margin, vertical: 12),
+        child: Row(
+          spacing: gap,
+          children: List.generate(
+            2,
+            (_) => Expanded(
+              child: Container(
+                height: 54,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(Icons.play_arrow_rounded),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  if (result == null) return;
+  await GStorage.setting.putAll({
+    SettingBoxKey.recommendMargin: result.$1,
+    SettingBoxKey.recommendGap: result.$2,
+  });
+  if (Get.isRegistered<RcmdController>()) {
+    Get.find<RcmdController>().spacing.value = result;
+  }
+  if (context.mounted) refresh();
 }
 
 Future<void> _showCardWidthDialog(

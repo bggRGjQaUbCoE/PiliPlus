@@ -259,7 +259,11 @@ abstract final class SettingBoxKey {
       liveCdnUrl = 'liveCdnUrl',
       saveReply = 'saveReply',
       appFont = 'appFont',
-      foldDepth = 'foldDepth';
+      foldDepth = 'foldDepth',
+      // 小站帖子已读记录（本地维护，接口不返回 is_read）
+      bubbleReadEnable = 'bubbleReadEnable',
+      bubbleReadPersistent = 'bubbleReadPersistent',
+      bubbleReadDelay = 'bubbleReadDelay';
 }
 
 abstract final class LocalCacheKey {
@@ -267,7 +271,8 @@ abstract final class LocalCacheKey {
       blackMids = 'blackMids',
       danmakuFilterRules = 'danmakuFilterRules',
       mixinKey = 'mixinKey',
-      timeStamp = 'timeStamp';
+      timeStamp = 'timeStamp',
+      bubbleReadDynIds = 'bubbleReadDynIds';
 }
 
 abstract final class VideoBoxKey {

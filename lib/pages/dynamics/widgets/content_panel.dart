@@ -6,10 +6,10 @@ import 'package:PiliPlus/common/widgets/selection_text.dart';
 import 'package:PiliPlus/common/widgets/text_more/text_more.dart';
 import 'package:PiliPlus/models/dynamics/result.dart';
 import 'package:PiliPlus/pages/dynamics/widgets/rich_node_panel.dart';
-import 'package:PiliPlus/utils/dyn_topic_config.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
 import 'package:PiliPlus/utils/extension/selectable_region_ext.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:collection/collection.dart' show IterableExtension;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -33,6 +33,7 @@ Widget content(
     item: item,
   );
   final moduleDynamic = item.modules.moduleDynamic;
+  final topic = Pref.showDynTopic ? moduleDynamic?.topic : null;
   final pics = moduleDynamic?.major?.opus?.pics;
   final text =
       moduleDynamic?.desc?.text ?? moduleDynamic?.major?.opus?.summary?.text;
@@ -43,49 +44,42 @@ Widget content(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Obx(() {
-          if (!DynTopicConfig.show.value) {
-            return const SizedBox.shrink();
-          }
-          if (moduleDynamic?.topic case final topic?) {
-            return GestureDetector(
-              onTap: () => Get.toNamed(
-                '/dynTopic',
-                parameters: {
-                  'id': topic.id!.toString(),
-                  'name': topic.name!,
-                },
-              ),
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    WidgetSpan(
-                      alignment: PlaceholderAlignment.middle,
-                      child: Padding(
-                        padding: const EdgeInsets.only(right: 4),
-                        child: Icon(
-                          size: 18,
-                          CustomIcons.topic_tag,
-                          color: theme.colorScheme.primary,
-                        ),
+        if (topic != null)
+          GestureDetector(
+            onTap: () => Get.toNamed(
+              '/dynTopic',
+              parameters: {
+                'id': topic.id!.toString(),
+                'name': topic.name!,
+              },
+            ),
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 4),
+                      child: Icon(
+                        size: 18,
+                        CustomIcons.topic_tag,
+                        color: theme.colorScheme.primary,
                       ),
                     ),
-                    TextSpan(text: topic.name),
-                  ],
-                ),
-                style: TextStyle(
-                  fontSize: floor != 1
-                      ? 14
-                      : isDetail && !isSave
-                      ? 16
-                      : 15,
-                  color: theme.colorScheme.primary,
-                ),
+                  ),
+                  TextSpan(text: topic.name),
+                ],
               ),
-            );
-          }
-          return const SizedBox.shrink();
-        }),
+              style: TextStyle(
+                fontSize: floor != 1
+                    ? 14
+                    : isDetail && !isSave
+                    ? 16
+                    : 15,
+                color: theme.colorScheme.primary,
+              ),
+            ),
+          ),
         if (richNodes != null)
           isDetail && floor == 1
               ? SelectionText.rich(

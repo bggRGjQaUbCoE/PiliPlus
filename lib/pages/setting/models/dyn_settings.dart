@@ -78,6 +78,13 @@ List<SettingsModel> get dynSettings => [
     defaultVal: true,
     onChanged: (val) => ItemModulesModel.showDynInteraction = val,
   ),
+  const SwitchModel(
+    title: '显示话题',
+    subtitle: '关闭后动态卡片与详情页不显示话题行',
+    leading: Icon(CustomIcons.topic_tag),
+    setKey: SettingBoxKey.showDynTopic,
+    defaultVal: true,
+  ),
 ];
 
 void _showDynDialog(BuildContext context) {

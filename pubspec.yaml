@@ -181,6 +181,7 @@ dependencies:
   webview_platform_interface: ^1.4.9
   win32: ^6.3.0
   window_manager: ^0.7.2
+  flutter_secure_storage: 11.2.0
 
 dependency_overrides:
   flutter_inappwebview_android:

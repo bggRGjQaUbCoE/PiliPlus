@@ -1,3 +1,5 @@
+import 'package:PiliPlus/pages/rcmd/claw/settings.dart';
+import 'package:PiliPlus/pages/rcmd/claw/service.dart';
 import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/models/common/rcmd_source.dart';
 import 'package:PiliPlus/pages/rcmd/controller.dart';
@@ -18,6 +20,20 @@ List<SettingsModel> get recommendSettings => [
     getSubtitle: () => Pref.rcmdSource.label,
     leading: const Icon(Icons.swap_horiz_outlined),
     onTap: _showRcmdSourceDialog,
+  ),
+  NormalModel(
+    title: 'OpenBiliClaw 推荐',
+    leading: const Icon(Icons.auto_awesome_outlined),
+    getSubtitle: () => Claw.instance.enabled
+        ? '已启用 · ${Claw.instance.percent}%'
+        : '混入少量自建服务推荐',
+    onTap: (context, refresh) async {
+      await Claw.instance.init();
+      if (!context.mounted) return;
+      await Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => const ClawSettings()));
+      if (context.mounted) refresh();
+    },
   ),
   SwitchModel(
     title: '保留首页推荐刷新',

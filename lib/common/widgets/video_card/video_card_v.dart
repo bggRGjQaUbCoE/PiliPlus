@@ -1,3 +1,5 @@
+import 'package:PiliPlus/pages/rcmd/claw/feed.dart';
+import 'package:PiliPlus/pages/rcmd/claw/service.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/image/image_save.dart';
@@ -50,7 +52,15 @@ class VideoCardV extends StatelessWidget {
           }
         }
         if (cid != null) {
+          final card = videoItem;
+          final claw = Claw.instance;
+          if (card is ClawCard && claw.clicks && !claw.progress) {
+            claw.feedback(card);
+          }
           PageUtils.toVideoPage(
+            extraArguments: card is ClawCard && claw.clicks && claw.progress
+                ? {'clawCard': card}
+                : null,
             aid: videoItem.aid,
             bvid: bvid,
             cid: cid,
@@ -77,11 +87,53 @@ class VideoCardV extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    void onLongPress() => imageSaveDialog(
-      title: videoItem.title,
-      cover: videoItem.cover,
-      bvid: videoItem.bvid,
-    );
+    void onLongPress() {
+      final card = videoItem;
+      if (card is ClawCard) {
+        showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('OpenBiliClaw 推荐'),
+            content: SingleChildScrollView(
+              child: Text(card.reason.isEmpty ? '暂无推荐理由' : card.reason),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('关闭'),
+              ),
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  imageSaveDialog(
+                    title: card.title,
+                    cover: card.cover,
+                    bvid: card.bvid,
+                  );
+                },
+                child: const Text('保存封面'),
+              ),
+              TextButton(
+                onPressed: () async {
+                  Navigator.pop(ctx);
+                  final ok = await Claw.instance.feedback(card, dislike: true);
+                  if (ok && context.mounted) onRemove?.call();
+                  SmartDialog.showToast(ok ? '已反馈' : '反馈未发送，请检查连接');
+                },
+                child: const Text('向服务器反馈不感兴趣'),
+              ),
+            ],
+          ),
+        );
+        return;
+      }
+      imageSaveDialog(
+        title: videoItem.title,
+        cover: videoItem.cover,
+        bvid: videoItem.bvid,
+      );
+    }
+
     return Stack(
       clipBehavior: Clip.none,
       children: [

@@ -11,6 +11,21 @@ class VideoShotData {
   List<String> image;
   List<int> index;
 
+  int previewIndexAt(int seconds) {
+    // Find the first timestamp strictly after the requested position.
+    var low = 0;
+    var high = index.length;
+    while (low < high) {
+      final mid = (low + high) ~/ 2;
+      if (index[mid] <= seconds) {
+        low = mid + 1;
+      } else {
+        high = mid;
+      }
+    }
+    return low < 2 ? 0 : low - 2;
+  }
+
   VideoShotData({
     this.pvdata,
     required this.imgXLen,

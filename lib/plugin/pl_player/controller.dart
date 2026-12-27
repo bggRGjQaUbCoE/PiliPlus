@@ -1221,9 +1221,13 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     }
   }
 
+  int _focusIntent = 0;
+
   /// 播放视频
   Future<void> play({bool repeat = false, bool hideControls = true}) async {
-    if (_playerCount == 0) return;
+    final player = _videoPlayerController;
+    if (_playerCount == 0 || player == null) return;
+    final intent = ++_focusIntent;
     // 播放时自动隐藏控制条
     if (hideControls) controls = false;
     // repeat为true，将从头播放
@@ -1231,21 +1235,23 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       await seekTo(Duration.zero);
     }
 
-    await _videoPlayerController?.play();
-
-    audioSessionHandler?.setActive(true);
-
+    if (intent != _focusIntent || player != _videoPlayerController) return;
+    await player.play();
+    if (intent != _focusIntent || player != _videoPlayerController) return;
+    audioSessionHandler?.focus.acquire(this);
     playerStatus = .playing;
   }
 
   /// 暂停播放
   Future<void> pause({bool notify = true, bool isInterrupt = false}) async {
+    final intent = ++_focusIntent;
     await _videoPlayerController?.pause();
+    if (intent != _focusIntent) return;
     playerStatus = .paused;
 
     // 主动暂停时让出音频焦点
     if (!isInterrupt) {
-      audioSessionHandler?.setActive(false);
+      await audioSessionHandler?.focus.release(this);
     }
   }
 
@@ -1391,8 +1397,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   // 双击播放、暂停
   Future<void> onDoubleTapCenter() async {
     if (!isLive && isCompleted) {
-      await videoPlayerController!.seek(Duration.zero);
-      await videoPlayerController!.play();
+      await play(repeat: true, hideControls: false);
     } else if (videoPlayerController!.state.playing) {
       await pause();
     } else {
@@ -1671,6 +1676,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     }
 
     _playerCount = 0;
+    ++_focusIntent;
+    audioSessionHandler?.focus.release(this);
     if (removeSafeArea) {
       showSystemBar();
     }

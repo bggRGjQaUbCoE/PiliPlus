@@ -1,4 +1,5 @@
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
+import 'package:PiliPlus/services/audio_focus.dart';
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:audio_session/audio_session.dart';
 
@@ -6,17 +7,19 @@ class AudioSessionHandler {
   late AudioSession _session;
   bool _shouldResume = false;
 
-  Future<bool> setActive(bool active) {
+  late final Future<void> _ready;
+  late final focus = AudioFocus((active) async {
+    await _ready;
     return _session.setActive(active);
-  }
+  });
 
   AudioSessionHandler() {
-    initSession();
+    _ready = initSession();
   }
 
   Future<void> initSession() async {
     _session = await AudioSession.instance;
-    _session.configure(const AudioSessionConfiguration.music());
+    await _session.configure(const AudioSessionConfiguration.music());
 
     _session.interruptionEventStream.listen(_onInterrupted);
 

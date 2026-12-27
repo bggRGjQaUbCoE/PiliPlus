@@ -96,6 +96,63 @@ final _colorsDark = [
   Colors.deepPurple.shade900,
 ];
 
+class ReplyFilterPlaceholder extends StatefulWidget {
+  const ReplyFilterPlaceholder({
+    super.key,
+    required this.message,
+    required this.detail,
+    required this.child,
+  });
+
+  final String message;
+  final String detail;
+  final Widget child;
+
+  @override
+  State<ReplyFilterPlaceholder> createState() => _ReplyFilterPlaceholderState();
+}
+
+class _ReplyFilterPlaceholderState extends State<ReplyFilterPlaceholder> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    if (_expanded) return widget.child;
+    final colorScheme = ColorScheme.of(context);
+    void expand() => setState(() => _expanded = true);
+    return Material(
+      color: colorScheme.surfaceContainerLow,
+      child: InkWell(
+        onTap: expand,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 14, 14, 5),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                widget.message,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              if (widget.detail.isNotEmpty)
+                Text(
+                  widget.detail,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              _replyTextButton(
+                label: '展开评论',
+                textStyle: TextStyle(color: colorScheme.onSurfaceVariant),
+                onPressed: expand,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 Widget _replyTextButton({
   required String label,
   required TextStyle textStyle,

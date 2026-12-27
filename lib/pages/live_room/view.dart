@@ -553,6 +553,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
 
   Widget _buildAppBar(bool isFullScreen) {
     return AppBar(
+      primary: !plPlayerController.removeSafeArea,
       leading: Center(
         child: iconButton(
           size: _kBtnSize,

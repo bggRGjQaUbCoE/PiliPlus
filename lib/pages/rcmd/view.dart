@@ -14,7 +14,9 @@ import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
 class RcmdPage extends StatefulWidget {
-  const RcmdPage({super.key});
+  const RcmdPage({super.key, this.navigationToken});
+
+  final Object? Function()? navigationToken;
 
   @override
   State<RcmdPage> createState() => _RcmdPageState();
@@ -121,6 +123,7 @@ class _RcmdPageState extends State<RcmdPage>
                         : index;
                     return VideoCardV(
                       videoItem: response[actualIndex],
+                      navigationToken: widget.navigationToken,
                       onRemove: () {
                         if (controller.lastRefreshAt != null &&
                             actualIndex < controller.lastRefreshAt!) {
@@ -135,6 +138,7 @@ class _RcmdPageState extends State<RcmdPage>
                   } else {
                     return VideoCardV(
                       videoItem: response[index],
+                      navigationToken: widget.navigationToken,
                       onRemove: () => controller.loadingState
                         ..value.data!.removeAt(index)
                         ..refresh(),

@@ -1,11 +1,16 @@
+import 'dart:async';
+
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/custom_height_widget.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
+import 'package:PiliPlus/models/common/home_tab_type.dart';
+import 'package:PiliPlus/models/common/nav_bar_config.dart';
 import 'package:PiliPlus/pages/common/common_page.dart';
 import 'package:PiliPlus/pages/home/controller.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
 import 'package:PiliPlus/pages/mine/controller.dart';
+import 'package:PiliPlus/pages/rcmd/view.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:get/get.dart';
@@ -24,6 +29,48 @@ class _HomePageState extends CommonPageState<HomePage>
   late ColorScheme _colorScheme;
   final _homeController = Get.putOrFind(HomeController.new);
   final _mainController = Get.find<MainController>();
+  late final StreamSubscription<int> _mainSelectionSubscription;
+  late int _lastHomeTab;
+  Object _recommendationToken = Object();
+
+  void _invalidateRecommendationNavigation() {
+    _recommendationToken = Object();
+  }
+
+  void _onHomeTabChanged() {
+    final index = _homeController.tabController.index;
+    if (index != _lastHomeTab) {
+      _lastHomeTab = index;
+      _invalidateRecommendationNavigation();
+    }
+  }
+
+  Object? _currentRecommendationToken() {
+    if (_mainController.navigationBars[_mainController.selectedIndex.value] !=
+            NavigationBarType.home ||
+        _homeController.tabs[_homeController.tabController.index] !=
+            HomeTabType.rcmd) {
+      return null;
+    }
+    return _recommendationToken;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _lastHomeTab = _homeController.tabController.index;
+    _homeController.tabController.addListener(_onHomeTabChanged);
+    _mainSelectionSubscription = _mainController.selectedIndex.listen(
+      (_) => _invalidateRecommendationNavigation(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _homeController.tabController.removeListener(_onHomeTabChanged);
+    _mainSelectionSubscription.cancel();
+    super.dispose();
+  }
 
   @override
   bool get needsCorrection => _homeController.hideTopBar;
@@ -83,7 +130,11 @@ class _HomePageState extends CommonPageState<HomePage>
           child: onBuild(
             tabBarView(
               controller: _homeController.tabController,
-              children: _homeController.tabs.map((e) => e.page).toList(),
+              children: _homeController.tabs.map((tab) {
+                return tab == HomeTabType.rcmd
+                    ? RcmdPage(navigationToken: _currentRecommendationToken)
+                    : tab.page;
+              }).toList(),
             ),
           ),
         ),

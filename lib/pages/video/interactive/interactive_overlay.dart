@@ -133,18 +133,26 @@ class _SteinOverlayState extends State<SteinOverlay> {
         _ => null,
       };
 
-      final bool showEntry = coordinator.canBacktrack && state is! SteinLoading;
+      final EdgeInsets safe =
+          widget.plPlayerController.removeSafeArea
+          ? EdgeInsets.zero
+          : MediaQuery.viewPaddingOf(context);
+      // 回溯入口是播放器工具控件：与顶部控件同一显隐状态（不再常驻），
+      // 固定在顶栏下方一行，不随控件显隐横向跳动。
+      final bool showEntry =
+          controlsVisible &&
+          coordinator.canBacktrack &&
+          state is! SteinLoading &&
+          !_panelOpen;
 
       return Stack(
         clipBehavior: Clip.none,
         children: [
           ?layer,
           if (showEntry)
-            AnimatedPositioned(
-              duration: kOverlayFollowDuration,
-              curve: Curves.easeOut,
-              top: 10,
-              left: backtrackEntryLeft(controlsVisible: controlsVisible),
+            Positioned(
+              top: backtrackEntryTop(safeTop: safe.top),
+              left: backtrackEntryLeft(safeLeft: safe.left),
               child: _BacktrackEntry(onTap: _openPanel),
             ),
           if (_panelOpen)
@@ -208,6 +216,9 @@ class _QuestionLayer extends StatelessWidget {
             controlsVisible: controlsVisible,
           );
 
+    final EdgeInsets safe = plPlayerController.removeSafeArea
+        ? EdgeInsets.zero
+        : MediaQuery.viewPaddingOf(context);
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -216,8 +227,8 @@ class _QuestionLayer extends StatelessWidget {
           AnimatedPositioned(
             duration: kOverlayFollowDuration,
             curve: Curves.easeOut,
-            top: countdownChipTop(controlsVisible: controlsVisible),
-            right: 12,
+            top: countdownChipTop(controlsVisible: controlsVisible) + safe.top,
+            right: 12 + safe.right,
             child: _CountdownChip(coordinator: coordinator),
           ),
       ],

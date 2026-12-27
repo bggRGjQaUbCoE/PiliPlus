@@ -50,11 +50,16 @@ void main() {
       );
     });
 
-    test('进度回溯入口：控件展开时让开「返回 / 返回主页」按钮', () {
-      expect(backtrackEntryLeft(controlsVisible: false), 10);
-      final double shown = backtrackEntryLeft(controlsVisible: true);
-      expect(shown, greaterThanOrEqualTo(kHeaderButtonsWidth));
-      expect(shown, greaterThan(backtrackEntryLeft(controlsVisible: false)));
+    test('进度回溯入口：固定在顶栏下方并避开安全区', () {
+      expect(backtrackEntryTop(safeTop: 0), kHeaderBarHeight + 6);
+      expect(backtrackEntryLeft(safeLeft: 0), 12);
+      expect(backtrackEntryLeft(safeLeft: 24), 36);
+      expect(backtrackEntryTop(safeTop: 18), 18 + kHeaderBarHeight + 6);
+      expect(
+        backtrackEntryTop(safeTop: 0),
+        greaterThan(kHeaderBarHeight),
+        reason: '入口须在顶栏（含按钮与标题）下方，不能压住标题',
+      );
     });
 
     test('倒计时浮层：控件展开时下移到头部按钮行之下', () {

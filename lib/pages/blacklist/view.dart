@@ -137,13 +137,11 @@ class _BlackListPageState extends State<BlackListPage>
       title: const Text('屏蔽用户'),
       content: TextField(
         autofocus: true,
-        textInputAction: .done,
-        keyboardType: .number,
+        minLines: 3,
+        maxLines: 8,
+        textInputAction: .newline,
+        keyboardType: .multiline,
         onChanged: (value) => text = value,
-        onSubmitted: (value) {
-          Get.back();
-          _onAddMid(value);
-        },
         inputFormatters: [
           FilteringTextInputFormatter.allow(RegExp(r'[0-9\r\n]')),
         ],

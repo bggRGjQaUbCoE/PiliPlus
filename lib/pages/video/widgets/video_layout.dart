@@ -17,6 +17,8 @@
 
 // ignore_for_file: library_private_types_in_public_api
 
+import 'dart:math' as math;
+
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/slotted_helper.dart';
 import 'package:PiliPlus/pages/video/widgets/video_layout_constraints.dart';
@@ -39,7 +41,6 @@ class VideoLayout
     required this.intro,
 
     required this.padding,
-    required this.isVertical,
     required this.isPortrait,
     required this.isFullScreen,
   });
@@ -52,7 +53,6 @@ class VideoLayout
   final Widget? intro;
 
   final EdgeInsets padding;
-  final bool isVertical;
   final bool isPortrait;
   final bool isFullScreen;
 
@@ -72,7 +72,6 @@ class VideoLayout
     return _RenderVideoLayout(
       layoutType: layoutType,
       padding: padding,
-      isVertical: isVertical,
       isPortrait: isPortrait,
       isFullScreen: isFullScreen,
     );
@@ -86,7 +85,6 @@ class VideoLayout
     renderObject
       ..layoutType = layoutType
       ..padding = padding
-      ..isVertical = isVertical
       ..isPortrait = isPortrait
       ..isFullScreen = isFullScreen;
   }
@@ -102,7 +100,6 @@ class _RenderVideoLayout extends RenderBox
   _RenderVideoLayout({
     required this._layoutType,
     required this._padding,
-    required this._isVertical,
     required this._isPortrait,
     required this._isFullScreen,
   });
@@ -119,14 +116,6 @@ class _RenderVideoLayout extends RenderBox
   set padding(EdgeInsets value) {
     if (_padding == value) return;
     _padding = value;
-    markNeedsLayout();
-  }
-
-  bool _isVertical;
-  bool get isVertical => _isVertical;
-  set isVertical(bool value) {
-    if (_isVertical == value) return;
-    _isVertical = value;
     markNeedsLayout();
   }
 
@@ -153,18 +142,6 @@ class _RenderVideoLayout extends RenderBox
     final maxHeight = constraints.maxHeight;
     size = constraints.biggest;
 
-    // TODO(dom): impl
-    switch (_layoutType) {
-      case .V:
-        throw ArgumentError();
-      case .HLV:
-      case .HLH:
-      case .HSV:
-      case .HSH:
-      case .SV:
-      case .SH:
-    }
-
     Size appBarSize = .zero;
     final appBar = this.appBar;
     if (appBar != null) {
@@ -173,49 +150,166 @@ class _RenderVideoLayout extends RenderBox
       setOffset(appBar, .zero);
     }
 
-    double playerWidth, playerHeight, rightWidth;
-    if (isFullScreen) {
-      playerWidth = maxWidth;
-      playerHeight = maxHeight;
-      rightWidth = 0.0;
-    } else {
-      playerWidth =
-          clampDouble(maxHeight / maxWidth * 1.08, 0.5, 0.7) * maxWidth;
-      rightWidth = maxWidth - playerWidth;
-      if (maxWidth >= 720) {
-        rightWidth = clampDouble(rightWidth, 360, 425);
-        playerWidth = maxWidth - rightWidth;
-      }
-      playerHeight = (playerWidth - padding.left) / Style.aspectRatio16x9;
-    }
+    switch (_layoutType) {
+      case .V:
+        throw ArgumentError();
 
-    final player = this.player;
-    final playerSize = Size(
-      isFullScreen ? playerWidth : playerWidth - padding.left,
-      playerHeight,
-    );
-    player.layout(BoxConstraints.tight(playerSize));
-    setOffset(
-      player,
-      Offset(isFullScreen ? 0.0 : padding.left, appBarSize.height),
-    );
+      case .HLV:
+        double playerWidth, playerHeight, bodyWidth;
+        if (isFullScreen) {
+          playerWidth = maxWidth;
+          playerHeight = maxHeight;
+          bodyWidth = 0.0;
+        } else {
+          playerHeight = maxHeight - appBarSize.height - padding.bottom;
+          playerWidth = playerHeight / Style.aspectRatio16x9;
+          bodyWidth = math.max(
+            0.0,
+            (maxWidth - playerWidth - padding.horizontal) / 2,
+          );
+        }
+        final player = this.player;
+        final playerSize = Size(playerWidth, playerHeight);
+        player.layout(BoxConstraints.tight(playerSize));
+        setOffset(
+          player,
+          Offset(
+            isFullScreen ? 0.0 : (maxWidth - playerWidth) / 2,
+            appBarSize.height,
+          ),
+        );
 
-    if (!isFullScreen) {
-      final intro = this.intro;
-      if (intro != null) {
-        final dy = appBarSize.height + playerHeight;
-        final introSize = Size(playerWidth - padding.left, maxHeight - dy);
-        intro.layout(BoxConstraints.tight(introSize));
-        setOffset(intro, Offset(padding.left, dy));
-      }
+        if (!isFullScreen) {
+          final intro = this.intro;
+          final dy = appBarSize.height;
+          final bodyHeight = maxHeight - dy;
+          if (intro != null) {
+            final introSize = Size(bodyWidth - padding.left, bodyHeight);
+            intro.layout(BoxConstraints.tight(introSize));
+            setOffset(intro, Offset(padding.left, dy));
+          }
 
-      final body = this.body;
-      final bodySize = Size(
-        rightWidth - padding.right,
-        maxHeight - appBarSize.height,
-      );
-      body.layout(BoxConstraints.tight(bodySize));
-      setOffset(body, Offset(playerWidth, appBarSize.height));
+          final body = this.body;
+          final bodySize = Size(bodyWidth - padding.right, bodyHeight);
+          body.layout(BoxConstraints.tight(bodySize));
+          setOffset(body, Offset(maxWidth - bodyWidth - padding.right, dy));
+        }
+
+      case .HLH:
+        double playerWidth, playerHeight, rightWidth;
+        if (isFullScreen) {
+          playerWidth = maxWidth;
+          playerHeight = maxHeight;
+          rightWidth = 0.0;
+        } else {
+          playerWidth =
+              clampDouble(maxHeight / maxWidth * 1.08, 0.5, 0.7) * maxWidth;
+          rightWidth = maxWidth - playerWidth;
+          if (maxWidth >= 720) {
+            rightWidth = clampDouble(rightWidth, 360, 425);
+            playerWidth = maxWidth - rightWidth;
+          }
+          playerHeight = (playerWidth - padding.left) / Style.aspectRatio16x9;
+        }
+
+        final player = this.player;
+        final playerSize = Size(
+          isFullScreen ? playerWidth : playerWidth - padding.left,
+          playerHeight,
+        );
+        player.layout(BoxConstraints.tight(playerSize));
+        setOffset(
+          player,
+          Offset(isFullScreen ? 0.0 : padding.left, appBarSize.height),
+        );
+
+        if (!isFullScreen) {
+          final intro = this.intro;
+          if (intro != null) {
+            final dy = appBarSize.height + playerHeight;
+            final introSize = Size(
+              playerWidth - padding.left,
+              math.max(maxHeight - dy, 0.0),
+            );
+            intro.layout(BoxConstraints.tight(introSize));
+            setOffset(intro, Offset(padding.left, dy));
+          }
+
+          final body = this.body;
+          final bodySize = Size(
+            rightWidth - padding.right,
+            maxHeight - appBarSize.height,
+          );
+          body.layout(BoxConstraints.tight(bodySize));
+          setOffset(body, Offset(playerWidth, appBarSize.height));
+        }
+
+      case .HS:
+        double playerWidth, playerHeight, bottomHeight;
+        if (isFullScreen) {
+          playerWidth = maxWidth;
+          playerHeight = maxHeight;
+          bottomHeight = 0.0;
+        } else {
+          playerWidth = maxWidth;
+          playerHeight = maxHeight / 2.5;
+          bottomHeight = math.max(
+            0.0,
+            maxHeight - playerHeight - appBarSize.height,
+          );
+        }
+
+        final player = this.player;
+        final playerSize = Size(playerWidth, playerHeight);
+        player.layout(BoxConstraints.tight(playerSize));
+        setOffset(player, Offset(0.0, appBarSize.height));
+
+        if (!isFullScreen) {
+          final bodyWith = maxWidth - padding.horizontal;
+          final dy = appBarSize.height + playerHeight;
+          final bodySize = Size(bodyWith, bottomHeight);
+          final body = this.body..layout(BoxConstraints.tight(bodySize));
+          setOffset(
+            body,
+            Offset(maxWidth - bodyWith - padding.right, dy),
+          );
+        }
+
+      case .SH || .SV:
+        double playerWidth, playerHeight, rightWidth;
+        if (isFullScreen) {
+          playerWidth = maxWidth;
+          playerHeight = maxHeight;
+          rightWidth = 0.0;
+        } else {
+          playerHeight = maxHeight - padding.bottom;
+          playerWidth =
+              padding.left +
+              (_layoutType == .SH
+                  ? playerHeight * Style.aspectRatio16x9
+                  : playerHeight / Style.aspectRatio16x9);
+          rightWidth = maxWidth - playerWidth;
+        }
+        final player = this.player;
+        final playerSize = Size(
+          isFullScreen ? playerWidth : playerWidth - padding.left,
+          playerHeight,
+        );
+        player.layout(BoxConstraints.tight(playerSize));
+        setOffset(
+          player,
+          Offset(isFullScreen ? 0.0 : padding.left, appBarSize.height),
+        );
+
+        if (!isFullScreen) {
+          final body = this.body;
+          final bodySize = Size(
+            rightWidth - padding.right,
+            maxHeight - appBarSize.height,
+          );
+          body.layout(BoxConstraints.tight(bodySize));
+          setOffset(body, Offset(playerWidth, appBarSize.height));
+        }
     }
   }
 

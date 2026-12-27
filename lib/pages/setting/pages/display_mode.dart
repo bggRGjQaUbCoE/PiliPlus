@@ -2,14 +2,11 @@ import 'dart:async';
 
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
-import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
+import 'package:PiliPlus/utils/android/video_refresh.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
-import 'package:collection/collection.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
-import 'package:flutter/services.dart' show PlatformException;
+import 'package:flutter/services.dart' show EventChannel;
 import 'package:flutter_displaymode/flutter_displaymode.dart';
-import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 
 class SetDisplayMode extends StatefulWidget {
@@ -24,48 +21,79 @@ class _SetDisplayModeState extends State<SetDisplayMode> {
   DisplayMode? active;
   DisplayMode? preferred;
 
-  Box setting = GStorage.setting;
+  static const _events = EventChannel('piliplus/display-mode');
+  late final StreamSubscription<dynamic> _subscription;
+  bool _busy = true;
+  bool _match = false;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
-    init();
+    _subscription = _events.receiveBroadcastStream().listen((event) {
+      if (mounted && event is Map) {
+        final next = DisplayMode.fromJson(event.cast<String, dynamic>());
+        if (next != active) setState(() => active = next);
+      }
+    }, onError: (Object _) {});
+    unawaited(_readModes());
   }
 
-  // 获取所有的mode
-  Future<void> fetchAll() async {
-    preferred = await FlutterDisplayMode.preferred;
-    active = await FlutterDisplayMode.active;
-    setting.put(SettingBoxKey.displayMode, preferred.toString());
-    if (mounted) {
-      setState(() {});
-    }
+  @override
+  void dispose() {
+    unawaited(_subscription.cancel());
+    super.dispose();
   }
 
-  // 初始化mode/手动设置
-  Future<void> init() async {
+  Future<void> _readModes() async {
     try {
       modes = await FlutterDisplayMode.supported;
-    } on PlatformException catch (e) {
-      if (kDebugMode) debugPrint(e.toString());
+      final saved = GStorage.setting.get(SettingBoxKey.displayMode) as String?;
+      preferred = saved == null
+          ? await FlutterDisplayMode.preferred
+          : modes.firstWhere(
+              (mode) => mode.toString() == saved,
+              orElse: () => DisplayMode.auto,
+            );
+      final initial = await FlutterDisplayMode.active;
+      active ??= initial;
+      _match = GStorage.setting.get(
+        SettingBoxKey.matchVideoRefreshRate,
+        defaultValue: false,
+      );
+    } catch (_) {
+      _error = '无法读取系统刷新率';
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
+  }
 
-    final value = setting.get(SettingBoxKey.displayMode);
-    if (value != null) {
-      preferred = modes.firstWhereOrNull((e) => e.toString() == value);
-    }
-
-    preferred ??= DisplayMode.auto;
-
-    FlutterDisplayMode.setPreferredMode(preferred!).whenComplete(() {
-      Timer(const Duration(milliseconds: 100), fetchAll);
+  Future<void> _select(DisplayMode? mode) async {
+    if (mode == null || _busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
     });
+    try {
+      await VideoRefresh.update(null);
+      await FlutterDisplayMode.setPreferredMode(mode);
+      await GStorage.setting.put(SettingBoxKey.displayMode, mode.toString());
+      VideoRefresh.onChange?.call();
+      preferred = mode;
+      final previous = active;
+      final current = await FlutterDisplayMode.active;
+      if (identical(active, previous)) active = current;
+    } catch (_) {
+      _error = '无法更新或读取刷新率，请稍后重试';
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return SimpleScaffold(
-      appBar: AppBar(title: const Text('屏幕帧率设置')),
+      appBar: AppBar(title: const Text('屏幕刷新率')),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -74,35 +102,62 @@ class _SetDisplayModeState extends State<SetDisplayMode> {
             minLeft: 25,
             minBottom: 5,
             child: Text(
-              '没有生效？重启app试试',
-              style: TextStyle(color: Theme.of(context).colorScheme.outline),
+              _error ??
+                  (active == null
+                      ? '正在读取系统显示模式…'
+                      : '当前：${active!.refreshRate.toStringAsFixed(0)} Hz\n\n以下为应用偏好，实际刷新率由系统决定。'),
+              style: TextStyle(
+                color: _error == null
+                    ? ColorScheme.of(context).onSurfaceVariant
+                    : ColorScheme.of(context).error,
+              ),
             ),
           ),
           Expanded(
             child: RadioGroup(
-              onChanged: (newMode) {
-                FlutterDisplayMode.setPreferredMode(newMode!).whenComplete(
-                  () => Timer(const Duration(milliseconds: 100), fetchAll),
-                );
-              },
+              onChanged: _select,
               groupValue: preferred,
-              child: CustomScrollView(
-                slivers: [
-                  ViewSliverSafeArea.bottom(
-                    sliver: SliverList.builder(
-                      itemCount: modes.length,
-                      itemBuilder: (context, index) {
-                        final DisplayMode mode = modes[index];
-                        return RadioListTile<DisplayMode>(
-                          value: mode,
-                          title: mode == DisplayMode.auto
-                              ? const Text('自动')
-                              : Text('$mode${mode == active ? '  [系统]' : ''}'),
-                        );
-                      },
-                    ),
-                  ),
-                ],
+              child: ListView.builder(
+                itemCount: modes.length + 1,
+                padding: .only(
+                  bottom: MediaQuery.viewPaddingOf(context).bottom,
+                ),
+                itemBuilder: (context, index) {
+                  if (index == 0) {
+                    return SwitchListTile(
+                      title: const Text('全屏匹配视频帧率'),
+                      subtitle: Text(
+                        preferred == DisplayMode.auto
+                            ? '实验功能 · 同分辨率下尝试匹配，省电或高温时停用'
+                            : '选择「由系统决定」后可用',
+                      ),
+                      value: _match && preferred == DisplayMode.auto,
+                      onChanged: _busy || preferred != DisplayMode.auto
+                          ? null
+                          : (value) async {
+                              await GStorage.setting.put(
+                                SettingBoxKey.matchVideoRefreshRate,
+                                value,
+                              );
+                              VideoRefresh.onChange?.call();
+                              if (mounted) setState(() => _match = value);
+                            },
+                    );
+                  }
+                  final DisplayMode mode = modes[index - 1];
+                  return RadioListTile<DisplayMode>(
+                    value: mode,
+                    enabled: !_busy,
+                    title: mode == DisplayMode.auto
+                        ? const Text('由系统决定')
+                        : Text('${mode.refreshRate.toStringAsFixed(0)} Hz'),
+                    subtitle: mode == DisplayMode.auto
+                        ? null
+                        : Text(
+                            '${mode.width} × ${mode.height}${mode == active ? ' · 当前生效' : ''}',
+                          ),
+                  );
+                },
               ),
             ),
           ),

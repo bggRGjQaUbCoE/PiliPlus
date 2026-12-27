@@ -1,8 +1,26 @@
 diff --git a/packages/flutter/lib/src/gestures/multitap.dart b/packages/flutter/lib/src/gestures/multitap.dart
-index b81d16aff4e..dfd7e756034 100644
+index b81d16aff4e..89a1e1642f4 100644
 --- a/packages/flutter/lib/src/gestures/multitap.dart
 +++ b/packages/flutter/lib/src/gestures/multitap.dart
-@@ -260,7 +260,7 @@ class DoubleTapGestureRecognizer extends GestureRecognizer {
+@@ -173,6 +173,8 @@ class DoubleTapGestureRecognizer extends GestureRecognizer {
+   ///  * [GestureDetector.onDoubleTapDown], which exposes this callback.
+   GestureTapDownCallback? onDoubleTapDown;
+ 
++  GestureTapDownCallback? onDoubleTapUp;
++
+   /// Called when the user has tapped the screen with a primary button at the
+   /// same location twice in quick succession.
+   ///
+@@ -206,7 +208,7 @@ class DoubleTapGestureRecognizer extends GestureRecognizer {
+   @override
+   bool isPointerAllowed(PointerDownEvent event) {
+     if (_firstTap == null) {
+-      if (onDoubleTapDown == null && onDoubleTap == null && onDoubleTapCancel == null) {
++      if (onDoubleTapDown == null && onDoubleTap == null && onDoubleTapCancel == null && onDoubleTapUp == null) {
+         return false;
+       }
+     }
+@@ -260,7 +262,7 @@ class DoubleTapGestureRecognizer extends GestureRecognizer {
        if (_firstTap == null) {
          _registerFirstTap(tracker);
        } else {
@@ -11,7 +29,7 @@ index b81d16aff4e..dfd7e756034 100644
        }
      } else if (event is PointerMoveEvent) {
        if (!tracker.isWithinGlobalTolerance(event, kDoubleTapTouchSlop)) {
-@@ -336,12 +336,12 @@ class DoubleTapGestureRecognizer extends GestureRecognizer {
+@@ -336,12 +338,12 @@ class DoubleTapGestureRecognizer extends GestureRecognizer {
      _firstTap = tracker;
    }
  
@@ -26,7 +44,7 @@ index b81d16aff4e..dfd7e756034 100644
      _reset();
    }
  
-@@ -365,7 +365,7 @@ class DoubleTapGestureRecognizer extends GestureRecognizer {
+@@ -365,10 +367,22 @@ class DoubleTapGestureRecognizer extends GestureRecognizer {
      }
    }
  
@@ -35,3 +53,18 @@ index b81d16aff4e..dfd7e756034 100644
      if (onDoubleTap != null) {
        invokeCallback<void>('onDoubleTap', onDoubleTap!);
      }
++    if (onDoubleTapUp != null) {
++      invokeCallback<void>(
++        'onDoubleTapUp',
++        () => onDoubleTapUp!(
++          TapDownDetails(
++            kind: event.kind,
++            globalPosition: event.position,
++            localPosition: event.localPosition,
++          ),
++        ),
++      );
++    }
+   }
+ 
+   void _checkCancel() {

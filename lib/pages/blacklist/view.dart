@@ -144,7 +144,9 @@ class _BlackListPageState extends State<BlackListPage>
           Get.back();
           _onAddMid(value);
         },
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        inputFormatters: [
+          FilteringTextInputFormatter.allow(RegExp(r'[0-9\r\n]')),
+        ],
         decoration: const InputDecoration(
           labelText: 'UID',
           border: OutlineInputBorder(),

@@ -1,0 +1,215 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.example.piliplus</id>
+  <launchable type="desktop-id">com.example.piliplus.desktop</launchable>
+  <name>PiliPlus</name>
+  <summary>A third-party Bilibili client built with Flutter</summary>
+  <summary xml:lang="zh-CN">使用 Flutter 开发的哔哩哔哩第三方客户端</summary>
+  <summary xml:lang="zh-TW">使用 Flutter 開發的嗶哩嗶哩第三方用戶端</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <description>
+    <p>PiliPlus is a third-party Bilibili client developed with Flutter. It provides a smooth video, live streaming and community experience on Linux, Windows, macOS, Android and iOS.</p>
+    <p xml:lang="zh-CN">PiliPlus 是一个使用 Flutter 开发的哔哩哔哩第三方客户端，在 Linux、Windows、macOS、Android 和 iOS 上提供流畅的视频、直播与社区体验。</p>
+    <p xml:lang="zh-TW">PiliPlus 是一個使用 Flutter 開發的嗶哩嗶哩第三方用戶端，在 Linux、Windows、macOS、Android 與 iOS 上提供流暢的影片、直播與社群體驗。</p>
+    <p>Features:</p>
+    <p xml:lang="zh-CN">功能特性：</p>
+    <p xml:lang="zh-TW">功能特色：</p>
+    <ul>
+      <li>Play videos with danmaku, subtitles, multiple resolutions, audio quality and playback speed options, plus offline caching.</li>
+      <li xml:lang="zh-CN">支持弹幕、字幕、多种画质与音质、倍速播放，并支持离线缓存。</li>
+      <li xml:lang="zh-TW">支援彈幕、字幕、多種畫質與音質、倍速播放，並支援離線快取。</li>
+      <li>Watch live streams with danmaku, Super Chat and live notifications.</li>
+      <li xml:lang="zh-CN">观看直播，发送弹幕与 Super Chat，并接收直播通知。</li>
+      <li xml:lang="zh-TW">觀看直播，發送彈幕與 Super Chat，並接收直播通知。</li>
+      <li>Browse recommendations, popular videos, Bangumi, dynamics, comments and user profiles.</li>
+      <li xml:lang="zh-CN">浏览推荐、热门视频、番剧、动态、评论与用户主页。</li>
+      <li xml:lang="zh-TW">瀏覽推薦、熱門影片、番劇、動態、留言與使用者主頁。</li>
+      <li>Manage favorites, watch later, watch history, offline downloads and multiple accounts.</li>
+      <li xml:lang="zh-CN">管理收藏夹、稍后再看、观看记录、离线缓存与多账号。</li>
+      <li xml:lang="zh-TW">管理收藏夾、稍後觀看、觀看紀錄、離線快取與多帳號。</li>
+      <li>Support SponsorBlock, DLNA casting, WebDAV backup, picture-in-picture, MPRIS media controls and dark mode.</li>
+      <li xml:lang="zh-CN">支持 SponsorBlock、DLNA 投屏、WebDAV 备份、画中画、MPRIS 媒体控制与深色模式。</li>
+      <li xml:lang="zh-TW">支援 SponsorBlock、DLNA 投放、WebDAV 備份、子母畫面、MPRIS 媒體控制與深色模式。</li>
+    </ul>
+    <p>All APIs are collected from the official Bilibili website. PiliPlus is intended for learning and testing only.</p>
+    <p xml:lang="zh-CN">所有 API 均收集自哔哩哔哩官方网站。PiliPlus 仅供学习与测试使用。</p>
+    <p xml:lang="zh-TW">所有 API 皆收集自嗶哩嗶哩官方網站。PiliPlus 僅供學習與測試使用。</p>
+  </description>
+  <developer id="io.github.bggrgjqaubcoe">
+    <name>PiliPlus Contributors</name>
+    <name xml:lang="zh-CN">PiliPlus 贡献者</name>
+    <name xml:lang="zh-TW">PiliPlus 貢獻者</name>
+  </developer>
+  <url type="homepage">https://github.com/bggRGjQaUbCoE/PiliPlus</url>
+  <url type="bugtracker">https://github.com/bggRGjQaUbCoE/PiliPlus/issues</url>
+  <url type="vcs-browser">https://github.com/bggRGjQaUbCoE/PiliPlus</url>
+  <update_contact>githubaccount56556_AT_proton.me</update_contact>
+  <categories>
+    <category>AudioVideo</category>
+    <category>Video</category>
+    <category>Player</category>
+  </categories>
+  <keywords>
+    <keyword translate="no">Bilibili</keyword>
+    <keyword>video</keyword>
+    <keyword>danmaku</keyword>
+    <keyword>anime</keyword>
+    <keyword>bangumi</keyword>
+    <keyword>live streaming</keyword>
+    <keyword xml:lang="zh-CN">哔哩哔哩</keyword>
+    <keyword xml:lang="zh-CN">视频</keyword>
+    <keyword xml:lang="zh-CN">弹幕</keyword>
+    <keyword xml:lang="zh-CN">番剧</keyword>
+    <keyword xml:lang="zh-CN">直播</keyword>
+    <keyword xml:lang="zh-TW">嗶哩嗶哩</keyword>
+    <keyword xml:lang="zh-TW">影片</keyword>
+    <keyword xml:lang="zh-TW">彈幕</keyword>
+    <keyword xml:lang="zh-TW">番劇</keyword>
+    <keyword xml:lang="zh-TW">直播</keyword>
+  </keywords>
+  <screenshots>
+    <screenshot type="default">
+      <caption>PiliPlus on desktop and mobile</caption>
+      <caption xml:lang="zh-CN">PiliPlus 桌面端与移动端界面</caption>
+      <caption xml:lang="zh-TW">PiliPlus 桌面端與行動端介面</caption>
+      <image type="source" width="1920" height="1440">https://raw.githubusercontent.com/bggRGjQaUbCoE/PiliPlus/main/assets/screenshots/main_screen.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Video details and comments in light and dark themes</caption>
+      <caption xml:lang="zh-CN">浅色与深色主题下的视频详情和评论</caption>
+      <caption xml:lang="zh-TW">淺色與深色主題下的影片詳情和留言</caption>
+      <image type="source" width="1920" height="1440">https://raw.githubusercontent.com/bggRGjQaUbCoE/PiliPlus/main/assets/screenshots/174shots_so.png</image>
+    </screenshot>
+  </screenshots>
+  <releases>
+    <release version="2.2.2" date="2026-12-26">
+      <description>
+        <p>This release adds offline audio playback and audio-only caching, and improves account and media controls.</p>
+        <p xml:lang="zh-CN">本次更新新增离线音频播放与仅缓存音频功能，并改进账号与媒体控制。</p>
+        <p xml:lang="zh-TW">本次更新新增離線音訊播放與僅快取音訊功能，並改進帳號與媒體控制。</p>
+        <ul>
+          <li>Offline audio playback and audio-only video caching.</li>
+          <li xml:lang="zh-CN">支持离线音频播放与仅缓存视频音频。</li>
+          <li xml:lang="zh-TW">支援離線音訊播放與僅快取影片音訊。</li>
+          <li>Automatic account token refresh and full caching for multi-part collections.</li>
+          <li xml:lang="zh-CN">支持自动刷新账号 Token，合集列表支持缓存所有分 P。</li>
+          <li xml:lang="zh-TW">支援自動重新整理帳號 Token，合集列表支援快取所有分 P。</li>
+          <li>Previous and next buttons in media notifications.</li>
+          <li xml:lang="zh-CN">媒体通知添加切换上/下一个按钮。</li>
+          <li xml:lang="zh-TW">媒體通知新增切換上／下一個按鈕。</li>
+          <li>Geetest v4 login verification support.</li>
+          <li xml:lang="zh-CN">支持极验 v4 登录验证。</li>
+          <li xml:lang="zh-TW">支援極驗 v4 登入驗證。</li>
+          <li>Copy live danmaku and Super Chat text.</li>
+          <li xml:lang="zh-CN">支持复制直播弹幕与 Super Chat 文本。</li>
+          <li xml:lang="zh-TW">支援複製直播彈幕與 Super Chat 文字。</li>
+          <li>Various bug fixes, including video CDN links, HTTP/2, Linux minimum window size and macOS window handling.</li>
+          <li xml:lang="zh-CN">修复视频 CDN 链接、HTTP/2、Linux 最小窗口限制及 macOS 窗口问题等多个问题。</li>
+          <li xml:lang="zh-TW">修正影片 CDN 連結、HTTP/2、Linux 最小視窗限制及 macOS 視窗問題等多個問題。</li>
+        </ul>
+      </description>
+    </release>
+    <release version="2.2.1" date="2026-11-14">
+      <description>
+        <p>This release brings fan medal management, live streaming improvements and richer comment threads.</p>
+        <p xml:lang="zh-CN">本次更新带来粉丝勋章管理、直播改进以及更丰富的评论楼中楼。</p>
+        <p xml:lang="zh-TW">本次更新帶來粉絲勳章管理、直播改進以及更豐富的留言回覆串。</p>
+        <ul>
+          <li>Manage fan medals and automatically equip the matching medal in live rooms.</li>
+          <li xml:lang="zh-CN">支持管理粉丝勋章，进入直播间可自动佩戴对应粉丝牌。</li>
+          <li xml:lang="zh-TW">支援管理粉絲勳章，進入直播間可自動配戴對應粉絲牌。</li>
+          <li>View the full text of dynamic posts.</li>
+          <li xml:lang="zh-CN">动态支持查看全文。</li>
+          <li xml:lang="zh-TW">動態支援檢視全文。</li>
+          <li>Update cached collection information and cache subtitles, segments and loudness data.</li>
+          <li xml:lang="zh-CN">支持更新已缓存视频的合集信息，并缓存字幕、分段与音量均衡信息。</li>
+          <li xml:lang="zh-TW">支援更新已快取影片的合集資訊，並快取字幕、分段與音量均衡資訊。</li>
+          <li>Desktop recommendations, live picture-in-picture and refresh/danmaku buttons in media notifications.</li>
+          <li xml:lang="zh-CN">支持桌面端推荐、直播画中画，以及媒体通知中的刷新与弹幕按钮。</li>
+          <li xml:lang="zh-TW">支援桌面端推薦、直播子母畫面，以及媒體通知中的重新整理與彈幕按鈕。</li>
+          <li>Live heartbeat and intimacy reporting, and threaded reply chains.</li>
+          <li xml:lang="zh-CN">直播支持上报心跳与增加亲密度，楼中楼评论支持线程式显示。</li>
+          <li xml:lang="zh-TW">直播支援回報心跳與增加親密度，留言回覆串支援執行緒式顯示。</li>
+          <li>Various bug fixes.</li>
+          <li xml:lang="zh-CN">修复多个问题。</li>
+          <li xml:lang="zh-TW">修正多個問題。</li>
+        </ul>
+      </description>
+    </release>
+    <release version="2.2.0" date="2026-11-01">
+      <description>
+        <p>This release reworks settings and desktop features, and migrates Bangumi and PUGV APIs to OGV.</p>
+        <p xml:lang="zh-CN">本次更新调整了设置与桌面端功能，并将番剧与课堂 API 迁移至 OGV。</p>
+        <p xml:lang="zh-TW">本次更新調整了設定與桌面端功能，並將番劇與課堂 API 遷移至 OGV。</p>
+        <ul>
+          <li>Switch between Bangumi and Drama PVs, and display subscriptions in reverse order by default.</li>
+          <li xml:lang="zh-CN">支持切换番剧/剧集 PV，我的订阅默认倒序显示。</li>
+          <li xml:lang="zh-TW">支援切換番劇／劇集 PV，我的訂閱預設倒序顯示。</li>
+          <li>Filter blacklisted items from recommendations and show fan medals on user profiles.</li>
+          <li xml:lang="zh-CN">相关推荐过滤黑名单，用户主页支持显示粉丝勋章。</li>
+          <li xml:lang="zh-TW">相關推薦過濾黑名單，使用者主頁支援顯示粉絲勳章。</li>
+          <li>Desktop progress bar hover previews, video bottom bar duration font size and scroll-wheel volume control.</li>
+          <li xml:lang="zh-CN">桌面端进度条支持悬停预览画面、视频底栏时长字体大小调整与滚轮调节音量。</li>
+          <li xml:lang="zh-TW">桌面端進度條支援懸停預覽畫面、影片底欄時長字型大小調整與滾輪調節音量。</li>
+          <li>Keyboard shortcuts for playback speed and long-press seeking.</li>
+          <li xml:lang="zh-CN">键盘方向键支持长按持续回退，支持 , 与 . 键逐档切换倍速。</li>
+          <li xml:lang="zh-TW">鍵盤方向鍵支援長按持續倒轉，支援 , 與 . 鍵逐段切換倍速。</li>
+          <li>Linux embedded WebView refactor, MPRIS multimedia controls and network type detection.</li>
+          <li xml:lang="zh-CN">重构 Linux 内嵌 WebView，支持多媒体控制与网络类型检测。</li>
+          <li xml:lang="zh-TW">重構 Linux 內嵌 WebView，支援多媒體控制與網路類型偵測。</li>
+          <li>Watch history, watch later and subscriptions on the "Mine" page, custom buvid and full data export/import.</li>
+          <li xml:lang="zh-CN">我的页面支持显示观看记录、稍后再看与我的订阅，支持自定义 buvid 与导出/导入所有数据。</li>
+          <li xml:lang="zh-TW">我的頁面支援顯示觀看紀錄、稍後觀看與我的訂閱，支援自訂 buvid 與匯出／匯入所有資料。</li>
+        </ul>
+      </description>
+    </release>
+    <release version="2.1.6" date="2026-10-05"/>
+    <release version="2.1.5" date="2026-09-25"/>
+  </releases>
+  <content_rating type="oars-1.1">
+    <content_attribute id="violence-cartoon">mild</content_attribute>
+    <content_attribute id="violence-fantasy">mild</content_attribute>
+    <content_attribute id="violence-realistic">mild</content_attribute>
+    <content_attribute id="violence-bloodshed">mild</content_attribute>
+    <content_attribute id="violence-sexual">none</content_attribute>
+    <content_attribute id="violence-desecration">none</content_attribute>
+    <content_attribute id="violence-slavery">none</content_attribute>
+    <content_attribute id="drugs-alcohol">mild</content_attribute>
+    <content_attribute id="drugs-narcotics">none</content_attribute>
+    <content_attribute id="drugs-tobacco">mild</content_attribute>
+    <content_attribute id="sex-nudity">none</content_attribute>
+    <content_attribute id="sex-themes">mild</content_attribute>
+    <content_attribute id="language-profanity">mild</content_attribute>
+    <content_attribute id="language-humor">mild</content_attribute>
+    <content_attribute id="language-discrimination">mild</content_attribute>
+    <content_attribute id="social-chat">moderate</content_attribute>
+    <content_attribute id="social-info">mild</content_attribute>
+    <content_attribute id="social-audio">none</content_attribute>
+    <content_attribute id="social-location">none</content_attribute>
+    <content_attribute id="social-contacts">none</content_attribute>
+    <content_attribute id="money-purchasing">mild</content_attribute>
+    <content_attribute id="money-advertising">mild</content_attribute>
+    <content_attribute id="money-gambling">none</content_attribute>
+  </content_rating>
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <recommends>
+    <internet>always</internet>
+  </recommends>
+  <supports>
+    <internet>offline-only</internet>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>touch</control>
+  </supports>
+  <provides>
+    <binary>piliplus</binary>
+    <mediatype>x-scheme-handler/bilibili</mediatype>
+  </provides>
+  <branding>
+    <color type="primary" scheme_preference="light">#5cb67b</color>
+    <color type="primary" scheme_preference="dark">#5cb67b</color>
+  </branding>
+</component>

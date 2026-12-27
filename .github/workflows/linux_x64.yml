@@ -55,12 +55,14 @@ jobs:
           pushd "PiliPlus_linux_${{ env.version }}_amd64"
           mkdir -p opt/PiliPlus
           mkdir -p usr/share/applications
+          mkdir -p usr/share/metainfo
           mkdir -p usr/share/icons/hicolor/512x512/apps
 
           printf "复制文件...\n"
           cp -r ../build/linux/x64/release/bundle/* opt/PiliPlus
           cp -r ../assets/linux/DEBIAN .
           cp ../assets/linux/com.example.piliplus.desktop usr/share/applications
+          cp ../assets/linux/com.example.piliplus.metainfo.xml usr/share/metainfo
           cp ../assets/images/logo/logo.png usr/share/icons/hicolor/512x512/apps/piliplus.png
 
           printf "修改控制文件...\n"
@@ -77,6 +79,7 @@ jobs:
           md5sum opt/PiliPlus/piliplus >> DEBIAN/md5sums
           md5sum opt/PiliPlus/lib/* >> DEBIAN/md5sums
           md5sum opt/PiliPlus/data/icudtl.dat >> DEBIAN/md5sums
+          md5sum usr/share/metainfo/com.example.piliplus.metainfo.xml >> DEBIAN/md5sums
 
           printf "设置权限...\n"
           chmod 0644 DEBIAN/control
@@ -103,6 +106,7 @@ jobs:
           mkdir -p "$SRC_DIR/bundle" "$SRC_DIR/assets"
           cp -r build/linux/x64/release/bundle/* "$SRC_DIR/bundle/"
           cp assets/linux/com.example.piliplus.desktop "$SRC_DIR/assets/com.example.piliplus.desktop"
+          cp assets/linux/com.example.piliplus.metainfo.xml "$SRC_DIR/assets/com.example.piliplus.metainfo.xml"
           cp assets/images/logo/logo.png "$SRC_DIR/assets/piliplus.png"
           tar -zcvf "$RPM_BUILD_ROOT/SOURCES/piliplus-${{ env.version }}.tar.gz" -C "$PWD" "piliplus-${{ env.version }}"
 
@@ -137,6 +141,9 @@ jobs:
           mkdir -p %{buildroot}/usr/share/applications
           install -m 644 assets/com.example.piliplus.desktop %{buildroot}/usr/share/applications/com.example.piliplus.desktop
 
+          mkdir -p %{buildroot}/usr/share/metainfo
+          install -m 644 assets/com.example.piliplus.metainfo.xml %{buildroot}/usr/share/metainfo/com.example.piliplus.metainfo.xml
+
           mkdir -p %{buildroot}/usr/share/icons/hicolor/512x512/apps
           install -m 644 assets/piliplus.png %{buildroot}/usr/share/icons/hicolor/512x512/apps/piliplus.png
 
@@ -152,6 +159,7 @@ jobs:
           /opt/PiliPlus
           /usr/bin/piliplus
           /usr/share/applications/com.example.piliplus.desktop
+          /usr/share/metainfo/com.example.piliplus.metainfo.xml
           /usr/share/icons/hicolor/512x512/apps/piliplus.png
 
           %changelog
@@ -181,6 +189,7 @@ jobs:
           mkdir -p "$APPDIR/usr/bin"
           mkdir -p "$APPDIR/usr/lib"
           mkdir -p "$APPDIR/usr/share/applications"
+          mkdir -p "$APPDIR/usr/share/metainfo"
           mkdir -p "$APPDIR/usr/share/icons/hicolor/512x512/apps"
 
           printf "复制应用文件...\n"
@@ -189,6 +198,8 @@ jobs:
           printf "复制桌面文件和图标...\n"
           cp assets/linux/com.example.piliplus.desktop "$APPDIR/com.example.piliplus.desktop"
           cp assets/linux/com.example.piliplus.desktop "$APPDIR/usr/share/applications/com.example.piliplus.desktop"
+          cp assets/linux/com.example.piliplus.metainfo.xml "$APPDIR/usr/share/metainfo/com.example.piliplus.metainfo.xml"
+          ln -s com.example.piliplus.metainfo.xml "$APPDIR/usr/share/metainfo/com.example.piliplus.appdata.xml"
           cp assets/images/logo/logo.png "$APPDIR/piliplus.png"
           cp assets/images/logo/logo.png "$APPDIR/usr/share/icons/hicolor/512x512/apps/piliplus.png"
 

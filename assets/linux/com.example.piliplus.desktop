@@ -2,7 +2,8 @@
 Type=Application
 Name=PiliPlus
 Comment=A third-party Bilibili Client developed in Flutter
-Comment[zh_CN]=使用 Flutter 开发的 BiliBili 第三方客户端
+Comment[zh_CN]=使用 Flutter 开发的哔哩哔哩第三方客户端
+Comment[zh_TW]=使用 Flutter 開發的嗶哩嗶哩第三方用戶端
 Exec=piliplus %u
 Icon=piliplus
 Terminal=false

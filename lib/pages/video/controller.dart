@@ -1130,6 +1130,9 @@ class VideoDetailController extends GetxController
     return interactive.onPlaybackCompleted();
   }
 
+  /// 播放器开始/恢复播放：复位本段完成标记（回拖重看后能再次触发互动）。
+  void onPlaybackStarted() => interactive.onPlaybackStarted();
+
   Future<void> getSteinEdgeInfo([int? edgeId]) async {
     await interactive.enterNode(edgeId);
     steinEdgeInfo = interactive.currentNode;

@@ -338,6 +338,15 @@ class InteractiveCoordinator {
     return true;
   }
 
+  /// 播放器开始/恢复播放本段（例如用户回拖重看）：重置本段完成标记，
+  /// 使再次播完后能重新触发选项展示/自动推进。
+  void onPlaybackStarted() {
+    if (_segmentCompleted || _completionHandled) {
+      _segmentCompleted = false;
+      _completionHandled = false;
+    }
+  }
+
   /// 展示当前问题的选项层。
   void showQuestion() {
     final SteinUiState state = uiState.value;
@@ -533,17 +542,10 @@ class InteractiveCoordinator {
     final InteractiveCheckpoint? first = history.firstOrNull;
     final int? startEdgeId = first?.edgeId;
     final int? startCid = first?.cid;
-    // 保存旧状态，切换失败时恢复。
-    final InteractiveSession oldSession = session;
-    final List<InteractiveCheckpoint> oldHistory = history.toList();
-    final EdgeInfoData? oldNode = currentNode;
-    final NodePlan? oldPlan = currentPlan;
     _switching = true;
+    final int gen = _generation;
     _stopCountdown();
     _hide();
-    initSession();
-    final int gen = _generation;
-    _switching = true;
     bool ok = true;
     if (startCid != null) {
       try {
@@ -559,14 +561,12 @@ class InteractiveCoordinator {
       return;
     }
     if (!ok) {
-      session = oldSession;
-      history.assignAll(oldHistory);
-      currentNode = oldNode;
-      currentPlan = oldPlan;
-      _switching = false;
+      // 切换失败：保留当前会话与历史，避免旧状态被提前清空。
       _fail('重播切换分P失败(cid $startCid)');
       return;
     }
+    // 切换成功后再重建会话。
+    initSession();
     await enterNode(startEdgeId, cid: startCid);
   }
 

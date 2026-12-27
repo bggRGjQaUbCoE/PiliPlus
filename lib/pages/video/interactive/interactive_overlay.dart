@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/models_new/video/video_stein_edgeinfo/choice.dart';
 import 'package:PiliPlus/pages/video/interactive/hotspot_choices.dart';
@@ -50,15 +52,26 @@ class SteinOverlay extends StatefulWidget {
 class _SteinOverlayState extends State<SteinOverlay> {
   bool _panelOpen = false;
 
+  StreamSubscription? _historySub;
+
   @override
   void initState() {
     super.initState();
-    widget.coordinator.history.addListener(_onHistoryChanged);
+    _historySub = widget.coordinator.history.listen(_onHistoryChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant SteinOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.coordinator != widget.coordinator) {
+      _historySub?.cancel();
+      _historySub = widget.coordinator.history.listen(_onHistoryChanged);
+    }
   }
 
   @override
   void dispose() {
-    widget.coordinator.history.removeListener(_onHistoryChanged);
+    _historySub?.cancel();
     if (_panelOpen) {
       widget.coordinator.resumeCountdown();
     }
@@ -66,7 +79,7 @@ class _SteinOverlayState extends State<SteinOverlay> {
   }
 
   /// 回溯历史被清空/截断（切节点、重播、离开互动视频）时收起面板。
-  void _onHistoryChanged() {
+  void _onHistoryChanged(dynamic _) {
     if (_panelOpen && !widget.coordinator.canBacktrack) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _panelOpen && !widget.coordinator.canBacktrack) {

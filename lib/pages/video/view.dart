@@ -229,6 +229,10 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   // 播放器状态监听
   Future<void> playerListener(PlayerStatus status) async {
     _overlayContext?.refresh();
+    if (status.isPlaying) {
+      // 回拖重看/重新播放本段时复位互动完成标记，避免再次播完被去重吞掉。
+      videoDetailController.onPlaybackStarted();
+    }
 
     final positions = videoDetailController.nestedScrollController.positions;
     if (positions.isNotEmpty) {

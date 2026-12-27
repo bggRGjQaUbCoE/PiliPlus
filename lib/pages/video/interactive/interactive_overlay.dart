@@ -558,7 +558,7 @@ class _ChapterCard extends StatelessWidget {
                           height: 83.25,
                           quality: 100,
                           // 分P截图可能不存在（404），退回占位图标。
-                          getPlaceHolder: () => const _CoverPlaceholder(),
+                          placeHolder: () => const _CoverPlaceholder(),
                           borderRadius: const BorderRadius.all(
                             Radius.circular(4),
                           ),

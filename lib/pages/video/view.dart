@@ -964,7 +964,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           isPortrait: isPortrait,
           isFullScreen: isFullScreen || isPipMode,
           intro: switch (layoutType) {
-            .HLH => videoIntro(
+            .HLH when !videoDetailController.isFileSource => videoIntro(
               needRelated: false,
               needCtr: false,
               expandable: false,

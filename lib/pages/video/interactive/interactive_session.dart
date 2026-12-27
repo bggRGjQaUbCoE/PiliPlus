@@ -100,9 +100,10 @@ class InteractiveSession {
       return true;
     }
     final List<ExpressionFailure> log = <ExpressionFailure>[];
+    // 在变量副本上求值：条件表达式里的赋值不允许污染会话变量。
     final (bool ok, ExpressionFailure? err) = evalCondition(
       cond,
-      vars,
+      Map<String, double>.of(vars),
       log: log,
     );
     if (err != null) {

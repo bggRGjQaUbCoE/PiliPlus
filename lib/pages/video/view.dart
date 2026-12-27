@@ -19,7 +19,6 @@ import 'package:PiliPlus/common/widgets/svg/play_icon.dart';
 import 'package:PiliPlus/models/common/episode_panel_type.dart';
 import 'package:PiliPlus/models/common/pgc_episode_type.dart';
 import 'package:PiliPlus/models_new/pgc/pgc_info_model/result.dart';
-import 'package:PiliPlus/models_new/video/video_stein_edgeinfo/choice.dart';
 import 'package:PiliPlus/models_new/video/video_tag/data.dart';
 import 'package:PiliPlus/pages/common/common_intro_controller.dart';
 import 'package:PiliPlus/pages/danmaku/view.dart';
@@ -1297,63 +1296,6 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         ),
       ],
     );
-  }
-
-  Widget _buildSteinItem(Choice item) {
-    return FilledButton.tonal(
-      style: FilledButton.styleFrom(
-        shape: const RoundedRectangleBorder(
-          borderRadius: .all(.circular(6)),
-        ),
-        backgroundColor: theme.colorScheme.secondaryContainer.withValues(
-          alpha: 0.8,
-        ),
-        padding: const EdgeInsets.symmetric(
-          horizontal: 15,
-          vertical: 10,
-        ),
-        visualDensity: VisualDensity.compact,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
-      onPressed: () {
-        ugcIntroController.onChangeEpisode(item, isStein: true);
-        videoDetailController.getSteinEdgeInfo(item.id);
-      },
-      child: Text(item.option!),
-    );
-  }
-
-  Widget _buildSteinEdge() {
-    if (videoDetailController.showSteinEdgeInfo.value) {
-      try {
-        return Align(
-          alignment: Alignment.bottomCenter,
-          child: Padding(
-            padding: EdgeInsets.only(
-              left: 16,
-              right: 16,
-              bottom: plPlayerController?.showControls.value == true ? 75 : 16,
-            ),
-            child: Wrap(
-              spacing: 25,
-              runSpacing: 10,
-              children: videoDetailController
-                  .steinEdgeInfo!
-                  .edges!
-                  .questions!
-                  .first
-                  .choices!
-                  .map(_buildSteinItem)
-                  .toList(),
-            ),
-          ),
-        );
-      } catch (e) {
-        if (kDebugMode) debugPrint('build stein edges: $e');
-        return const SizedBox.shrink();
-      }
-    }
-    return const SizedBox.shrink();
   }
 
   Widget localIntroPanel({bool needCtr = true}) {

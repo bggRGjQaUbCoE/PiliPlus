@@ -93,6 +93,12 @@ class InteractiveCoordinator {
   final Set<String> _visitedSigs = <String>{};
   int _autoDepth = 0;
 
+  /// 本段视频的播放完成事件是否已处理（防止播放器重复上报导致重复展示/重启倒计时）。
+  bool _completionHandled = false;
+
+  /// 倒计时暂挂（回溯面板打开等 UI 交互期间不计时）。
+  bool _countdownHeld = false;
+
   Timer? _countdownTimer;
 
   /// 倒计时剩余毫秒（0 表示不倒计时）。
@@ -121,20 +127,26 @@ class InteractiveCoordinator {
     currentPlan = null;
     _switching = false;
     _segmentCompleted = false;
+    _completionHandled = false;
     _pendingEdgeId = null;
     _visitedSigs.clear();
     _autoDepth = 0;
+    _countdownHeld = false;
     history.clear();
     loadFailed.value = false;
     lastError = null;
-    overlayVisible.value = false;
+    _hide();
     uiState.value = const SteinUiState.idle();
   }
 
   void dispose() {
     _generation++;
+    _switching = false;
     _stopCountdown();
-    overlayVisible.value = false;
+    _completionHandled = false;
+    _hide();
+    // 离开互动视频/关闭页面：清空回溯历史，避免浮层入口残留到普通视频。
+    history.clear();
   }
 
   /// 展示互动层（选项 / 失败重试 / 结束态）。
@@ -168,14 +180,18 @@ class InteractiveCoordinator {
     final int gen = _nextGen;
     _stopCountdown();
     _pendingEdgeId = edgeId;
+    // 进入新节点先收起旧浮层（并同步 onHideQuestion），避免旧选项/错误层残留。
+    _hide();
     uiState.value = const SteinUiState.loading();
     loadFailed.value = false;
 
-    final (EdgeInfoData? data, int code, String msg) = await _fetch(
-      getBvid(),
-      gv,
-      edgeId: edgeId,
-    );
+    (EdgeInfoData?, int, String) res;
+    try {
+      res = await _fetch(getBvid(), gv, edgeId: edgeId);
+    } catch (e) {
+      res = (null, -1, e.toString());
+    }
+    final (EdgeInfoData? data, int code, String msg) = res;
     if (gen != _generation) {
       return false;
     }
@@ -301,6 +317,10 @@ class InteractiveCoordinator {
     if (getGraphVersion() == null) {
       return false;
     }
+    if (_completionHandled) {
+      return true;
+    }
+    _completionHandled = true;
     _segmentCompleted = true;
     switch (uiState.value) {
       case SteinQuestion():
@@ -353,7 +373,7 @@ class InteractiveCoordinator {
       return;
     }
     final String sig = '${auto.id}|${_sigVars(nextVars)}';
-    if (!_visitedSigs.add(sig)) {
+    if (_visitedSigs.contains(sig)) {
       _fail('检测到重复的自动分支，已停止（疑似环图）');
       return;
     }
@@ -364,19 +384,32 @@ class InteractiveCoordinator {
     }
 
     _switching = true;
+    final int gen = _generation;
     _stopCountdown();
     _hide();
-    final bool ok = await onSwitchPart(cid, auto.option ?? auto.title);
-    _switching = false;
+    bool ok;
+    try {
+      ok = await onSwitchPart(cid, auto.option ?? auto.title);
+    } catch (e) {
+      ok = false;
+    }
+    if (gen == _generation) {
+      _switching = false;
+    }
+    if (gen != _generation) {
+      return;
+    }
     if (!ok) {
       // 变量尚未提交，无需回滚。
       _fail('切换分P失败(cid $cid)');
       _show();
       return;
     }
+    // 切换成功后再登记分支签名与提交变量，失败重试不会被误判成环图。
+    _visitedSigs.add(sig);
     session.commitVars(nextVars, action: auto.nativeAction);
     _autoDepth++;
-    _segmentCompleted = false;
+    _resetSegment();
     await enterNode(auto.id, cid: cid);
   }
 
@@ -413,8 +446,20 @@ class InteractiveCoordinator {
     }
 
     _hide();
-    final bool ok = await onSwitchPart(cid, choice.option ?? choice.title);
-    _switching = false;
+    _switching = true;
+    final int gen = _generation;
+    bool ok;
+    try {
+      ok = await onSwitchPart(cid, choice.option ?? choice.title);
+    } catch (e) {
+      ok = false;
+    }
+    if (gen == _generation) {
+      _switching = false;
+    }
+    if (gen != _generation) {
+      return;
+    }
     if (!ok) {
       session.restoreSnapshot(before);
       _fail('切换分P失败(cid $cid)');
@@ -425,7 +470,7 @@ class InteractiveCoordinator {
     // 用户主动选择后开启新的路径：清空自动跳转的环图记录。
     _visitedSigs.clear();
     _autoDepth = 0;
-    _segmentCompleted = false;
+    _resetSegment();
     await enterNode(choice.id, cid: cid);
   }
 
@@ -449,25 +494,34 @@ class InteractiveCoordinator {
     }
     final InteractiveCheckpoint cp = history[index];
     _switching = true;
+    final int gen = _generation;
     _stopCountdown();
     _hide();
+    final int? cid = cp.cid;
+    bool ok = true;
+    if (cid != null) {
+      try {
+        ok = await onSwitchPart(cid, cp.title);
+      } catch (e) {
+        ok = false;
+      }
+    }
+    if (gen == _generation) {
+      _switching = false;
+    }
+    if (gen != _generation) {
+      return;
+    }
+    if (!ok) {
+      // 切换失败：历史与变量保持原样，避免状态被提前破坏。
+      _fail('回溯切换分P失败(cid $cid)');
+      return;
+    }
     session.restoreSnapshot(cp.vars);
     history.removeRange(index + 1, history.length);
     _visitedSigs.clear();
     _autoDepth = 0;
-    _segmentCompleted = false;
-
-    final int? cid = cp.cid;
-    if (cid != null) {
-      final bool ok = await onSwitchPart(cid, cp.title);
-      _switching = false;
-      if (!ok) {
-        _fail('回溯切换分P失败(cid $cid)');
-        return;
-      }
-    } else {
-      _switching = false;
-    }
+    _resetSegment();
     await enterNode(cp.edgeId, cid: cid);
   }
 
@@ -476,22 +530,42 @@ class InteractiveCoordinator {
     if (_switching) {
       return;
     }
-    final int? startEdgeId = history.firstOrNull?.edgeId;
-    final int? startCid = history.firstOrNull?.cid;
+    final InteractiveCheckpoint? first = history.firstOrNull;
+    final int? startEdgeId = first?.edgeId;
+    final int? startCid = first?.cid;
+    // 保存旧状态，切换失败时恢复。
+    final InteractiveSession oldSession = session;
+    final List<InteractiveCheckpoint> oldHistory = history.toList();
+    final EdgeInfoData? oldNode = currentNode;
+    final NodePlan? oldPlan = currentPlan;
     _switching = true;
     _stopCountdown();
     _hide();
     initSession();
+    final int gen = _generation;
     _switching = true;
+    bool ok = true;
     if (startCid != null) {
-      final bool ok = await onSwitchPart(startCid, null);
-      _switching = false;
-      if (!ok) {
-        _fail('重播切换分P失败(cid $startCid)');
-        return;
+      try {
+        ok = await onSwitchPart(startCid, null);
+      } catch (e) {
+        ok = false;
       }
-    } else {
+    }
+    if (gen == _generation) {
       _switching = false;
+    }
+    if (gen != _generation) {
+      return;
+    }
+    if (!ok) {
+      session = oldSession;
+      history.assignAll(oldHistory);
+      currentNode = oldNode;
+      currentPlan = oldPlan;
+      _switching = false;
+      _fail('重播切换分P失败(cid $startCid)');
+      return;
     }
     await enterNode(startEdgeId, cid: startCid);
   }
@@ -522,6 +596,9 @@ class InteractiveCoordinator {
     _countdownTimer = Timer.periodic(const Duration(milliseconds: 100), (
       Timer timer,
     ) {
+      if (_countdownHeld) {
+        return;
+      }
       countdownMs.value -= 100;
       if (countdownMs.value <= 0) {
         countdownMs.value = 0;
@@ -550,6 +627,23 @@ class InteractiveCoordinator {
   void _stopCountdown() {
     _countdownTimer?.cancel();
     _countdownTimer = null;
+    _countdownHeld = false;
+  }
+
+  /// 新的一段视频开始：重置「本段播放完成」状态。
+  void _resetSegment() {
+    _segmentCompleted = false;
+    _completionHandled = false;
+  }
+
+  /// 暂挂倒计时（回溯面板打开等 UI 操作期间调用）。
+  void holdCountdown() {
+    _countdownHeld = true;
+  }
+
+  /// 恢复倒计时。
+  void resumeCountdown() {
+    _countdownHeld = false;
   }
 
   /// 变量签名（有序），用于环图检测。

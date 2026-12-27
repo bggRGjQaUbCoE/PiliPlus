@@ -50,12 +50,47 @@ class SteinOverlay extends StatefulWidget {
 class _SteinOverlayState extends State<SteinOverlay> {
   bool _panelOpen = false;
 
+  @override
+  void initState() {
+    super.initState();
+    widget.coordinator.history.addListener(_onHistoryChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.coordinator.history.removeListener(_onHistoryChanged);
+    if (_panelOpen) {
+      widget.coordinator.resumeCountdown();
+    }
+    super.dispose();
+  }
+
+  /// 回溯历史被清空/截断（切节点、重播、离开互动视频）时收起面板。
+  void _onHistoryChanged() {
+    if (_panelOpen && !widget.coordinator.canBacktrack) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _panelOpen && !widget.coordinator.canBacktrack) {
+          _closePanel();
+        }
+      });
+    }
+  }
+
   void _openPanel() {
+    // 面板打开期间暂挂倒计时，避免倒计时结束在面板下方偷偷切走分P。
+    widget.coordinator.holdCountdown();
     widget.plPlayerController.pause();
     setState(() => _panelOpen = true);
   }
 
   void _closePanel() {
+    if (!_panelOpen) {
+      return;
+    }
+    widget.coordinator.resumeCountdown();
+    if (!mounted) {
+      return;
+    }
     setState(() => _panelOpen = false);
   }
 
@@ -101,9 +136,21 @@ class _SteinOverlayState extends State<SteinOverlay> {
             ),
           if (_panelOpen)
             Positioned.fill(
-              child: _BacktrackPanel(
-                coordinator: coordinator,
-                onClose: _closePanel,
+              child: PopScope(
+                canPop: false,
+                onPopInvokedWithResult: (bool didPop, Object? result) {
+                  if (!didPop) {
+                    _closePanel();
+                  }
+                },
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _closePanel,
+                  child: _BacktrackPanel(
+                    coordinator: coordinator,
+                    onClose: _closePanel,
+                  ),
+                ),
               ),
             ),
         ],
@@ -399,7 +446,10 @@ class _BacktrackPanel extends StatelessWidget {
                   ),
                   const Spacer(),
                   IconButton(
-                    onPressed: coordinator.restart,
+                    onPressed: () {
+                      onClose();
+                      coordinator.restart();
+                    },
                     tooltip: '重播',
                     icon: const Icon(
                       Icons.replay,

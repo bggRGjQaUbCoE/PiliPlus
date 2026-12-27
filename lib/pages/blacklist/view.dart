@@ -106,17 +106,26 @@ class _BlackListPageState extends State<BlackListPage>
     );
   }
 
-  void _onAddMid(String mid) {
-    if (mid.isEmpty) return;
-    int intMid;
-    try {
-      intMid = int.parse(mid);
-    } catch (e) {
-      SmartDialog.showToast(e.toString());
-      return;
+  void _onAddMid(String text) {
+    // 按换行拆成 List<String>，同时兼容 \r\n 和 \n
+    final lines = text.split(RegExp(r'\r?\n'));
+
+    for (final line in lines) {
+      final value = line.trim();
+      if (value.isEmpty) continue; // 跳过空行和末尾换行
+
+      int intMid;
+      try {
+        intMid = int.parse(value);
+      } catch (e) {
+        SmartDialog.showToast(e.toString());
+        continue; // 这一行失败，继续处理下一行
+      }
+
+      _blackListController.blackMids.add(intMid);
     }
-    _blackListController.blackMids.add(intMid);
-    SmartDialog.showToast('屏蔽成功');
+
+    SmartDialog.showToast('处理完成');
     setState(() {});
   }
 

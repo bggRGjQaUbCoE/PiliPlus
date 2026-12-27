@@ -8,6 +8,9 @@ import 'package:PiliPlus/pages/video/interactive/interactive_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 
+/// 剧情面板（进度回溯 / 分支图）。
+enum SteinPanel { history, graph }
+
 /// 拉取互动节点的可注入入口（便于测试）。
 typedef SteinNodeFetch = Future<(EdgeInfoData?, int, String)> Function(
   String bvid,
@@ -86,6 +89,9 @@ class InteractiveCoordinator {
   /// 回溯栈（每个已到达节点一条，UI 可据此渲染「进度回溯」）。
   final RxList<InteractiveCheckpoint> history = <InteractiveCheckpoint>[].obs;
 
+  /// 当前打开的剧情面板（null = 关闭；底栏「剧情」按钮与浮层共用）。
+  final Rx<SteinPanel?> panel = Rx<SteinPanel?>(null);
+
   /// 互动层是否可见。
   ///
   /// `uiState` 在节点拉取完成时就会变成 question/autoWaiting，但选项必须等
@@ -145,6 +151,7 @@ class InteractiveCoordinator {
     _visitedSigs.clear();
     _autoDepth = 0;
     _countdownHeld = false;
+    panel.value = null;
     history.clear();
     loadFailed.value = false;
     lastError = null;
@@ -158,6 +165,7 @@ class InteractiveCoordinator {
     _stopCountdown();
     _completionHandled = false;
     _hide();
+    panel.value = null;
     // 离开互动视频/关闭页面：清空回溯历史，避免浮层入口残留到普通视频。
     history.clear();
   }
@@ -788,6 +796,34 @@ class InteractiveCoordinator {
   void _resetSegment() {
     _segmentCompleted = false;
     _completionHandled = false;
+  }
+
+  /// 打开/切换剧情面板（底栏「剧情」按钮调用）。
+  void openPanel(SteinPanel target) {
+    if (panel.value == target) {
+      closePanel();
+      return;
+    }
+    panel.value = target;
+    holdCountdown();
+    onPausePlayer?.call();
+  }
+
+  /// 底栏「剧情」按钮：开/关面板；默认回溯，无可回溯记录时默认分支图。
+  void togglePanel() {
+    if (panel.value != null) {
+      closePanel();
+    } else {
+      openPanel(canBacktrack ? SteinPanel.history : SteinPanel.graph);
+    }
+  }
+
+  void closePanel() {
+    if (panel.value == null) {
+      return;
+    }
+    panel.value = null;
+    resumeCountdown();
   }
 
   /// 暂挂倒计时（回溯面板打开等 UI 操作期间调用）。

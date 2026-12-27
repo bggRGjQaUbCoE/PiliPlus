@@ -51,87 +51,15 @@ class SteinOverlay extends StatefulWidget {
 }
 
 class _SteinOverlayState extends State<SteinOverlay> {
-  bool _panelOpen = false;
-  bool _graphOpen = false;
-
-  StreamSubscription? _historySub;
-
-  @override
-  void initState() {
-    super.initState();
-    _historySub = widget.coordinator.history.listen(_onHistoryChanged);
-  }
-
-  @override
-  void didUpdateWidget(covariant SteinOverlay oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.coordinator != widget.coordinator) {
-      _historySub?.cancel();
-      _historySub = widget.coordinator.history.listen(_onHistoryChanged);
-    }
-  }
-
-  @override
-  void dispose() {
-    _historySub?.cancel();
-    if (_panelOpen) {
-      widget.coordinator.resumeCountdown();
-    }
-    super.dispose();
-  }
-
-  /// 回溯历史被清空/截断（切节点、重播、离开互动视频）时收起面板。
-  void _onHistoryChanged(dynamic _) {
-    if (_panelOpen && !widget.coordinator.canBacktrack) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _panelOpen && !widget.coordinator.canBacktrack) {
-          _closePanel();
-        }
-      });
-    }
-  }
-
-  void _openPanel() {
-    // 面板打开期间暂挂倒计时，避免倒计时结束在面板下方偷偷切走分P。
-    widget.coordinator.holdCountdown();
-    widget.plPlayerController.pause();
-    setState(() => _panelOpen = true);
-  }
-
-  void _closePanel() {
-    if (!_panelOpen) {
-      return;
-    }
-    widget.coordinator.resumeCountdown();
-    if (!mounted) {
-      return;
-    }
-    setState(() => _panelOpen = false);
-  }
-
-  void _openGraph() {
-    setState(() => _graphOpen = true);
-  }
-
-  void _closeGraph() {
-    if (!_graphOpen) {
-      return;
-    }
-    if (!mounted) {
-      return;
-    }
-    setState(() => _graphOpen = false);
-  }
-
   @override
   Widget build(BuildContext context) {
     return Obx(() {
       final InteractiveCoordinator coordinator = widget.coordinator;
       final SteinUiState state = coordinator.uiState.value;
       final bool visible = coordinator.overlayVisible.value;
-      // 播放器控件显隐：互动浮层必须跟着让位（否则盖住返回按钮/进度条）。
       final bool controlsVisible =
           widget.plPlayerController.showControls.value;
+      final SteinPanel? panel = coordinator.panel.value;
 
       final Widget? layer = switch (state) {
         SteinQuestion(:final NodePlan plan) when visible => _QuestionLayer(
@@ -149,87 +77,147 @@ class _SteinOverlayState extends State<SteinOverlay> {
         _ => null,
       };
 
-      final EdgeInsets safe =
-          widget.plPlayerController.removeSafeArea
-          ? EdgeInsets.zero
-          : MediaQuery.viewPaddingOf(context);
-      // 全屏且开启悬浮操作时顶栏会多一排 subactions。
-      final double extraHeader =
-          widget.plPlayerController.isFullScreen.value &&
-              widget.plPlayerController.showFSActionItem
-          ? 40
-          : 0;
-      // 回溯/分支图入口是播放器工具控件：与顶部控件同一显隐状态（不再常驻），
-      // 固定在顶栏下方一行，不随控件显隐横向跳动。
-      final bool showTools =
-          controlsVisible &&
-          state is! SteinLoading &&
-          !_panelOpen &&
-          !_graphOpen;
-      final bool showBacktrack = showTools && coordinator.canBacktrack;
-      final bool showGraph = showTools && coordinator.graph.nodes.isNotEmpty;
-
       return Stack(
         clipBehavior: Clip.none,
         children: [
           ?layer,
-          if (showBacktrack || showGraph)
-            Positioned(
-              top: backtrackEntryTop(
-                safeTop: safe.top,
-                extraHeader: extraHeader,
-              ),
-              left: backtrackEntryLeft(safeLeft: safe.left),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (showBacktrack) _BacktrackEntry(onTap: _openPanel),
-                  if (showBacktrack && showGraph) const SizedBox(width: 6),
-                  if (showGraph) _GraphEntry(onTap: _openGraph),
-                ],
-              ),
-            ),
-          if (_panelOpen)
+          if (panel != null)
             Positioned.fill(
               child: PopScope(
                 canPop: false,
                 onPopInvokedWithResult: (bool didPop, Object? result) {
                   if (!didPop) {
-                    _closePanel();
+                    coordinator.closePanel();
                   }
                 },
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _closePanel,
-                  child: _BacktrackPanel(
-                    coordinator: coordinator,
-                    onClose: _closePanel,
-                  ),
-                ),
-              ),
-            ),
-          if (_graphOpen)
-            Positioned.fill(
-              child: PopScope(
-                canPop: false,
-                onPopInvokedWithResult: (bool didPop, Object? result) {
-                  if (!didPop) {
-                    _closeGraph();
-                  }
-                },
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _closeGraph,
-                  child: InteractiveGraphPanel(
-                    coordinator: coordinator,
-                    onClose: _closeGraph,
-                  ),
-                ),
+                child: _StoryPanelHost(coordinator: coordinator),
               ),
             ),
         ],
       );
     });
+  }
+}
+
+/// 统一的「剧情」面板：Tab 切换 进度回溯 / 分支图，右上角重播（回溯页）与关闭。
+class _StoryPanelHost extends StatelessWidget {
+  const _StoryPanelHost({required this.coordinator});
+
+  final InteractiveCoordinator coordinator;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.black.withValues(alpha: 0.94),
+      child: Obx(() {
+        final SteinPanel panel = coordinator.panel.value ?? SteinPanel.history;
+        final bool isHistory = panel == SteinPanel.history;
+        return Column(
+          children: [
+            SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 6, 4, 2),
+                child: Row(
+                  children: [
+                    _PanelTab(
+                      label: '进度回溯',
+                      icon: Icons.history,
+                      active: isHistory,
+                      onTap: () => coordinator.panel.value = SteinPanel.history,
+                    ),
+                    const SizedBox(width: 4),
+                    _PanelTab(
+                      label: '分支图',
+                      icon: Icons.account_tree_outlined,
+                      active: !isHistory,
+                      onTap: () => coordinator.panel.value = SteinPanel.graph,
+                    ),
+                    const Spacer(),
+                    if (isHistory)
+                      IconButton(
+                        onPressed: coordinator.restart,
+                        tooltip: '重播',
+                        icon: const Icon(
+                          Icons.replay,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                      ),
+                    IconButton(
+                      onPressed: coordinator.closePanel,
+                      tooltip: '关闭',
+                      icon: const Icon(
+                        Icons.close,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: coordinator.closePanel,
+                child: isHistory
+                    ? _BacktrackPanel(coordinator: coordinator)
+                    : InteractiveGraphPanel(
+                        coordinator: coordinator,
+                        embedded: true,
+                      ),
+              ),
+            ),
+          ],
+        );
+      }),
+    );
+  }
+}
+
+class _PanelTab extends StatelessWidget {
+  const _PanelTab({
+    required this.label,
+    required this.icon,
+    required this.active,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color color = active ? const Color(0xFF00AEEC) : Colors.white70;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: const BorderRadius.all(Radius.circular(6)),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: BoxDecoration(
+          color: active ? const Color(0x1A00AEEC) : Colors.transparent,
+          borderRadius: const BorderRadius.all(Radius.circular(6)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: color),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: TextStyle(
+                color: color,
+                fontSize: 14,
+                fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -462,159 +450,53 @@ class _CountdownChip extends StatelessWidget {
   }
 }
 
-/// 进度回溯入口（issue #2419）。
-class _BacktrackEntry extends StatelessWidget {
-  const _BacktrackEntry({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.black.withValues(alpha: 0.5),
-      shape: const StadiumBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.history, size: 17, color: Colors.white),
-              SizedBox(width: 5),
-              Text(
-                '进度回溯',
-                style: TextStyle(color: Colors.white, fontSize: 13),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 分支图入口（flowchart 面板）。
-class _GraphEntry extends StatelessWidget {
-  const _GraphEntry({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.black.withValues(alpha: 0.5),
-      shape: const StadiumBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.account_tree_outlined, size: 17, color: Colors.white),
-              SizedBox(width: 5),
-              Text(
-                '分支图',
-                style: TextStyle(color: Colors.white, fontSize: 13),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 进度回溯面板：章节缩略图条 + 进度圆点 + 重播。
+/// 进度回溯面板主体（标题 / Tab / 重播 / 关闭由外层 _StoryPanelHost 提供）。
 class _BacktrackPanel extends StatelessWidget {
-  const _BacktrackPanel({required this.coordinator, required this.onClose});
+  const _BacktrackPanel({required this.coordinator});
 
   final InteractiveCoordinator coordinator;
-  final VoidCallback onClose;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.black.withValues(alpha: 0.86),
-      child: Obx(() {
-        final List<InteractiveCheckpoint> list = coordinator.history.toList();
-        final int current = list.length - 1;
-        return Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 8, 4),
-              child: Row(
-                children: [
-                  const Text(
-                    '进度回溯',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    onPressed: () {
-                      onClose();
-                      coordinator.restart();
-                    },
-                    tooltip: '重播',
-                    icon: const Icon(
-                      Icons.replay,
-                      color: Colors.white,
-                      size: 20,
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: onClose,
-                    tooltip: '关闭',
-                    icon: const Icon(
-                      Icons.close,
-                      color: Colors.white,
-                      size: 20,
-                    ),
-                  ),
-                ],
-              ),
+    return Obx(() {
+      final List<InteractiveCheckpoint> list = coordinator.history.toList();
+      final int current = list.length - 1;
+      return Column(
+        children: [
+          const SizedBox(height: 6),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                final double cardWidth = chapterCardWidth(
+                  constraints.maxWidth - 24,
+                );
+                return ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  itemCount: list.length,
+                  itemBuilder: (BuildContext context, int index) {
+                    final InteractiveCheckpoint cp = list[index];
+                    return _ChapterCard(
+                      checkpoint: cp,
+                      isCurrent: index == current,
+                      width: cardWidth,
+                      onTap: index == current
+                          ? null
+                          : () {
+                              coordinator.closePanel();
+                              coordinator.backtrackTo(index);
+                            },
+                    );
+                  },
+                );
+              },
             ),
-            Expanded(
-              child: LayoutBuilder(
-                builder: (BuildContext context, BoxConstraints constraints) {
-                  final double cardWidth = chapterCardWidth(
-                    constraints.maxWidth - 24,
-                  );
-                  return ListView.builder(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    itemCount: list.length,
-                    itemBuilder: (BuildContext context, int index) {
-                      final InteractiveCheckpoint cp = list[index];
-                      return _ChapterCard(
-                        checkpoint: cp,
-                        isCurrent: index == current,
-                        width: cardWidth,
-                        onTap: index == current
-                            ? null
-                            : () {
-                                onClose();
-                                coordinator.backtrackTo(index);
-                              },
-                      );
-                    },
-                  );
-                },
-              ),
-            ),
-            _ProgressDots(count: list.length, current: current),
-            const SizedBox(height: 12),
-          ],
-        );
-      }),
-    );
+          ),
+          _ProgressDots(count: list.length, current: current),
+          const SizedBox(height: 12),
+        ],
+      );
+    });
   }
 }
 

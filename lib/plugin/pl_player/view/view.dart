@@ -825,6 +825,23 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       ),
 
       /// 全屏
+      /// 互动剧情面板（进度回溯 / 分支图）
+      BottomControlType.story => Obx(() {
+        final interactive = videoDetailController.interactive;
+        final bool open = interactive.panel.value != null;
+        return ComBtn(
+          width: widgetWidth,
+          height: 30,
+          tooltip: '剧情',
+          icon: Icon(
+            Icons.account_tree_outlined,
+            size: 20,
+            color: open ? colorScheme.primary : Colors.white,
+          ),
+          onTap: interactive.togglePanel,
+        );
+      }),
+
       BottomControlType.fullscreen => ComBtn(
         width: widgetWidth,
         height: 30,
@@ -858,6 +875,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       if (plPlayerController.isFileSource || anySeason) .episode,
       if (flag) .fit,
       if (isNotFileSource) .aiTranslate,
+      if (videoDetailController.graphVersion != null) .story,
       .subtitle,
       .speed,
       if (isNotFileSource && flag) .qa,

@@ -12,19 +12,50 @@ class InteractiveGraphPanel extends StatelessWidget {
   const InteractiveGraphPanel({
     super.key,
     required this.coordinator,
-    required this.onClose,
+    this.onClose,
+    this.embedded = false,
   });
 
   final InteractiveCoordinator coordinator;
-  final VoidCallback onClose;
+  final VoidCallback? onClose;
+
+  /// true 时只渲染面板内容（外层 _StoryPanelHost 提供 Tab 标题栏）。
+  final bool embedded;
 
   @override
   Widget build(BuildContext context) {
     final InteractiveGraph graph = coordinator.graph;
     final int? root = graph.rootEdgeId;
     final int? currentEdge = coordinator.currentNode?.edgeId;
+    final Widget body = root == null || graph.nodes.isEmpty
+        ? const Center(
+            child: Text(
+              '还没有探索记录',
+              style: TextStyle(color: Colors.white70),
+            ),
+          )
+        : InteractiveViewer(
+            constrained: false,
+            minScale: 0.4,
+            maxScale: 2.4,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _legend(),
+                  const SizedBox(height: 10),
+                  _nodeTree(root, <int>{}, currentEdge),
+                ],
+              ),
+            ),
+          );
+    if (embedded) {
+      return body;
+    }
     return Material(
-      color: Colors.black.withValues(alpha: 0.92),
+      color: Colors.black.withValues(alpha: 0.94),
       child: Column(
         children: [
           Padding(
@@ -39,43 +70,52 @@ class InteractiveGraphPanel extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(width: 8),
-                const Expanded(
-                  child: Text(
-                    '点已探索节点跳回，点可探索分支去走未选的路',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: Colors.white54, fontSize: 12),
+                const Spacer(),
+                if (onClose != null)
+                  IconButton(
+                    onPressed: onClose,
+                    tooltip: '关闭',
+                    icon: const Icon(
+                      Icons.close,
+                      color: Colors.white,
+                      size: 20,
+                    ),
                   ),
-                ),
-                IconButton(
-                  onPressed: onClose,
-                  tooltip: '关闭',
-                  icon: const Icon(Icons.close, color: Colors.white, size: 20),
-                ),
               ],
             ),
           ),
-          Expanded(
-            child: root == null || graph.nodes.isEmpty
-                ? const Center(
-                    child: Text(
-                      '还没有探索记录',
-                      style: TextStyle(color: Colors.white70),
-                    ),
-                  )
-                : InteractiveViewer(
-                    constrained: false,
-                    minScale: 0.4,
-                    maxScale: 2.4,
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: _nodeTree(root, <int>{}, currentEdge),
-                    ),
-                  ),
-          ),
+          Expanded(child: body),
         ],
       ),
+    );
+  }
+
+  Widget _legend() {
+    Widget item(Widget icon, String text) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        icon,
+        const SizedBox(width: 4),
+        Text(text, style: const TextStyle(color: Colors.white60, fontSize: 11)),
+      ],
+    );
+    return Wrap(
+      spacing: 14,
+      runSpacing: 4,
+      children: [
+        item(
+          const Icon(Icons.circle, size: 9, color: Colors.white70),
+          '已探索',
+        ),
+        item(
+          const Icon(Icons.subdirectory_arrow_right, size: 12, color: Color(0xFF00AEEC)),
+          '可探索',
+        ),
+        item(
+          const Icon(Icons.lock_outline, size: 12, color: Colors.white38),
+          '条件未满足',
+        ),
+      ],
     );
   }
 
@@ -88,7 +128,7 @@ class InteractiveGraphPanel extends StatelessWidget {
     if (path.contains(edgeId)) {
       return GestureDetector(
         onTap: () {
-          onClose();
+          onClose?.call();
           coordinator.jumpToNode(edgeId);
         },
         child: _chip('↪ ' + (node.title ?? ('节点 ' + edgeId.toString()))),
@@ -105,28 +145,29 @@ class InteractiveGraphPanel extends StatelessWidget {
       onTap: isCurrent
           ? null
           : () {
-              onClose();
+              onClose?.call();
               coordinator.jumpToNode(edgeId);
             },
       child: Container(
-        width: 150,
+        width: 136,
         decoration: BoxDecoration(
           color: Colors.white.withValues(alpha: 0.08),
           borderRadius: const BorderRadius.all(Radius.circular(8)),
           border: Border.all(
             color: isCurrent ? const Color(0xFF00AEEC) : Colors.white24,
-            width: isCurrent ? 2 : 1,
+            width: isCurrent ? 2 : 1.4,
           ),
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
             if (node.cover != null && node.cover!.trim().isNotEmpty)
               NetworkImgLayer(
                 src: node.cover,
-                width: 150,
-                height: 84.375,
+                width: 136,
+                height: 76.5,
                 quality: 60,
                 placeHolder: () => const _CoverEmpty(),
               )
@@ -147,14 +188,15 @@ class InteractiveGraphPanel extends StatelessWidget {
     );
     return Row(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         card,
         if (choices.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(left: 10),
+            padding: const EdgeInsets.only(left: 6),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 for (final GraphChoice c in choices)
                   _branchRow(c, edgeId, nextPath, currentEdge),
@@ -177,24 +219,22 @@ class InteractiveGraphPanel extends StatelessWidget {
     final Widget target = hasChild
         ? _nodeTree(c.id, path, currentEdge)
         : _placeholder(c, canJump, () {
-            onClose();
+            onClose?.call();
             coordinator.jumpToChoice(parentEdgeId, c);
           });
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Text(
-            c.taken ? '├─ ' : '├┄ ',
-            style: const TextStyle(color: Colors.white38, fontSize: 12),
-          ),
+          _Connector(taken: c.taken),
+          const SizedBox(width: 4),
           if (c.taken && (c.option ?? '').isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(right: 6),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 140),
+                constraints: const BoxConstraints(maxWidth: 110),
                 child: Text(
                   c.option ?? '',
                   maxLines: 1,
@@ -219,7 +259,7 @@ class InteractiveGraphPanel extends StatelessWidget {
           color: Colors.white.withValues(alpha: canJump ? 0.06 : 0.03),
           borderRadius: const BorderRadius.all(Radius.circular(6)),
           border: Border.all(
-            color: canJump ? Colors.white38 : Colors.white12,
+            color: canJump ? const Color(0xFF00AEEC) : Colors.white12,
           ),
         ),
         child: Row(
@@ -228,11 +268,11 @@ class InteractiveGraphPanel extends StatelessWidget {
             Icon(
               canJump ? Icons.subdirectory_arrow_right : Icons.lock_outline,
               size: 14,
-              color: canJump ? Colors.white70 : Colors.white24,
+              color: canJump ? const Color(0xFF00AEEC) : Colors.white38,
             ),
             const SizedBox(width: 4),
             ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 160),
+              constraints: const BoxConstraints(maxWidth: 150),
               child: Text(
                 label,
                 maxLines: 1,
@@ -243,19 +283,6 @@ class InteractiveGraphPanel extends StatelessWidget {
                 ),
               ),
             ),
-            if (canJump) ...[
-              const SizedBox(width: 4),
-              const Text(
-                '可探索',
-                style: TextStyle(color: Color(0xFF00AEEC), fontSize: 11),
-              ),
-            ] else if (!c.taken) ...[
-              const SizedBox(width: 4),
-              const Text(
-                '条件未满足',
-                style: TextStyle(color: Colors.white30, fontSize: 11),
-              ),
-            ],
           ],
         ),
       ),
@@ -269,8 +296,63 @@ class InteractiveGraphPanel extends StatelessWidget {
       borderRadius: const BorderRadius.all(Radius.circular(6)),
       border: Border.all(color: Colors.white24),
     ),
-    child: Text(text, style: const TextStyle(color: Colors.white, fontSize: 12)),
+    child: Text(
+      text,
+      style: const TextStyle(color: Colors.white, fontSize: 12),
+    ),
   );
+}
+
+/// 分支连线：已探索实线，未探索虚线（水平等宽槽位，便于对齐）。
+class _Connector extends StatelessWidget {
+  const _Connector({required this.taken});
+
+  final bool taken;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: const Size(22, 20),
+      painter: _ConnectorPainter(taken: taken),
+    );
+  }
+}
+
+class _ConnectorPainter extends CustomPainter {
+  _ConnectorPainter({required this.taken});
+
+  final bool taken;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Paint p = Paint()
+      ..color = taken ? Colors.white54 : Colors.white30
+      ..strokeWidth = 1.4
+      ..style = PaintingStyle.stroke;
+    final double midY = size.height / 2;
+    if (taken) {
+      final Path path = Path()
+        ..moveTo(0, 2)
+        ..lineTo(0, midY)
+        ..lineTo(size.width, midY);
+      canvas.drawPath(path, p);
+    } else {
+      // 虚线水平连接
+      double x = 0;
+      while (x < size.width) {
+        canvas.drawLine(
+          Offset(x, midY),
+          Offset(x + 3 > size.width ? size.width : x + 3, midY),
+          p,
+        );
+        x += 6;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ConnectorPainter oldDelegate) =>
+      oldDelegate.taken != taken;
 }
 
 class _CoverEmpty extends StatelessWidget {
@@ -279,8 +361,8 @@ class _CoverEmpty extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const SizedBox(
-      width: 150,
-      height: 84.375,
+      width: 136,
+      height: 76.5,
       child: Center(
         child: Icon(Icons.movie_outlined, size: 20, color: Colors.white24),
       ),

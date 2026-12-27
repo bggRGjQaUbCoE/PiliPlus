@@ -39,6 +39,7 @@ import 'package:PiliPlus/models_new/video/video_stein_edgeinfo/choice.dart'
 import 'package:PiliPlus/models_new/video/video_stein_edgeinfo/data.dart';
 import 'package:PiliPlus/pages/audio/view.dart';
 import 'package:PiliPlus/pages/video/interactive/interactive_coordinator.dart';
+import 'package:PiliPlus/pages/video/interactive/interactive_graph_store.dart';
 import 'package:PiliPlus/pages/video/interactive/interactive_http.dart';
 import 'package:PiliPlus/pages/common/publish/publish_route.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
@@ -1109,6 +1110,9 @@ class VideoDetailController extends GetxController
     },
     onPausePlayer: plPlayerController.pause,
     fetchNode: InteractiveHttp.edgeInfo,
+    loadGraph: () => InteractiveGraphStore.load(bvid, graphVersion ?? 0),
+    saveGraph: (graph) =>
+        InteractiveGraphStore.save(bvid, graphVersion ?? 0, graph),
   );
 
   /// 互动节点切换分P：复用 UGC 切集（isStein: true 保留 graphVersion）。

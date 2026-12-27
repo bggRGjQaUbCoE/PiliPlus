@@ -24,8 +24,19 @@ double backtrackEntryLeft({double safeLeft = 0}) => safeLeft + 12;
 /// 入口只在播放器控件可见时显示，并固定放在顶部控件行
 /// （返回 / 返回主页 / 标题）下方，避免压住按钮与标题；
 /// [safeTop] 为安全区顶部内边距。
-double backtrackEntryTop({double safeTop = 0}) =>
-    safeTop + kHeaderBarHeight + 6;
+double backtrackEntryTop({double safeTop = 0, double extraHeader = 0}) =>
+    safeTop + kHeaderBarHeight + extraHeader + 6;
+
+/// 底部选项列数：可用宽度不足两列最小宽度时退化为单列（小窗/分屏/小屏）。
+int choiceColumns({
+  required double usableWidth,
+  double gutter = 6,
+  double minItemWidth = 132,
+}) => usableWidth >= minItemWidth * 2 + gutter ? 2 : 1;
+
+/// 回溯面板章节卡宽度：随面板宽自适应并限制在合理区间。
+double chapterCardWidth(double panelWidth) =>
+    (panelWidth * 0.42).clamp(110.0, 148.0).toDouble();
 
 /// 倒计时浮层的顶部偏移：控件可见时下移到头部按钮行之下。
 double countdownChipTop({required bool controlsVisible}) =>

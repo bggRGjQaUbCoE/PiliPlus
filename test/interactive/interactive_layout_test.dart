@@ -66,5 +66,23 @@ void main() {
       expect(countdownChipTop(controlsVisible: false), 12);
       expect(countdownChipTop(controlsVisible: true), kHeaderBarHeight);
     });
+
+    test('顶部多一排 subactions 时入口继续下移', () {
+      expect(
+        backtrackEntryTop(safeTop: 0, extraHeader: 40),
+        kHeaderBarHeight + 46,
+      );
+    });
+
+    test('底部选项：窄屏退化为单列', () {
+      expect(choiceColumns(usableWidth: 400), 2);
+      expect(choiceColumns(usableWidth: 200), 1);
+    });
+
+    test('章节卡宽度随面板自适应', () {
+      expect(chapterCardWidth(800), 148);
+      expect(chapterCardWidth(300), closeTo(126, 0.01));
+      expect(chapterCardWidth(200), 110);
+    });
   });
 }

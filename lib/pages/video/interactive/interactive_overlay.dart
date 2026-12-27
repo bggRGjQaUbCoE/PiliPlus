@@ -5,6 +5,7 @@ import 'package:PiliPlus/models_new/video/video_stein_edgeinfo/choice.dart';
 import 'package:PiliPlus/pages/video/interactive/hotspot_choices.dart';
 import 'package:PiliPlus/models_new/video/video_stein_edgeinfo/question.dart';
 import 'package:PiliPlus/pages/video/interactive/interactive_coordinator.dart';
+import 'package:PiliPlus/pages/video/interactive/interactive_graph_panel.dart';
 import 'package:PiliPlus/pages/video/interactive/interactive_layout.dart';
 import 'package:PiliPlus/pages/video/interactive/interactive_session.dart'
     show NodePlan;
@@ -51,6 +52,7 @@ class SteinOverlay extends StatefulWidget {
 
 class _SteinOverlayState extends State<SteinOverlay> {
   bool _panelOpen = false;
+  bool _graphOpen = false;
 
   StreamSubscription? _historySub;
 
@@ -107,6 +109,20 @@ class _SteinOverlayState extends State<SteinOverlay> {
     setState(() => _panelOpen = false);
   }
 
+  void _openGraph() {
+    setState(() => _graphOpen = true);
+  }
+
+  void _closeGraph() {
+    if (!_graphOpen) {
+      return;
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() => _graphOpen = false);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Obx(() {
@@ -137,23 +153,41 @@ class _SteinOverlayState extends State<SteinOverlay> {
           widget.plPlayerController.removeSafeArea
           ? EdgeInsets.zero
           : MediaQuery.viewPaddingOf(context);
-      // 回溯入口是播放器工具控件：与顶部控件同一显隐状态（不再常驻），
+      // 全屏且开启悬浮操作时顶栏会多一排 subactions。
+      final double extraHeader =
+          widget.plPlayerController.isFullScreen.value &&
+              widget.plPlayerController.showFSActionItem
+          ? 40
+          : 0;
+      // 回溯/分支图入口是播放器工具控件：与顶部控件同一显隐状态（不再常驻），
       // 固定在顶栏下方一行，不随控件显隐横向跳动。
-      final bool showEntry =
+      final bool showTools =
           controlsVisible &&
-          coordinator.canBacktrack &&
           state is! SteinLoading &&
-          !_panelOpen;
+          !_panelOpen &&
+          !_graphOpen;
+      final bool showBacktrack = showTools && coordinator.canBacktrack;
+      final bool showGraph = showTools && coordinator.graph.nodes.isNotEmpty;
 
       return Stack(
         clipBehavior: Clip.none,
         children: [
           ?layer,
-          if (showEntry)
+          if (showBacktrack || showGraph)
             Positioned(
-              top: backtrackEntryTop(safeTop: safe.top),
+              top: backtrackEntryTop(
+                safeTop: safe.top,
+                extraHeader: extraHeader,
+              ),
               left: backtrackEntryLeft(safeLeft: safe.left),
-              child: _BacktrackEntry(onTap: _openPanel),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (showBacktrack) _BacktrackEntry(onTap: _openPanel),
+                  if (showBacktrack && showGraph) const SizedBox(width: 6),
+                  if (showGraph) _GraphEntry(onTap: _openGraph),
+                ],
+              ),
             ),
           if (_panelOpen)
             Positioned.fill(
@@ -170,6 +204,25 @@ class _SteinOverlayState extends State<SteinOverlay> {
                   child: _BacktrackPanel(
                     coordinator: coordinator,
                     onClose: _closePanel,
+                  ),
+                ),
+              ),
+            ),
+          if (_graphOpen)
+            Positioned.fill(
+              child: PopScope(
+                canPop: false,
+                onPopInvokedWithResult: (bool didPop, Object? result) {
+                  if (!didPop) {
+                    _closeGraph();
+                  }
+                },
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _closeGraph,
+                  child: InteractiveGraphPanel(
+                    coordinator: coordinator,
+                    onClose: _closeGraph,
                   ),
                 ),
               ),
@@ -253,8 +306,6 @@ class _BottomChoices extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final List<Choice> choices = plan.visibleChoices;
-    // 官方布局：多个选项时两列排布（A/B 一行，C/D 一行）。
-    final int columns = choices.length >= 2 ? 2 : 1;
     const double gutter = 6;
 
     return LayoutBuilder(
@@ -262,6 +313,10 @@ class _BottomChoices extends StatelessWidget {
         final Size area = Size(constraints.maxWidth, constraints.maxHeight);
         final Rect rect = _videoRect(plPlayerController, area);
         final double usable = rect.width * 0.94;
+        // 官方布局：空间允许时两列排布（A/B 一行，C/D 一行），窄屏退化单列。
+        final int columns = choices.length >= 2
+            ? choiceColumns(usableWidth: usable, gutter: gutter)
+            : 1;
         final double itemWidth = columns == 1 ? usable : (usable - gutter) / 2;
         return Stack(
           clipBehavior: Clip.none,
@@ -440,6 +495,39 @@ class _BacktrackEntry extends StatelessWidget {
   }
 }
 
+/// 分支图入口（flowchart 面板）。
+class _GraphEntry extends StatelessWidget {
+  const _GraphEntry({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.black.withValues(alpha: 0.5),
+      shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.account_tree_outlined, size: 17, color: Colors.white),
+              SizedBox(width: 5),
+              Text(
+                '分支图',
+                style: TextStyle(color: Colors.white, fontSize: 13),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// 进度回溯面板：章节缩略图条 + 进度圆点 + 重播。
 class _BacktrackPanel extends StatelessWidget {
   const _BacktrackPanel({required this.coordinator, required this.onClose});
@@ -494,21 +582,29 @@ class _BacktrackPanel extends StatelessWidget {
               ),
             ),
             Expanded(
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                itemCount: list.length,
-                itemBuilder: (BuildContext context, int index) {
-                  final InteractiveCheckpoint cp = list[index];
-                  return _ChapterCard(
-                    checkpoint: cp,
-                    isCurrent: index == current,
-                    onTap: index == current
-                        ? null
-                        : () {
-                            onClose();
-                            coordinator.backtrackTo(index);
-                          },
+              child: LayoutBuilder(
+                builder: (BuildContext context, BoxConstraints constraints) {
+                  final double cardWidth = chapterCardWidth(
+                    constraints.maxWidth - 24,
+                  );
+                  return ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    itemCount: list.length,
+                    itemBuilder: (BuildContext context, int index) {
+                      final InteractiveCheckpoint cp = list[index];
+                      return _ChapterCard(
+                        checkpoint: cp,
+                        isCurrent: index == current,
+                        width: cardWidth,
+                        onTap: index == current
+                            ? null
+                            : () {
+                                onClose();
+                                coordinator.backtrackTo(index);
+                              },
+                      );
+                    },
                   );
                 },
               ),
@@ -528,11 +624,13 @@ class _ChapterCard extends StatelessWidget {
     required this.checkpoint,
     required this.isCurrent,
     required this.onTap,
+    this.width = 148,
   });
 
   final InteractiveCheckpoint checkpoint;
   final bool isCurrent;
   final VoidCallback? onTap;
+  final double width;
 
   @override
   Widget build(BuildContext context) {
@@ -542,7 +640,7 @@ class _ChapterCard extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         child: SizedBox(
-          width: 148,
+          width: width,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.center,
@@ -565,8 +663,8 @@ class _ChapterCard extends StatelessWidget {
                       ? const _CoverPlaceholder()
                       : NetworkImgLayer(
                           src: cover.trim(),
-                          width: 148,
-                          height: 83.25,
+                          width: width,
+                          height: width * 9 / 16,
                           quality: 100,
                           // 分P截图可能不存在（404），退回占位图标。
                           placeHolder: () => const _CoverPlaceholder(),
@@ -769,11 +867,16 @@ class _Card extends StatelessWidget {
         borderRadius: BorderRadius.all(Radius.circular(10)),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        child: DefaultTextStyle.merge(
-          style: TextStyle(color: colorScheme.onSurface),
-          child: child,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width - 32,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: DefaultTextStyle.merge(
+            style: TextStyle(color: colorScheme.onSurface),
+            child: child,
+          ),
         ),
       ),
     );

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:PiliPlus/models_new/video/video_stein_edgeinfo/choice.dart';
 import 'package:PiliPlus/models_new/video/video_stein_edgeinfo/data.dart';
 import 'package:PiliPlus/models_new/video/video_stein_edgeinfo/story_item.dart';
+import 'package:PiliPlus/pages/video/interactive/interactive_graph.dart';
 import 'package:PiliPlus/pages/video/interactive/interactive_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
@@ -34,6 +35,8 @@ class InteractiveCoordinator {
     required this.onHideQuestion,
     this.onPausePlayer,
     required this.fetchNode,
+    this.loadGraph,
+    this.saveGraph,
   }) {
     onCountdownEnd = _submitDefault;
   }
@@ -59,8 +62,17 @@ class InteractiveCoordinator {
   /// 节点拉取实现（必填，便于测试注入与解耦网络层）。
   final SteinNodeFetch fetchNode;
 
+  /// 已探索分支图加载（可选；为空则每次从空白开始）。
+  final InteractiveGraph Function()? loadGraph;
+
+  /// 已探索分支图保存（可选）。
+  final void Function(InteractiveGraph graph)? saveGraph;
+
   /// 变量会话。
   InteractiveSession session = InteractiveSession();
+
+  /// 已探索分支图（flowchart 数据）。
+  InteractiveGraph graph = InteractiveGraph();
 
   /// 当前节点。
   EdgeInfoData? currentNode;
@@ -123,6 +135,7 @@ class InteractiveCoordinator {
     _generation++;
     _stopCountdown();
     session = InteractiveSession();
+    graph = loadGraph?.call() ?? InteractiveGraph();
     currentNode = null;
     currentPlan = null;
     _switching = false;
@@ -209,6 +222,7 @@ class InteractiveCoordinator {
       return false;
     }
     _pushCheckpoint(data, cid ?? data.currentCid);
+    _recordGraph(data, cid ?? data.currentCid);
     _applyPlan(data, plan);
     return true;
   }
@@ -308,6 +322,40 @@ class InteractiveCoordinator {
       return null;
     }
     return 'https://i0.hdslb.com/bfs/steins-gate/${cid}_screenshot.jpg';
+  }
+
+  void _recordGraph(EdgeInfoData node, int? cid) {
+    final int? edgeId = node.edgeId;
+    if (edgeId == null) {
+      return;
+    }
+    final InteractiveCheckpoint? cp = history.lastOrNull;
+    graph.recordNode(
+      edgeId: edgeId,
+      cid: cid,
+      title: node.title,
+      cover: cp?.cover,
+      depth: history.isEmpty ? 0 : history.length - 1,
+      vars: session.snapshot(),
+      leaf: node.isLeaf,
+    );
+    final List<Choice>? choices = node.edges?.questions?.firstOrNull?.choices;
+    if (choices != null && choices.isNotEmpty) {
+      graph.recordBranches(edgeId, <GraphChoice>[
+        for (final Choice c in choices)
+          if (c.id != null)
+            GraphChoice(
+              id: c.id!,
+              cid: c.cid,
+              option: c.option ?? c.title,
+              condition: c.condition,
+              nativeAction: c.nativeAction,
+              hidden: c.isHidden,
+              available: session.isChoiceAvailable(c),
+            ),
+      ]);
+    }
+    saveGraph?.call(graph);
   }
 
   /// 播放器上报「本段播放完成」。
@@ -416,6 +464,10 @@ class InteractiveCoordinator {
     }
     // 切换成功后再登记分支签名与提交变量，失败重试不会被误判成环图。
     _visitedSigs.add(sig);
+    final int? autoParent = currentNode?.edgeId;
+    if (autoParent != null && auto.id != null) {
+      graph.markTaken(autoParent, auto.id!);
+    }
     session.commitVars(nextVars, action: auto.nativeAction);
     _autoDepth++;
     _resetSegment();
@@ -474,6 +526,10 @@ class InteractiveCoordinator {
       _fail('切换分P失败(cid $cid)');
       _show();
       return;
+    }
+    final int? parentEdgeId = currentNode?.edgeId;
+    if (parentEdgeId != null && choice.id != null) {
+      graph.markTaken(parentEdgeId, choice.id!);
     }
     session.commitVars(nextVars, action: choice.nativeAction);
     // 用户主动选择后开启新的路径：清空自动跳转的环图记录。
@@ -568,6 +624,104 @@ class InteractiveCoordinator {
     // 切换成功后再重建会话。
     initSession();
     await enterNode(startEdgeId, cid: startCid);
+  }
+
+  /// 分支图：跳转到已访问节点（恢复该节点变量快照）。
+  Future<bool> jumpToNode(int edgeId) async {
+    if (_switching) {
+      return false;
+    }
+    final GraphNode? node = graph.nodes[edgeId];
+    if (node == null) {
+      return false;
+    }
+    _switching = true;
+    final int gen = _generation;
+    _stopCountdown();
+    _hide();
+    bool ok = true;
+    final int? cid = node.cid;
+    if (cid != null) {
+      try {
+        ok = await onSwitchPart(cid, node.title);
+      } catch (e) {
+        ok = false;
+      }
+    }
+    if (gen == _generation) {
+      _switching = false;
+    }
+    if (gen != _generation) {
+      return false;
+    }
+    if (!ok) {
+      _fail('分支图切换分P失败(cid $cid)');
+      return false;
+    }
+    session.restoreSnapshot(<String, double>{...node.vars});
+    history.clear();
+    _visitedSigs.clear();
+    _autoDepth = 0;
+    _resetSegment();
+    await enterNode(edgeId, cid: cid);
+    return true;
+  }
+
+  /// 分支图：走一条「未走过的分支」。
+  ///
+  /// 恢复父节点快照 → 执行该选项 native_action → 切分P → 进入目标节点。
+  Future<bool> jumpToChoice(int parentEdgeId, GraphChoice choice) async {
+    if (_switching) {
+      return false;
+    }
+    final GraphNode? parent = graph.nodes[parentEdgeId];
+    if (parent == null) {
+      return false;
+    }
+    final int? cid = choice.cid;
+    if (cid == null) {
+      _fail('该分支缺少 cid');
+      return false;
+    }
+    _switching = true;
+    final int gen = _generation;
+    _stopCountdown();
+    _hide();
+    session.restoreSnapshot(<String, double>{...parent.vars});
+    final Map<String, double>? nextVars = session.tryApplyNativeAction(
+      choice.nativeAction,
+    );
+    if (nextVars == null) {
+      if (gen == _generation) {
+        _switching = false;
+      }
+      _fail('该分支变量动作执行失败');
+      return false;
+    }
+    bool ok;
+    try {
+      ok = await onSwitchPart(cid, choice.option);
+    } catch (e) {
+      ok = false;
+    }
+    if (gen == _generation) {
+      _switching = false;
+    }
+    if (gen != _generation) {
+      return false;
+    }
+    if (!ok) {
+      _fail('分支图切换分P失败(cid $cid)');
+      return false;
+    }
+    session.commitVars(nextVars, action: choice.nativeAction);
+    graph.markTaken(parentEdgeId, choice.id);
+    history.clear();
+    _visitedSigs.clear();
+    _autoDepth = 0;
+    _resetSegment();
+    await enterNode(choice.id, cid: cid);
+    return true;
   }
 
   /// 重新加载当前（或目标）节点。

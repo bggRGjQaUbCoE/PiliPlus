@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:PiliPlus/models_new/video/video_stein_edgeinfo/data.dart';
 import 'package:PiliPlus/pages/video/interactive/interactive_coordinator.dart';
+import 'package:PiliPlus/pages/video/interactive/interactive_graph.dart';
 import 'package:PiliPlus/pages/video/interactive/interactive_session.dart'
     show kMaxAutoAdvanceDepth;
 import 'package:flutter_test/flutter_test.dart';
@@ -69,11 +70,15 @@ class _Harness {
     required this.nodes,
     this.graphVersion = 1633771,
     this.switchResult = true,
+    this.loadGraph,
+    this.saveGraph,
   });
 
   final Map<int?, EdgeInfoData> nodes;
   int? graphVersion;
   bool switchResult;
+  final InteractiveGraph Function()? loadGraph;
+  final void Function(InteractiveGraph)? saveGraph;
 
   final List<int> switchedCids = <int>[];
   int showCount = 0;
@@ -101,6 +106,8 @@ class _Harness {
       }
       return (node, 0, '0');
     },
+    loadGraph: loadGraph,
+    saveGraph: saveGraph,
   );
 }
 
@@ -985,4 +992,118 @@ void main() {
     });
   });
 
+  group('coordinator: 已探索分支图', () {
+    test('记录节点/分支与已走标记', () async {
+      final _Harness h = _Harness(
+        nodes: <int?, EdgeInfoData>{
+          null: _node(
+            edgeId: 1,
+            cid: 111,
+            choices: <Map<String, dynamic>>[
+              <String, dynamic>{'id': 2, 'cid': 222, 'option': 'A'},
+              <String, dynamic>{'id': 3, 'cid': 333, 'option': 'B'},
+            ],
+          ),
+          2: _node(edgeId: 2, cid: 222, isLeaf: true),
+        },
+      );
+      await h.coordinator.enterNode(null);
+      InteractiveGraph g = h.coordinator.graph;
+      expect(g.nodes.containsKey(1), isTrue);
+      expect(g.branches[1]!.length, 2);
+      expect(g.branches[1]!.every((c) => c.available && !c.taken), isTrue);
+
+      h.coordinator.onPlaybackCompleted();
+      await _settle();
+      final SteinQuestion q = h.coordinator.uiState.value as SteinQuestion;
+      await h.coordinator.selectChoice(q.plan.visibleChoices.first);
+      await _settle();
+      g = h.coordinator.graph;
+      expect(g.nodes.containsKey(2), isTrue);
+      expect(g.branches[1]!.firstWhere((c) => c.id == 2).taken, isTrue);
+      expect(g.branches[1]!.firstWhere((c) => c.id == 3).taken, isFalse);
+    });
+
+    test('分支图跳转到未走分支：恢复父节点快照并进入目标', () async {
+      final _Harness h = _Harness(
+        nodes: <int?, EdgeInfoData>{
+          null: _node(
+            edgeId: 1,
+            cid: 111,
+            hiddenVars: <Map<String, dynamic>>[
+              <String, dynamic>{'id_v2': r'$a', 'value': 1, 'type': 1},
+            ],
+            choices: <Map<String, dynamic>>[
+              <String, dynamic>{
+                'id': 2,
+                'cid': 222,
+                'option': 'A',
+                'native_action': r'$a=$a+1.00',
+              },
+              <String, dynamic>{
+                'id': 3,
+                'cid': 333,
+                'option': 'B',
+                'native_action': r'$a=$a+10.00',
+              },
+            ],
+          ),
+          2: _node(edgeId: 2, cid: 222, isLeaf: true),
+          3: _node(edgeId: 3, cid: 333, isLeaf: true),
+        },
+      );
+      await h.coordinator.enterNode(null);
+      h.coordinator.onPlaybackCompleted();
+      await _settle();
+      final SteinQuestion q = h.coordinator.uiState.value as SteinQuestion;
+      await h.coordinator.selectChoice(q.plan.visibleChoices.first);
+      await _settle();
+      expect(h.coordinator.session.vars[r'$a'], 2);
+      expect(h.coordinator.currentNode!.edgeId, 2);
+
+      final GraphChoice b = h.coordinator.graph.branches[1]!.firstWhere(
+        (c) => c.id == 3,
+      );
+      final bool ok = await h.coordinator.jumpToChoice(1, b);
+      await _settle();
+      expect(ok, isTrue);
+      expect(h.coordinator.currentNode!.edgeId, 3);
+      expect(h.coordinator.session.vars[r'$a'], 11);
+      expect(
+        h.coordinator.graph.branches[1]!.firstWhere((c) => c.id == 3).taken,
+        isTrue,
+      );
+    });
+
+    test('分支图跳转到已访问节点', () async {
+      final _Harness h = _Harness(
+        nodes: <int?, EdgeInfoData>{
+          null: _node(
+            edgeId: 1,
+            cid: 111,
+            choices: <Map<String, dynamic>>[
+              <String, dynamic>{'id': 2, 'cid': 222, 'option': 'A'},
+            ],
+          ),
+          2: _node(edgeId: 2, cid: 222, isLeaf: true),
+        },
+      );
+      await h.coordinator.enterNode(null);
+      h.coordinator.onPlaybackCompleted();
+      await _settle();
+      await h.coordinator.selectChoice(
+        (h.coordinator.uiState.value as SteinQuestion)
+            .plan
+            .visibleChoices
+            .single,
+      );
+      await _settle();
+      expect(h.coordinator.currentNode!.edgeId, 2);
+
+      final bool ok = await h.coordinator.jumpToNode(1);
+      await _settle();
+      expect(ok, isTrue);
+      expect(h.coordinator.currentNode!.edgeId, 1);
+    });
+  });
 }

@@ -107,6 +107,7 @@ class _BlackListPageState extends State<BlackListPage>
   }
 
   void _onAddMid(String text) {
+    if (text.isEmpty) return;
     // 按换行拆成 List<String>，同时兼容 \r\n 和 \n
     final lines = text.split(RegExp(r'\r?\n'));
 

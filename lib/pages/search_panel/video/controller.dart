@@ -106,7 +106,7 @@ class SearchVideoController
                 showDatePicker(
                   context: context,
                   initialDate: isFirst ? pubBeginDate : pubEndDate,
-                  firstDate: isFirst ? DateTime(2009, 6, 26) : pubBeginDate,
+                  firstDate: DateTime(2009, 6, 26),
                   lastDate: isFirst ? pubEndDate : DateTime.now(),
                 ).then((selectedDate) {
                   if (selectedDate != null) {
@@ -116,6 +116,11 @@ class SearchVideoController
                     } else {
                       customPubEndDate = true;
                       pubEndDate = selectedDate;
+                      if (!customPubBeginDate ||
+                          pubEndDate.isBefore(pubBeginDate)) {
+                        customPubBeginDate = false;
+                        pubBeginDate = DateTime(2009, 6, 26);
+                      }
                     }
                     pubTimeType = null;
                     SmartDialog.dismiss();
@@ -176,6 +181,8 @@ class SearchVideoController
                           text: e.label,
                           onTap: (text) {
                             pubTimeType = e;
+                            customPubBeginDate = false;
+                            customPubEndDate = false;
                             DateTime now = DateTime.now();
                             if (e == VideoPubTimeType.all) {
                               pubBegin = null;

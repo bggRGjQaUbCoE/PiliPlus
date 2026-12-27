@@ -1083,50 +1083,55 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     return const SizedBox.shrink();
   });
 
-  Widget _moreBtn(Color color, {List<Shadow>? shadows}) => PopupMenuButton(
-    icon: Icon(
-      size: 22,
-      Icons.more_vert,
-      color: color,
-      shadows: shadows,
+  Widget _moreBtn(Color color, {List<Shadow>? shadows}) => SizedBox(
+    width: 42,
+    height: 34,
+    child: PopupMenuButton(
+      padding: .zero,
+      icon: Icon(
+        size: 22,
+        Icons.more_vert,
+        color: color,
+        shadows: shadows,
+      ),
+      itemBuilder: (BuildContext context) => <PopupMenuEntry>[
+        PopupMenuItem(
+          onTap: introController.viewLater,
+          child: const Text('稍后再看'),
+        ),
+        if (videoDetailController.epId == null)
+          PopupMenuItem(
+            onTap: () => videoDetailController.showNoteList(context),
+            child: const Text('查看笔记'),
+          ),
+        if (!videoDetailController.isFileSource)
+          PopupMenuItem(
+            onTap: () => videoDetailController.onDownload(this.context),
+            child: const Text('缓存视频'),
+          ),
+        if (videoDetailController.cover.value.isNotEmpty)
+          PopupMenuItem(
+            onTap: () =>
+                ImageUtils.downloadImg([videoDetailController.cover.value]),
+            child: const Text('保存封面'),
+          ),
+        if (!videoDetailController.isFileSource && videoDetailController.isUgc)
+          PopupMenuItem(
+            onTap: videoDetailController.toAudioPage,
+            child: const Text('听音频'),
+          ),
+        PopupMenuItem(
+          onTap: () {
+            if (!Accounts.main.isLogin) {
+              SmartDialog.showToast('账号未登录');
+            } else {
+              PageUtils.reportVideo(videoDetailController.aid);
+            }
+          },
+          child: const Text('举报'),
+        ),
+      ],
     ),
-    itemBuilder: (BuildContext context) => <PopupMenuEntry>[
-      PopupMenuItem(
-        onTap: introController.viewLater,
-        child: const Text('稍后再看'),
-      ),
-      if (videoDetailController.epId == null)
-        PopupMenuItem(
-          onTap: () => videoDetailController.showNoteList(context),
-          child: const Text('查看笔记'),
-        ),
-      if (!videoDetailController.isFileSource)
-        PopupMenuItem(
-          onTap: () => videoDetailController.onDownload(this.context),
-          child: const Text('缓存视频'),
-        ),
-      if (videoDetailController.cover.value.isNotEmpty)
-        PopupMenuItem(
-          onTap: () =>
-              ImageUtils.downloadImg([videoDetailController.cover.value]),
-          child: const Text('保存封面'),
-        ),
-      if (!videoDetailController.isFileSource && videoDetailController.isUgc)
-        PopupMenuItem(
-          onTap: videoDetailController.toAudioPage,
-          child: const Text('听音频'),
-        ),
-      PopupMenuItem(
-        onTap: () {
-          if (!Accounts.main.isLogin) {
-            SmartDialog.showToast('账号未登录');
-          } else {
-            PageUtils.reportVideo(videoDetailController.aid);
-          }
-        },
-        child: const Text('举报'),
-      ),
-    ],
   );
 
   Widget plPlayer({

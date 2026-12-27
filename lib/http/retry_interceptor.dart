@@ -3,6 +3,16 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:http2/http2.dart';
 
+/// 默认可安全重放的幂等方法。
+const _retryableMethods = {'GET', 'HEAD', 'OPTIONS'};
+
+/// 默认只重试幂等方法；写操作需显式 `extra['retryable'] = true`。
+///
+/// POST 类请求重发可能产生重复副作用（重复弹幕/评论/投币）。
+bool isRetryableRequest(RequestOptions options) =>
+    options.extra['retryable'] == true ||
+    _retryableMethods.contains(options.method.toUpperCase());
+
 class RetryInterceptor extends Interceptor {
   final Dio _client;
   final int _count;
@@ -56,7 +66,8 @@ class RetryInterceptor extends Interceptor {
         case DioExceptionType.connectionTimeout:
         case DioExceptionType.sendTimeout:
         case DioExceptionType.unknown:
-          if ((err.requestOptions.extra['_rt'] ??= 0) < _count &&
+          if (isRetryableRequest(err.requestOptions) &&
+              (err.requestOptions.extra['_rt'] ??= 0) < _count &&
               err.error
                   is! TransportConnectionException // 网络中断, 此时请求可能已经被服务器所接收
                   ) {

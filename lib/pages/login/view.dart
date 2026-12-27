@@ -71,28 +71,47 @@ class _LoginPageState extends State<LoginPage> {
             ),
             TextButton.icon(
               onPressed: () async {
+                final code = _loginPageCtr.codeInfo.value.dataOrNull;
+                if (code == null) return;
                 SmartDialog.showLoading(msg: '正在生成截图');
-                final boundary =
-                    globalKey.currentContext!.findRenderObject()
-                        as RenderRepaintBoundary;
-                final image = await boundary.toImage(pixelRatio: 3);
-                final byteData = await image.toByteData(format: .png);
-                final pngBytes = byteData!.buffer.asUint8List();
-                image.dispose();
-                SmartDialog.dismiss();
-                final picName =
-                    "${Constants.appName}_loginQRCode_${_loginPageCtr.codeInfo.value.data.authCode.hashCode.toUnsigned(32).toRadixString(16)}";
-                ImageUtils.saveByteImg(bytes: pngBytes, fileName: picName);
+                try {
+                  final boundary =
+                      globalKey.currentContext!.findRenderObject()
+                          as RenderRepaintBoundary;
+                  final image = await boundary.toImage(pixelRatio: 3);
+                  try {
+                    final byteData = await image.toByteData(format: .png);
+                    if (byteData == null ||
+                        !mounted ||
+                        _loginPageCtr.codeInfo.value.dataOrNull != code) {
+                      return;
+                    }
+                    final picName =
+                        "${Constants.appName}_loginQRCode_${code.authCode.hashCode.toUnsigned(32).toRadixString(16)}";
+                    ImageUtils.saveByteImg(
+                      bytes: byteData.buffer.asUint8List(),
+                      fileName: picName,
+                    );
+                  } finally {
+                    image.dispose();
+                  }
+                } finally {
+                  SmartDialog.dismiss(status: SmartStatus.loading);
+                }
               },
               icon: const Icon(Icons.save),
               label: const Text('保存至相册'),
             ),
             if (kDebugMode || PlatformUtils.isMobile)
               TextButton.icon(
-                onPressed: () => PageUtils.launchURL(
-                  'bilibili://browser?url=${Uri.encodeComponent(_loginPageCtr.codeInfo.value.data.url)}',
-                  mode: LaunchMode.externalNonBrowserApplication,
-                ),
+                onPressed: () {
+                  final code = _loginPageCtr.codeInfo.value.dataOrNull;
+                  if (code == null) return;
+                  PageUtils.launchURL(
+                    'bilibili://browser?url=${Uri.encodeComponent(code.url)}',
+                    mode: LaunchMode.externalNonBrowserApplication,
+                  );
+                },
                 icon: const Icon(Icons.open_in_browser_outlined),
                 label: const Text('其他应用打开'),
               ),

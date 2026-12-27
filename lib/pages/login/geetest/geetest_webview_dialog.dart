@@ -1,9 +1,9 @@
-import 'dart:async' show Timer;
 import 'dart:convert' show jsonDecode;
 import 'dart:io' show Platform;
 
 import 'package:PiliPlus/http/browser_ua.dart';
 import 'package:PiliPlus/main.dart';
+import 'package:PiliPlus/pages/login/geetest/captcha_polling.dart';
 import 'package:PiliPlus/plugin/linux_webview.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:get/get.dart';
@@ -60,7 +60,7 @@ class _GeetestWebviewDialogState extends State<GeetestWebviewDialog> {
   String _lastHost = '';
   int _injectAttempts = 0;
   DateTime _lastInjectAt = DateTime.fromMillisecondsSinceEpoch(0);
-  Timer? _pollTimer;
+  CaptchaPolling? _polling;
 
   static const _v4JsUri = 'https://static.geetest.com/v4/gt4.js';
   static const _v3JsUri =
@@ -216,24 +216,18 @@ class _GeetestWebviewDialogState extends State<GeetestWebviewDialog> {
   }
 
   void _startPolling(InAppWebViewController ctr) {
-    _pollTimer?.cancel();
-    _pollTimer = Timer.periodic(
-      const Duration(milliseconds: 250),
-      (_) => _probe(ctr),
+    if (_done || !mounted) return;
+    _polling?.stop();
+    _polling = CaptchaPolling(
+      probe: (session) => _probe(ctr, session),
+      fallback: () async {
+        if (_lastHost != 'passport.bilibili.com') {
+          await ctr.loadUrl(
+            urlRequest: URLRequest(url: WebUri('https://passport.bilibili.com/')),
+          );
+        }
+      },
     );
-    Timer(const Duration(seconds: 5), () {
-      if (_done) return;
-      if (_lastHost != 'passport.bilibili.com') {
-        ctr.loadUrl(
-          urlRequest: URLRequest(url: WebUri('https://passport.bilibili.com/')),
-        );
-      }
-    });
-    Timer(const Duration(seconds: 12), () {
-      if (_done) return;
-      if (_lastHost != 'passport.bilibili.com') {
-      }
-    });
   }
 
   void _setLoading(bool loading) {
@@ -246,13 +240,17 @@ class _GeetestWebviewDialogState extends State<GeetestWebviewDialog> {
     setState(() => _loadError = message);
   }
 
-  Future<void> _probe(InAppWebViewController ctr) async {
+  Future<void> _probe(
+    InAppWebViewController ctr,
+    CaptchaPolling session,
+  ) async {
     if (_done || !mounted) return;
     String? raw;
     try {
       final dynamic r = await ctr.evaluateJavascript(source: _probeJs);
       if (r is String) raw = r;
     } catch (_) {}
+    if (!session.active || _done || !mounted) return;
     if (raw == null || raw.isEmpty || raw == 'null') return;
     dynamic state;
     try {
@@ -263,7 +261,6 @@ class _GeetestWebviewDialogState extends State<GeetestWebviewDialog> {
     if (state is! Map) return;
 
     final String host = '${state['host']}';
-    final String href = '${state['href']}';
     if (host != _lastHost) {
       _lastHost = host;
     }
@@ -297,7 +294,7 @@ class _GeetestWebviewDialogState extends State<GeetestWebviewDialog> {
     if (host == 'passport.bilibili.com' && _injectAttempts < 6 && !_done) {
       if (DateTime.now().difference(_lastInjectAt) >
           const Duration(milliseconds: 500)) {
-        _inject(ctr, 'originGate');
+        await _inject(ctr, 'originGate');
       }
     }
   }
@@ -305,14 +302,15 @@ class _GeetestWebviewDialogState extends State<GeetestWebviewDialog> {
   void _finish(Map<String, dynamic>? result) {
     if (_done) return;
     _done = true;
-    _pollTimer?.cancel();
-    if (!mounted) return;
-    Get.back(result: result);
+    _polling?.stop();
+    if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
+    Navigator.of(context).pop(result);
   }
 
   @override
   void dispose() {
-    _pollTimer?.cancel();
+    _done = true;
+    _polling?.stop();
     super.dispose();
   }
 

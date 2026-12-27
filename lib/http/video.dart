@@ -33,7 +33,7 @@ import 'package:PiliPlus/utils/extension/string_ext.dart';
 import 'package:PiliPlus/utils/global_data.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/recommend_filter.dart';
-import 'package:PiliPlus/utils/request_utils.dart';
+import 'package:PiliPlus/utils/reply_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/subtitle_utils.dart';
@@ -651,7 +651,7 @@ abstract final class VideoHttp {
     );
     if (res.data['code'] == 0) {
       try {
-        final replyInfo = RequestUtils.replyCast(res.data['data']['reply']);
+        final replyInfo = ReplyUtils.replyCast(res.data['data']['reply']);
         GStorage.reply?.put(
           replyInfo.id.toString(),
           (replyInfo.deepCopy()

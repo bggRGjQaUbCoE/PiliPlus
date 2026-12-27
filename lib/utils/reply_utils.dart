@@ -304,4 +304,61 @@ https://api.bilibili.com/x/v2/reply/reply?oid=$oid&pn=1&ps=20&root=$id&type=$typ
       showReplyCheckResult('评论不可见: $message', isBan: true);
     }
   }
+
+  static ReplyInfo replyCast(Map res) {
+    Map? emote = res['content']['emote'];
+    if (emote != null) {
+      emote.forEach((key, value) {
+        value['size'] = value['meta']['size'];
+      });
+      res['content']['emotes'] = emote;
+    }
+    final member = res['member'];
+    final vip = member['vip'];
+    final pendant = member['pendant'];
+    final userSailingV2 = member['user_sailing_v2'];
+    final cardBg = userSailingV2?['card_bg'];
+    final fan = cardBg?['fan'];
+    final fansDetail = member['fans_detail'];
+
+    final memberV2 = {
+      'basic': {
+        'mid': member['mid'],
+        'name': member['uname'],
+        'face': member['avatar'],
+        'level': member['level_info']['current_level'],
+      },
+      'vip': {
+        'type': vip['vipType'],
+        'status': vip['vipStatus'],
+      },
+      'official': {
+        'verifyType': member['official_verify']['type'],
+      },
+      'senior': {
+        'isSeniorMember': member['is_senior_member'],
+      },
+      'garb': {
+        'pendantImage': pendant['image'],
+        'cardImage': cardBg?['image'],
+        'cardNumber': fan?['num_desc'],
+        'cardFanColor': fan?['color'],
+        'fanNumPrefix': fan?['num_prefix'],
+      },
+      if (fansDetail != null)
+        'medal': {
+          'name': fansDetail['medal_name'],
+          'level': fansDetail['level'],
+          'colorName': fansDetail['medal_color_name'],
+          'colorStart': fansDetail['medal_color'],
+        },
+    };
+    return ReplyInfo.create()..mergeFromProto3Json(
+      res
+        ..['content'].remove('members')
+        ..['id'] = res['rpid']
+        ..['memberV2'] = memberV2,
+      ignoreUnknownFields: true,
+    );
+  }
 }

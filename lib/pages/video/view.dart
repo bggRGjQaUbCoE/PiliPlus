@@ -380,6 +380,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   void didPushNext() {
     super.didPushNext();
     isShowing = false;
+    plPlayerController?.visible = false;
 
     removeObserverMobile(this);
 
@@ -416,6 +417,8 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
     addObserverMobile(this);
 
+    plPlayerController?.visible =
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     plPlayerController?.isLive = false;
     if (videoDetailController.plPlayerController.playerStatus.isPlaying &&
         videoDetailController.playerStatus != PlayerStatus.playing) {

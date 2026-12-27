@@ -29,6 +29,7 @@ import 'package:PiliPlus/plugin/pl_player/models/play_status.dart';
 import 'package:PiliPlus/plugin/pl_player/models/video_fit_type.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/danmaku_options.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
+import 'package:PiliPlus/plugin/pl_player/utils/playback_wakelock.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/screenshot_layout.dart';
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/utils/accounts.dart';
@@ -603,7 +604,25 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
   Box video = GStorage.video;
 
-  bool visible = true;
+  late final StreamSubscription<bool> _audioVisibility;
+  bool _visible = true;
+  bool get visible => _visible;
+  set visible(bool value) {
+    _visible = value;
+    _syncWakeLock();
+  }
+
+  final _wakeLock = PlaybackWakeLock(
+    (enabled) => WakelockPlus.toggle(enable: enabled),
+  );
+
+  void _syncWakeLock() {
+    _wakeLock.update(
+      visible: visible && _playerCount > 0,
+      playing: playerStatus.isPlaying,
+      audioOnly: onlyPlayAudio.value,
+    );
+  }
 
   DeviceOrientation? _orientation;
   late final checkIsAutoRotate = Platform.isAndroid && mode != .gravity;
@@ -657,6 +676,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
   // 添加一个私有构造函数
   PlPlayerController._() {
+    _audioVisibility = onlyPlayAudio.listen((_) => _syncWakeLock());
     if (PlatformUtils.isMobile && !DeviceUtils.isChromeOS) {
       _orientationListener = NativeDeviceOrientationPlatform.instance
           .onOrientationChanged(
@@ -694,7 +714,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     // 如果实例尚未创建，则创建一个新实例
     return (_instance ??= PlPlayerController._())
       ..isLive = isLive
-      .._playerCount += 1;
+      .._playerCount += 1
+      ..visible =
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
   }
 
   bool _processing = false;
@@ -1013,7 +1035,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   }
 
   void _stopWakeLock() {
-    WakelockPlus.disable();
+    _syncWakeLock();
     _updatePlaybackState(debugLabel: 'onVideoPaused');
   }
 
@@ -1040,7 +1062,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
           playerStatus = .playing;
           _stopWakeLockTimer();
           _updatePlaybackState();
-          WakelockPlus.enable();
+          _syncWakeLock();
 
           if (_isAutoEnterPip) {
             if (_isCurrVideoPage) {
@@ -1108,7 +1130,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       stream.buffering.listen((bool buffering) {
         isBuffering.value = buffering;
         if (!playerStatus.isCompleted) {
-          _stopWakeLockTimer();
+          if (playerStatus.isPlaying) _stopWakeLockTimer();
           _updatePlaybackState();
         }
       }),
@@ -1671,6 +1693,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     }
 
     _playerCount = 0;
+    _audioVisibility.cancel();
     if (removeSafeArea) {
       showSystemBar();
     }
@@ -1709,7 +1732,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     _positionListeners.clear();
     _statusListeners.clear();
     _stopWakeLockTimer();
-    WakelockPlus.disable();
+    _syncWakeLock();
     if (kDebugMode) {
       debugPrint('dispose player');
     }

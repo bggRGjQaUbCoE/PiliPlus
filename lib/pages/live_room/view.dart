@@ -150,6 +150,8 @@ class _LiveRoomPageState extends State<LiveRoomPage>
 
   @override
   void didPopNext() {
+    plPlayerController.visible =
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     addObserverMobile(this);
     _onPopNext();
     super.didPopNext();
@@ -183,6 +185,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
 
   @override
   void didPushNext() {
+    plPlayerController.visible = false;
     removeObserverMobile(this);
     plPlayerController.removeStatusLister(playerListener);
     liveController

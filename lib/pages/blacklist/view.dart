@@ -125,7 +125,7 @@ class _BlackListPageState extends State<BlackListPage>
       _blackListController.blackMids.add(intMid);
     }
 
-    SmartDialog.showToast('处理完成');
+    SmartDialog.showToast('屏蔽成功');
     setState(() {});
   }
 

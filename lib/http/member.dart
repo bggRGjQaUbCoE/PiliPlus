@@ -470,7 +470,9 @@ abstract final class MemberHttp {
     if (res.data['code'] == 0) {
       try {
         DynamicsDataModel data = DynamicsDataModel.fromJson(res.data['data']);
-        if (data.loadNext == true) {
+        if (data.loadNext == true &&
+            data.offset?.isNotEmpty == true &&
+            data.offset != offset) {
           return await memberDynamic(offset: data.offset, mid: mid);
         }
         return Success(data);

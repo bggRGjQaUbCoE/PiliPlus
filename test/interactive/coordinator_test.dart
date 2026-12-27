@@ -826,4 +826,163 @@ void main() {
       );
     });
   });
+  group('coordinator: 与既有播放逻辑的加固', () {
+    test('同一段重复上报播放完成只展示一次', () async {
+      final _Harness h = _Harness(
+        nodes: <int?, EdgeInfoData>{
+          null: _node(
+            edgeId: 1,
+            cid: 111,
+            choices: <Map<String, dynamic>>[
+              <String, dynamic>{'id': 2, 'cid': 222, 'option': 'A'},
+            ],
+          ),
+        },
+      );
+      await h.coordinator.enterNode(null);
+      expect(h.coordinator.onPlaybackCompleted(), isTrue);
+      await _settle();
+      expect(h.showCount, 1);
+      // 播放器重复上报完成（同一段）不应重复展示/重启倒计时。
+      expect(h.coordinator.onPlaybackCompleted(), isTrue);
+      await _settle();
+      expect(h.showCount, 1);
+    });
+
+    test('回拖重看再次播放完成后可再次展示选项', () async {
+      final _Harness h = _Harness(
+        nodes: <int?, EdgeInfoData>{
+          null: _node(
+            edgeId: 1,
+            cid: 111,
+            choices: <Map<String, dynamic>>[
+              <String, dynamic>{'id': 2, 'cid': 222, 'option': 'A'},
+            ],
+          ),
+        },
+      );
+      await h.coordinator.enterNode(null);
+      h.coordinator.onPlaybackCompleted();
+      await _settle();
+      expect(h.showCount, 1);
+      // 用户回拖重看：播放器重新开始播放本段，复位完成标记。
+      h.coordinator.onPlaybackStarted();
+      h.coordinator.onPlaybackCompleted();
+      await _settle();
+      expect(h.showCount, 2);
+    });
+
+    test('加载失败后重试：旧错误层收起，未播完不提前弹选项', () async {
+      final _Harness h = _Harness(nodes: <int?, EdgeInfoData>{});
+      await h.coordinator.enterNode(null);
+      await _settle();
+      expect(h.coordinator.uiState.value, isA<SteinError>());
+      expect(h.coordinator.overlayVisible.value, isTrue);
+      h.nodes[null] = _node(
+        edgeId: 1,
+        cid: 111,
+        choices: <Map<String, dynamic>>[
+          <String, dynamic>{'id': 2, 'cid': 222, 'option': 'A'},
+        ],
+      );
+      await h.coordinator.retry();
+      await _settle();
+      expect(h.coordinator.uiState.value, isA<SteinQuestion>());
+      expect(
+        h.coordinator.overlayVisible.value,
+        isFalse,
+        reason: '节点只是加载完成，本段视频尚未播完',
+      );
+    });
+
+    test('回溯切换分P失败：保留历史与当前节点', () async {
+      final _Harness h = _Harness(
+        nodes: <int?, EdgeInfoData>{
+          null: _node(
+            edgeId: 1,
+            cid: 111,
+            choices: <Map<String, dynamic>>[
+              <String, dynamic>{'id': 2, 'cid': 222, 'option': 'A'},
+            ],
+          ),
+          2: _node(
+            edgeId: 2,
+            cid: 222,
+            choices: <Map<String, dynamic>>[
+              <String, dynamic>{'id': 3, 'cid': 333, 'option': 'B'},
+            ],
+          ),
+          3: _node(edgeId: 3, cid: 333, isLeaf: true),
+        },
+      );
+      await h.coordinator.enterNode(null);
+      h.coordinator.onPlaybackCompleted();
+      await _settle();
+      await h.coordinator.selectChoice(
+        (h.coordinator.uiState.value as SteinQuestion)
+            .plan
+            .visibleChoices
+            .single,
+      );
+      await _settle();
+      h.coordinator.onPlaybackCompleted();
+      await _settle();
+      await h.coordinator.selectChoice(
+        (h.coordinator.uiState.value as SteinQuestion)
+            .plan
+            .visibleChoices
+            .single,
+      );
+      await _settle();
+      expect(h.coordinator.history.length, 3);
+
+      h.switchResult = false;
+      await h.coordinator.backtrackTo(0);
+      await _settle();
+      expect(h.coordinator.history.length, 3, reason: '切换失败不应截断历史');
+      expect(h.coordinator.currentNode!.edgeId, 3);
+      expect(h.coordinator.uiState.value, isA<SteinError>());
+
+      h.switchResult = true;
+      await h.coordinator.backtrackTo(0);
+      await _settle();
+      expect(h.coordinator.currentNode!.edgeId, 1);
+      expect(h.coordinator.history.length, 1);
+    });
+
+    test('重播切换分P失败：保留原会话与历史', () async {
+      final _Harness h = _Harness(
+        nodes: <int?, EdgeInfoData>{
+          null: _node(
+            edgeId: 1,
+            cid: 111,
+            choices: <Map<String, dynamic>>[
+              <String, dynamic>{'id': 2, 'cid': 222, 'option': 'A'},
+            ],
+          ),
+          2: _node(edgeId: 2, cid: 222, isLeaf: true),
+        },
+      );
+      await h.coordinator.enterNode(null);
+      h.coordinator.onPlaybackCompleted();
+      await _settle();
+      await h.coordinator.selectChoice(
+        (h.coordinator.uiState.value as SteinQuestion)
+            .plan
+            .visibleChoices
+            .single,
+      );
+      await _settle();
+      expect(h.coordinator.currentNode!.edgeId, 2);
+      expect(h.coordinator.history.length, 2);
+
+      h.switchResult = false;
+      await h.coordinator.restart();
+      await _settle();
+      expect(h.coordinator.history.length, 2, reason: '失败时不应清空旧历史');
+      expect(h.coordinator.currentNode!.edgeId, 2);
+      expect(h.coordinator.uiState.value, isA<SteinError>());
+    });
+  });
+
 }

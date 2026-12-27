@@ -252,6 +252,36 @@ extension type AndroidHelper._(jni$_.JObject _$this) implements jni$_.JObject {
     return _sdkInt(_$$classRef.pointer, _id_sdkInt.pointer).integer;
   }
 
+  static final _id_imageCacheMiB = _class.staticMethodId(
+    r'imageCacheMiB',
+    r'()I',
+  );
+
+  static final _imageCacheMiB =
+      jni$_.ProtectedJniExtensions.lookup<
+            jni$_.NativeFunction<
+              jni$_.JniResult Function(
+                jni$_.Pointer<jni$_.Void>,
+                jni$_.JMethodIDPtr,
+              )
+            >
+          >('globalEnv_CallStaticIntMethod')
+          .asFunction<
+            jni$_.JniResult Function(
+              jni$_.Pointer<jni$_.Void>,
+              jni$_.JMethodIDPtr,
+            )
+          >();
+
+  /// from: `static public int imageCacheMiB()`
+  static core$_.int imageCacheMiB() {
+    final _$$classRef = _class.reference;
+    return _imageCacheMiB(
+      _$$classRef.pointer,
+      _id_imageCacheMiB.pointer,
+    ).integer;
+  }
+
   static final _id_back = _class.staticMethodId(
     r'back',
     r'()V',

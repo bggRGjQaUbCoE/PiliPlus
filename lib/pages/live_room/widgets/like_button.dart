@@ -1,170 +1,184 @@
 import 'dart:async';
 
+import 'package:PiliPlus/pages/live_room/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/widgets/triple_widget.dart';
+import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/services.dart' show HapticFeedback;
+import 'package:get/get_rx/src/rx_types/rx_types.dart';
+import 'package:get/get_state_manager/src/rx_flutter/rx_obx_widget.dart';
 import 'package:material_ui/material_ui.dart';
 
-const _kLikeButtonSize = 28.0;
-const _kLikeIconSize = 22.0;
+const kLiveBtnSize = 34.0;
+const kLiveBtnIconSize = 22.0;
 const _kLikeRingStrokeWidth = 1.6;
-const _kLikeIconColor = Color(0xFFEEEEEE);
+const kLiveIconColor = Color(0xFFEEEEEE);
 const _kLikeRingDuration = Duration(milliseconds: 1200);
 const _kLikeReverseDuration = Duration(milliseconds: 400);
 const _kMobilePressDelay = Duration(milliseconds: 200);
 const _kDesktopPressDelay = Duration(milliseconds: 255);
+final _pressDelay = PlatformUtils.isMobile
+    ? _kMobilePressDelay
+    : _kDesktopPressDelay;
+const _likeBatchDelay = Duration(milliseconds: 800);
+const _longPressLikeCount = 30;
 
 class LiveLikeButton extends StatefulWidget {
   const LiveLikeButton({
     super.key,
-    required this.isLoggedIn,
-    required this.onNotLogin,
-    required this.onLikePressStart,
-    required this.onLikeTap,
-    required this.onLikeGestureCancel,
-    required this.onLikeLongPress,
-    this.pressDelay,
+    required this.liveController,
   });
 
-  final bool isLoggedIn;
-  final VoidCallback onNotLogin;
-  final VoidCallback onLikePressStart;
-  final VoidCallback onLikeTap;
-  final VoidCallback onLikeGestureCancel;
-  final VoidCallback onLikeLongPress;
-
-  /// Overrides the video triple press delay; null follows the platform.
-  final Duration? pressDelay;
+  final LiveRoomController liveController;
 
   @override
   State<LiveLikeButton> createState() => LiveLikeButtonState();
 }
 
 class LiveLikeButtonState extends State<LiveLikeButton>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
-  late final AnimationController _ringController = AnimationController(
-    vsync: this,
-    duration: _kLikeRingDuration,
-    reverseDuration: _kLikeReverseDuration,
-  );
-  late final Animation<double> _ringAnimation = _ringController.drive(
-    CurveTween(curve: Curves.easeInOut),
-  );
+    with SingleTickerProviderStateMixin {
+  AnimationController? _animController;
+  AnimationController get animController =>
+      _animController ??= AnimationController(
+        vsync: this,
+        duration: _kLikeRingDuration,
+        reverseDuration: _kLikeReverseDuration,
+      );
+  Animation<double>? _animation;
+  Animation<double> get animation =>
+      _animation ??= animController.drive(CurveTween(curve: Curves.easeInOut));
 
-  Timer? _pressTimer;
-  bool _isPointerDown = false;
-  bool _didTrigger = false;
+  late final _liveController = widget.liveController;
+  late final _isLogin = kDebugMode || _liveController.isMainLogin;
 
-  double get ringProgress => _ringAnimation.value;
+  Timer? _clickTimer;
+  Timer? _longPressTimer;
+  late final _likeClickTime = RxInt(0);
 
-  Duration get _pressDelay =>
-      widget.pressDelay ??
-      (PlatformUtils.isMobile ? _kMobilePressDelay : _kDesktopPressDelay);
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
+  void _stopClickTimer() {
+    _clickTimer?.cancel();
+    _clickTimer = null;
   }
 
-  @override
-  void didUpdateWidget(covariant LiveLikeButton oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.isLoggedIn && !widget.isLoggedIn) {
-      cancelInteraction();
-    }
+  void _stopLongPressTimer() {
+    _longPressTimer?.cancel();
+    _longPressTimer = null;
   }
 
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) {
-      cancelInteraction();
-    }
-  }
-
-  void _cancelPressTimer() {
-    _pressTimer?.cancel();
-    _pressTimer = null;
-  }
-
-  void _onPressTimer() {
-    if (!mounted || !_isPointerDown) {
-      return;
-    }
-    _pressTimer = null;
+  void _onLongPress() {
+    if (!mounted) return;
     HapticFeedback.lightImpact();
-    _ringController.forward().whenComplete(() {
-      if (!mounted) {
-        return;
+    animController.forward().whenComplete(_onLongPressLike);
+  }
+
+  void _onLongPressLike() {
+    if (!mounted) return;
+    animController.reset();
+    _liveController.onLike(_longPressLikeCount);
+  }
+
+  void _onTapDown(_) {
+    _stopClickTimer();
+    if (_likeClickTime.rawValue == 0) {
+      _stopLongPressTimer();
+      _longPressTimer = Timer(_pressDelay, _onLongPress);
+    }
+  }
+
+  void _onTapEnd([TapUpDetails? details]) {
+    if (_longPressTimer == null) {
+      _onClick();
+    } else if (animController.status == .forward) {
+      animController.reverse();
+    } else if (_longPressTimer != null && _longPressTimer!.tick == 0) {
+      _stopLongPressTimer();
+      if (details != null) {
+        _onClick();
       }
-      _ringController.reset();
-      _didTrigger = true;
-      widget.onLikeLongPress();
-    });
-  }
-
-  void _onTapDown(TapDownDetails _) {
-    if (!widget.isLoggedIn || _isPointerDown) {
-      return;
-    }
-    _cancelPressTimer();
-    _isPointerDown = true;
-    _didTrigger = false;
-    widget.onLikePressStart();
-    _pressTimer = Timer(_pressDelay, _onPressTimer);
-  }
-
-  void _onTapUp(TapUpDetails _) {
-    _finishPress(isTapUp: true);
-  }
-
-  void _onTapCancel() {
-    _finishPress(isTapUp: false);
-  }
-
-  void _finishPress({required bool isTapUp}) {
-    if (!_isPointerDown) {
-      return;
-    }
-    final status = _ringController.status;
-    final isTimerPending = _pressTimer != null;
-    final didTrigger = _didTrigger;
-    _cancelPressTimer();
-    _isPointerDown = false;
-    _didTrigger = false;
-    if (status == AnimationStatus.forward) {
-      widget.onLikeGestureCancel();
-      _ringController.reverse();
-    } else if (isTimerPending) {
-      if (isTapUp) {
-        widget.onLikeTap();
-      } else {
-        widget.onLikeGestureCancel();
-      }
-    } else if (!didTrigger) {
-      widget.onLikeGestureCancel();
     }
   }
 
-  void cancelInteraction() {
-    if (!_isPointerDown) {
-      return;
+  void _onClick() {
+    _likeClickTime.value++;
+    _clickTimer ??= Timer(_likeBatchDelay, _onClickLike);
+  }
+
+  void _onClickLike() {
+    if (!mounted) return;
+    _likeClickTime.value = 0;
+    _liveController.onLike(_likeClickTime.rawValue);
+  }
+
+  @override
+  void dispose() {
+    _stopClickTimer();
+    _stopLongPressTimer();
+    _animController?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = ColorScheme.of(context);
+    final child = Material(
+      type: .transparency,
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        overlayColor: _overlayColor(colorScheme),
+        onTap: _isLogin ? null : _liveController.toastNotLogin,
+        onTapDown: _isLogin ? _onTapDown : null,
+        onTapUp: _isLogin ? _onTapEnd : null,
+        onTapCancel: _isLogin ? _onTapEnd : null,
+        child: TripleWidget(
+          size: kLiveBtnSize,
+          animation: animation,
+          color: colorScheme.primary,
+          strokeWidth: _kLikeRingStrokeWidth,
+          child: const Icon(
+            size: kLiveBtnIconSize,
+            color: kLiveIconColor,
+            Icons.thumb_up_off_alt,
+          ),
+        ),
+      ),
+    );
+    if (_isLogin) {
+      return Stack(
+        clipBehavior: Clip.none,
+        children: [
+          child,
+          Positioned(
+            left: 30,
+            top: -12,
+            child: Obx(() {
+              final likeClickTime = _likeClickTime.value;
+              if (likeClickTime == 0) return const SizedBox.shrink();
+              return AnimatedSwitcher(
+                duration: const Duration(milliseconds: 160),
+                transitionBuilder: (child, animation) =>
+                    ScaleTransition(scale: animation, child: child),
+                child: Text(
+                  key: ValueKey(likeClickTime),
+                  'x$likeClickTime',
+                  style: TextStyle(
+                    fontSize: 16,
+                    color: colorScheme.isDark
+                        ? colorScheme.primary
+                        : colorScheme.inversePrimary,
+                  ),
+                ),
+              );
+            }),
+          ),
+        ],
+      );
     }
-    final status = _ringController.status;
-    final didTrigger = _didTrigger;
-    _cancelPressTimer();
-    _isPointerDown = false;
-    _didTrigger = false;
-    if (status == AnimationStatus.forward) {
-      widget.onLikeGestureCancel();
-      _ringController.reverse();
-    } else if (!didTrigger) {
-      widget.onLikeGestureCancel();
-    }
+    return child;
   }
 
   static WidgetStateProperty<Color?>? _overlayColor(ColorScheme colorScheme) {
-    return WidgetStateProperty.resolveWith((Set<WidgetState> states) {
+    return WidgetStateProperty.resolveWith((states) {
       final color = states.contains(WidgetState.selected)
           ? colorScheme.primary
           : colorScheme.onSurfaceVariant;
@@ -178,46 +192,5 @@ class LiveLikeButtonState extends State<LiveLikeButton>
         return Colors.transparent;
       }
     });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isLoggedIn = widget.isLoggedIn;
-    final colorScheme = ColorScheme.of(context);
-    return Material(
-      type: MaterialType.transparency,
-      child: InkWell(
-        overlayColor: _overlayColor(colorScheme),
-        customBorder: const CircleBorder(),
-        onTap: isLoggedIn ? null : widget.onNotLogin,
-        onTapDown: isLoggedIn ? _onTapDown : null,
-        onTapUp: isLoggedIn ? _onTapUp : null,
-        onTapCancel: isLoggedIn ? _onTapCancel : null,
-        child: SizedBox.square(
-          dimension: _kLikeButtonSize,
-          child: TripleWidget(
-            size: _kLikeButtonSize,
-            color: colorScheme.primary,
-            strokeWidth: _kLikeRingStrokeWidth,
-            animation: _ringAnimation,
-            child: const Center(
-              child: Icon(
-                size: _kLikeIconSize,
-                color: _kLikeIconColor,
-                Icons.thumb_up_off_alt,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _cancelPressTimer();
-    _ringController.dispose();
-    super.dispose();
   }
 }

@@ -206,6 +206,13 @@ abstract final class SettingBoxKey {
       blockColor = 'blockColor',
       blockUserID = 'blockUserID',
       blockToast = 'blockToast',
+      dafeiyuEnabled = 'dafeiyuEnabled',
+      dafeiyuThreshold = 'dafeiyuThreshold',
+      dafeiyuShowAvatar = 'dafeiyuShowAvatar',
+      dafeiyuShowPlaceholder = 'dafeiyuShowPlaceholder',
+      dafeiyuWhitelist = 'dafeiyuWhitelist',
+      dafeiyuPromoEnabled = 'dafeiyuPromoEnabled',
+      dafeiyuPromoMinMatches = 'dafeiyuPromoMinMatches',
       blockServer = 'blockServer',
       blockTrack = 'blockTrack';
 

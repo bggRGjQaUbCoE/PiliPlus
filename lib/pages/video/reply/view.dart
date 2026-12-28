@@ -174,6 +174,10 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
                 return buildFooter();
               } else {
                 final item = response[index];
+                final hidden = controller.dafeiyuShouldHide(item);
+                if (hidden && !controller.dafeiyuShowPlaceholder) {
+                  return const SizedBox.shrink();
+                }
                 final child = ReplyItemGrpc(
                   replyItem: item,
                   replyLevel: widget.replyLevel,
@@ -191,6 +195,30 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
                     controller.replyType,
                   ),
                 );
+                if (hidden) {
+                  final mid = item.mid.toInt();
+                  if (controller.dafeiyuHiddenByPromo(item)) {
+                    final promo =
+                        controller.dafeiyuPromo[item.id.toInt()] ?? const [];
+                    return ReplyFilterPlaceholder(
+                      key: ValueKey(item.id),
+                      message: '疑似推广评论已折叠',
+                      detail: promo.map((e) => e.ruleName).toSet().join('、'),
+                      child: child,
+                    );
+                  }
+                  final verdict = controller.dafeiyuVerdicts[mid];
+                  return ReplyFilterPlaceholder(
+                    key: ValueKey(item.id),
+                    message: '疑似 AI 机器人评论已折叠',
+                    detail: [
+                      if (verdict != null) '${verdict.score.round()} 分',
+                      if (verdict?.reasons.firstOrNull case final reason?)
+                        reason.why,
+                    ].join(' · '),
+                    child: child,
+                  );
+                }
                 if (item.id == controller.targetRootRpId) {
                   return controller.colorAnimWrapper(
                     colorScheme,

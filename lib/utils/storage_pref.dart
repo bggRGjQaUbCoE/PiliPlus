@@ -342,6 +342,46 @@ abstract final class Pref {
   static bool get blockToast =>
       _setting.get(SettingBoxKey.blockToast, defaultValue: true);
 
+  static bool get dafeiyuEnabled =>
+      _setting.get(SettingBoxKey.dafeiyuEnabled, defaultValue: false);
+
+  static set dafeiyuEnabled(bool value) =>
+      _setting.put(SettingBoxKey.dafeiyuEnabled, value);
+
+  static double get dafeiyuThreshold =>
+      _setting.get(SettingBoxKey.dafeiyuThreshold, defaultValue: 60.0);
+
+  static set dafeiyuThreshold(double value) =>
+      _setting.put(SettingBoxKey.dafeiyuThreshold, value);
+
+  static bool get dafeiyuPromoEnabled =>
+      _setting.get(SettingBoxKey.dafeiyuPromoEnabled, defaultValue: false);
+
+  static set dafeiyuPromoEnabled(bool value) =>
+      _setting.put(SettingBoxKey.dafeiyuPromoEnabled, value);
+
+  static int get dafeiyuPromoMinMatches =>
+      _setting.get(SettingBoxKey.dafeiyuPromoMinMatches, defaultValue: 2);
+
+  static set dafeiyuPromoMinMatches(int value) =>
+      _setting.put(SettingBoxKey.dafeiyuPromoMinMatches, value);
+
+  static bool get dafeiyuShowAvatar =>
+      _setting.get(SettingBoxKey.dafeiyuShowAvatar, defaultValue: false);
+
+  static set dafeiyuShowAvatar(bool value) =>
+      _setting.put(SettingBoxKey.dafeiyuShowAvatar, value);
+
+  static bool get dafeiyuShowPlaceholder =>
+      _setting.get(SettingBoxKey.dafeiyuShowPlaceholder, defaultValue: true);
+
+  static set dafeiyuShowPlaceholder(bool value) =>
+      _setting.put(SettingBoxKey.dafeiyuShowPlaceholder, value);
+
+  static List<String> get dafeiyuWhitelist =>
+      (_setting.get(SettingBoxKey.dafeiyuWhitelist) as List?)?.cast<String>() ??
+      const [];
+
   static String get blockServer => _setting.get(
     SettingBoxKey.blockServer,
     defaultValue: SponsorBlockApi.server,

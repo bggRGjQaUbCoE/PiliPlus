@@ -97,6 +97,12 @@ List<SettingsModel> get replySettings => [
     },
   ),
   NormalModel(
+    title: '大肥鱼识别',
+    subtitle: '疑似 AI 机器人评论与推广评论过滤',
+    leading: const Icon(Icons.smart_toy_outlined),
+    onTap: (_, _) => Get.toNamed('/dafeiyuFilter'),
+  ),
+  NormalModel(
     title: '线程式评论折叠阈值',
     getSubtitle: () => '当前：「${Pref.foldDepth}」，0为不折叠',
     leading: const Icon(Icons.compress),

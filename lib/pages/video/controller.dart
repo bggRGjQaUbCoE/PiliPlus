@@ -121,7 +121,8 @@ class VideoDetailController extends GetxController
   /// 播放器配置 画质 音质 解码格式
   final Rxn<VideoQuality> currentVideoQa = Rxn<VideoQuality>();
   AudioQuality? currentAudioQa;
-  late VideoDecodeFormatType currentDecodeFormats;
+  VideoDecodeFormatType? currentDecodeFormats;
+  VideoDecodeFormatType? _manualCodec;
 
   // 是否开始自动播放 存在多p的情况下，第二p需要为true
   final RxBool _autoPlay = Pref.autoPlayEnable.obs;
@@ -639,41 +640,18 @@ class VideoDetailController extends GetxController
   }
 
   VideoItem findVideoByQa(int qa, {bool setCodecs = false}) {
-    /// 根据currentVideoQa和currentDecodeFormats 重新设置videoUrl
-    final videoList = data.dash!.video!.where((i) => i.id == qa).toList();
-
-    final currentCodes = currentDecodeFormats.codes;
-    VideoItem? bestVideo;
-    int bestIndex = preferCodecs.length;
-    for (final video in videoList) {
-      final codecs = video.codecs!;
-      if (currentCodes.any(codecs.startsWith)) {
-        return video;
-      }
-      for (int i = 0; i < bestIndex; i++) {
-        if (preferCodecs[i].codes.any(codecs.startsWith)) {
-          bestIndex = i;
-          bestVideo = video;
-          break;
-        }
-      }
-    }
-
-    if (setCodecs) {
-      if (bestIndex < preferCodecs.length) {
-        currentDecodeFormats = preferCodecs[bestIndex];
-      } else {
-        currentDecodeFormats = VideoDecodeFormatType.fromString(
-          videoList.first.codecs!,
-        );
-      }
-    }
-
-    return bestVideo ?? videoList.first;
+    final (format, video) = VideoUtils.selectTrack(
+      data.dash!.video!,
+      qa,
+      preferCodecs,
+      manual: _manualCodec,
+    );
+    if (setCodecs) currentDecodeFormats = format;
+    return video;
   }
 
-  /// 更新画质、音质
-  void updatePlayer() {
+  /// 更新画质、音质。只有用户手动选定的编码才优先于设置中的顺序。
+  void updatePlayer({VideoDecodeFormatType? manualCodec}) {
     final currentVideoQa = this.currentVideoQa.value;
     if (currentVideoQa == null) return;
     _autoPlay.value = true;
@@ -682,6 +660,7 @@ class VideoDetailController extends GetxController
       ..isBuffering.value = false
       ..buffered.value = 0;
 
+    if (manualCodec != null) _manualCodec = manualCodec;
     firstVideo = findVideoByQa(currentVideoQa.code, setCodecs: true);
     videoUrl = VideoUtils.getCdnUrl(firstVideo.playUrls);
 
@@ -938,15 +917,16 @@ class VideoDetailController extends GetxController
       final (
         int targetQuality,
         FormatItem targetFormat,
-        VideoDecodeFormatType targetDecode,
+        VideoDecodeFormatType? targetDecode,
         VideoItem targetVideo,
       ) = VideoUtils.findTargetVideo(
         video,
         cacheVideoQa,
         response.acceptQuality,
-        response.supportFormats!,
+        response.supportFormats ?? const [],
         preferCodecs,
       );
+      _manualCodec = null;
       firstVideo = targetVideo;
       currentDecodeFormats = targetDecode;
       currentVideoQa.value = VideoQuality.fromCode(targetQuality);

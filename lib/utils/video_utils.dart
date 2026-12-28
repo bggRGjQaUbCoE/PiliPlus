@@ -122,51 +122,71 @@ abstract final class VideoUtils {
     return (liveCdnUrl ?? urlInfo.host) + e.baseUrl + urlInfo.extra;
   }
 
-  static VideoDecodeFormatType selectCodec(
-    Iterable<String> codecs,
-    List<VideoDecodeFormatType> preferCodecs,
-  ) {
-    if (preferCodecs.isNotEmpty) {
-      int bestIndex = preferCodecs.length;
-      for (final e in codecs) {
-        for (int i = 0; i < bestIndex; i++) {
-          if (preferCodecs[i].codes.any(e.startsWith)) {
-            bestIndex = i;
-            if (bestIndex == 0) {
-              return preferCodecs[0];
-            }
-            break;
-          }
-        }
-      }
-      if (bestIndex < preferCodecs.length) {
-        return preferCodecs[bestIndex];
-      }
-    }
-    return VideoDecodeFormatType.fromString(codecs.first);
-  }
-
   static int _findAvailableVideoQuality(
     List<VideoItem> videoList,
     List<int>? acceptQuality,
     int preferQuality,
   ) {
+    if (videoList.any((e) => e.id == preferQuality)) return preferQuality;
     final highestVideoQa = videoList.first.id;
     if (preferQuality >= highestVideoQa) {
       return highestVideoQa;
     }
 
     if (acceptQuality != null && acceptQuality.isNotEmpty) {
-      return acceptQuality.findTargetMedia((e) => e, preferQuality);
+      final target = acceptQuality.findTargetMedia((e) => e, preferQuality);
+      if (videoList.any((video) => video.id == target)) return target;
     }
 
-    return videoList.findTargetMedia((e) => e.id, preferQuality).quality.code;
+    return videoList.findTargetMedia((e) => e.id, preferQuality).id;
+  }
+
+  // support_formats may advertise a codec without a matching DASH track, or
+  // omit a track supplied by the second request for additional qualities.
+  static Map<VideoDecodeFormatType, VideoItem> tracksForQuality(
+    Iterable<VideoItem> videoList,
+    int quality,
+  ) {
+    final tracks = <VideoDecodeFormatType, VideoItem>{};
+    for (final video in videoList) {
+      if (video.id != quality) continue;
+      final codec = video.codecs;
+      if (codec == null) continue;
+      for (final format in VideoDecodeFormatType.values) {
+        if (format.codes.any(codec.startsWith)) {
+          tracks.putIfAbsent(format, () => video);
+          break;
+        }
+      }
+    }
+    return tracks;
+  }
+
+  static (VideoDecodeFormatType?, VideoItem) selectTrack(
+    List<VideoItem> videos,
+    int quality,
+    List<VideoDecodeFormatType> preferred, {
+    VideoDecodeFormatType? manual,
+  }) {
+    final tracks = tracksForQuality(videos, quality);
+    // Keep a playable stream even if the service omits or adds a codec name.
+    if (tracks.isEmpty) {
+      return (null, videos.firstWhere((video) => video.id == quality));
+    }
+    if (manual != null && tracks.containsKey(manual)) {
+      return (manual, tracks[manual]!);
+    }
+    final selected = preferred.firstWhere(
+      tracks.containsKey,
+      orElse: () => tracks.keys.first,
+    );
+    return (selected, tracks[selected]!);
   }
 
   static (
     int targetQuality,
     FormatItem targetFormat,
-    VideoDecodeFormatType targetDecode,
+    VideoDecodeFormatType? targetDecode,
     VideoItem targetVideo,
   )
   findTargetVideo(
@@ -186,21 +206,13 @@ abstract final class VideoUtils {
 
     final targetFormat = supportFormats.firstWhere(
       (e) => e.quality == targetQuality,
-      orElse: () => supportFormats.first,
+      orElse: () => FormatItem(quality: targetQuality),
     );
 
-    final targetDecode = VideoUtils.selectCodec(
-      targetFormat.codecs!,
+    final (targetDecode, targetVideo) = selectTrack(
+      videoList,
+      targetQuality,
       preferCodecs,
-    );
-
-    final targetQaVideoList = videoList
-        .where((e) => e.id == targetQuality)
-        .toList();
-
-    final targetVideo = targetQaVideoList.firstWhere(
-      (e) => targetDecode.codes.any(e.codecs!.startsWith),
-      orElse: () => targetQaVideoList.first,
     );
 
     return (targetVideo.id, targetFormat, targetDecode, targetVideo);

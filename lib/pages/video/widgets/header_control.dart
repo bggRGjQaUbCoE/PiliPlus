@@ -15,7 +15,6 @@ import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/models/common/super_resolution_type.dart';
 import 'package:PiliPlus/models/common/video/base_quality.dart';
 import 'package:PiliPlus/models/common/video/cdn_type.dart';
-import 'package:PiliPlus/models/common/video/video_decode_type.dart';
 import 'package:PiliPlus/models/video/play/url.dart';
 import 'package:PiliPlus/models_new/video/video_play_info/subtitle.dart';
 import 'package:PiliPlus/pages/common/common_intro_controller.dart';
@@ -536,7 +535,7 @@ class HeaderControlState extends State<HeaderControl>
                     leading: const Icon(Icons.av_timer_outlined, size: 20),
                     title: const Text('解码格式', style: titleStyle),
                     subtitle: Text(
-                      '当前解码格式 ${videoDetailCtr.currentDecodeFormats.description}',
+                      '当前解码格式 ${videoDetailCtr.currentDecodeFormats?.description ?? '未知'}',
                       style: subTitleStyle,
                     ),
                   ),
@@ -767,7 +766,7 @@ class HeaderControlState extends State<HeaderControl>
     final VideoQuality? currentVideoQa = videoDetailCtr.currentVideoQa.value;
     if (currentVideoQa == null) return;
 
-    final List<FormatItem> videoFormat = videoInfo.supportFormats!;
+    final List<FormatItem> videoFormat = videoInfo.supportFormats ?? const [];
     final availableQa = videoInfo.dash!.video!.availableVideoQualities;
 
     showBottomSheet_(
@@ -943,18 +942,15 @@ class HeaderControlState extends State<HeaderControl>
 
   // 选择解码格式
   void showSetDecodeFormats() {
-    final firstCode = videoDetailCtr.firstVideo.quality.code;
-    // 当前视频可用的解码格式
-    final videoFormat = videoInfo.supportFormats!;
-
-    final list = videoFormat.firstWhere((e) => e.quality == firstCode).codecs;
-    if (list == null) {
+    final tracks = VideoUtils.tracksForQuality(
+      videoInfo.dash?.video ?? const [],
+      videoDetailCtr.firstVideo.id,
+    );
+    if (tracks.isEmpty) {
       SmartDialog.showToast('当前视频不支持选择解码格式');
       return;
     }
-
-    // 当前选中的解码格式
-    final curCodecs = videoDetailCtr.currentDecodeFormats.codes;
+    final list = tracks.keys.toList();
     showBottomSheet_(
       (context, setState) {
         final colorScheme = ColorScheme.of(context);
@@ -978,17 +974,16 @@ class HeaderControlState extends State<HeaderControl>
                       SliverList.builder(
                         itemCount: list.length,
                         itemBuilder: (context, index) {
-                          final item = list[index];
-                          final format = VideoDecodeFormatType.fromString(item);
-                          final isCurr = curCodecs.any(item.startsWith);
+                          final format = list[index];
+                          final item = tracks[format]!.codecs!;
+                          final isCurr =
+                              videoDetailCtr.currentDecodeFormats == format;
                           return ListTile(
                             dense: true,
                             onTap: () {
                               if (isCurr) return;
                               Get.back();
-                              videoDetailCtr
-                                ..currentDecodeFormats = format
-                                ..updatePlayer();
+                              videoDetailCtr.updatePlayer(manualCodec: format);
                               SmartDialog.showToast("解码已变为：${format.name}");
                             },
                             contentPadding: const .symmetric(horizontal: 20),

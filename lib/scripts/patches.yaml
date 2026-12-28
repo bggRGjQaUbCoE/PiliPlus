@@ -1,0 +1,306 @@
+commits:
+  # TODO: remove
+  # https://github.com/flutter/flutter/issues/182281
+  new_overscroll_indicator:
+    hash: 362b1de29974ffc1ed6faa826e1df870d7bec75f
+patches:
+  # set `gestureSettings`
+  bottom_sheet_android:
+    file: bottom_sheet_android.patch
+    target: sdk
+  # https://github.com/bggRGjQaUbCoE/PiliPlus/issues/1906
+  bottom_sheet_ios_flutter:
+    file: bottom_sheet_ios_flutter.patch
+    target: sdk
+  bottom_sheet_ios_piliplus:
+    file: bottom_sheet_ios_piliplus.patch
+    target: project
+  # https://github.com/bggRGjQaUbCoE/PiliPlus/issues/1662
+  # handle bottom scroll event
+  scroll_view:
+    file: scroll_view.patch
+    target: sdk
+  # https://github.com/bggRGjQaUbCoE/PiliPlus/issues/2106
+  # use `TouchGestureRecognizer` on all platforms
+  text_selection:
+    file: text_selection.patch
+    target: sdk
+  # https://github.com/bggRGjQaUbCoE/PiliPlus/issues/1947
+  navigator:
+    file: navigator.patch
+    target: sdk
+  # https://github.com/bggRGjQaUbCoE/PiliPlus/issues/2107
+  image_anim:
+    file: image_anim.patch
+    target: sdk
+  # remove `_scheduleRebuild`
+  layout_builder:
+    file: layout_builder.patch
+    target: sdk
+  # https://github.com/bggRGjQaUbCoE/PiliPlus/issues/2308
+  navigation_drawer:
+    file: navigation_drawer.patch
+    target: sdk
+  # apply text color to icon color
+  popup_menu:
+    file: popup_menu.patch
+    target: sdk
+  # remove `Hero` effect
+  fab:
+    file: fab.patch
+    target: sdk
+  # https://github.com/flutter/flutter/issues/139890
+  # https://github.com/flutter/flutter/issues/174689
+  # separator support
+  # clamp handle offset
+  # widgetspan selection support
+  # clear selection when tapping outside
+  # free selection if there is only one text
+  # clamp dragging selection behavior on Android
+  # show selection menu if secondary tap position is in text region on desktop
+  selectable_region:
+    file: selectable_region.patch
+    target: sdk
+  # https://github.com/flutter/flutter/issues/132047
+  # https://github.com/flutter/flutter/issues/174689
+  editable_text:
+    file: editable_text.patch
+    target: sdk
+  # set `selectAllOnFocus` to `false` by default
+  text_field:
+    file: text_field.patch
+    target: sdk
+  # notify `userScrollDirection` only if position is actually changing
+  scroll_position:
+    file: scroll_position.patch
+    target: sdk
+  # expose `_shouldIgnorePointer`
+  scrollable:
+    file: scrollable.patch
+    target: sdk
+  # expose
+  scaffold:
+    file: scaffold.patch
+    target: sdk
+  # fix nested scrollable gesture
+  # custom `HorizontalDragGestureRecognizer` support
+  scrollable_gesture:
+    file: scrollable_gesture.patch
+    target: sdk
+  # expose
+  draggable_scrollable_sheet:
+    file: draggable_scrollable_sheet.patch
+    target: sdk
+  # expose
+  text:
+    file: text.patch
+    target: sdk
+  # expose
+  text_painter:
+    file: text_painter.patch
+    target: sdk
+  sliver:
+    file: sliver.patch
+    target: sdk
+  media_query:
+    file: media_query.patch
+    target: sdk
+  hero:
+    file: hero.patch
+    target: sdk
+  sliver_list:
+    file: sliver_list.patch
+    target: sdk
+  sliver_persistent_header:
+    file: sliver_persistent_header.patch
+    target: sdk
+  # TODO: remove
+  # https://github.com/flutter/flutter/issues/124078
+  # https://github.com/flutter/flutter/pull/183261
+  null_safety_for_selectable_region:
+    file: null_safety_for_selectable_region.patch
+    target: sdk
+  # TODO: remove
+  # https://github.com/flutter/flutter/issues/90223
+  modal_barrier:
+    file: modal_barrier.patch
+    target: sdk
+  # TODO: remove
+  # https://github.com/flutter/flutter/issues/182466
+  mouse_cursor:
+    file: mouse_cursor.patch
+    target: sdk
+  geetest_ios:
+    file: geetest_ios.patch
+    target: project
+  double_tap_gesture:
+    file: double_tap_gesture.patch
+    target: sdk
+  material_bottom_sheet_android:
+    file: material/bottom_sheet_android.patch
+    target: pub
+    package: material_ui
+  material_bottom_sheet_ios_flutter_material:
+    file: material/bottom_sheet_ios_flutter_material.patch
+    target: pub
+    package: material_ui
+  material_modal_barrier_material:
+    file: material/modal_barrier_material.patch
+    target: pub
+    package: material_ui
+  material_navigation_drawer:
+    file: material/navigation_drawer.patch
+    target: pub
+    package: material_ui
+  material_popup_menu:
+    file: material/popup_menu.patch
+    target: pub
+    package: material_ui
+  material_fab:
+    file: material/fab.patch
+    target: pub
+    package: material_ui
+  material_text_field:
+    file: material/text_field.patch
+    target: pub
+    package: material_ui
+  material_scaffold:
+    file: material/scaffold.patch
+    target: pub
+    package: material_ui
+  material_tabs:
+    file: material/tabs.patch
+    target: pub
+    package: material_ui
+  material_hero_controller:
+    file: material/hero_controller.patch
+    target: pub
+    package: material_ui
+  material_app_bar:
+    file: material/app_bar.patch
+    target: pub
+    package: material_ui
+  material_flexible_space_bar:
+    file: material/flexible_space_bar.patch
+    target: pub
+    package: material_ui
+  cupertino_bottom_sheet_ios_flutter:
+    file: cupertino/bottom_sheet_ios_flutter.patch
+    target: pub
+    package: cupertino_ui
+  cupertino_nav_bar:
+    file: cupertino/nav_bar.patch
+    target: pub
+    package: cupertino_ui
+platform:
+  common:
+    patches:
+      - modal_barrier
+      - text_selection
+      - mouse_cursor
+      - image_anim
+      - layout_builder
+      - navigation_drawer
+      - popup_menu
+      - fab
+      - null_safety_for_selectable_region
+      - selectable_region
+      - editable_text
+      - text_field
+      - scroll_position
+      - scrollable
+      - scrollable_gesture
+      - draggable_scrollable_sheet
+      - scaffold
+      - text
+      - text_painter
+      - sliver
+      - double_tap_gesture
+      - media_query
+      - hero
+      - sliver_list
+      - sliver_persistent_header
+  android:
+    patches:
+      - bottom_sheet_android
+      - scroll_view
+      - navigator
+    material_patches:
+      - material_modal_barrier_material
+      - material_navigation_drawer
+      - material_popup_menu
+      - material_fab
+      - material_text_field
+      - material_scaffold
+      - material_tabs
+      - material_hero_controller
+      - material_app_bar
+      - material_flexible_space_bar
+      - material_bottom_sheet_android
+    cupertino_patches:
+      - cupertino_nav_bar
+  ios:
+    patches:
+      - scroll_view
+      - bottom_sheet_ios_flutter
+      - navigator
+    material_patches:
+      - material_modal_barrier_material
+      - material_navigation_drawer
+      - material_popup_menu
+      - material_fab
+      - material_text_field
+      - material_scaffold
+      - material_tabs
+      - material_hero_controller
+      - material_app_bar
+      - material_flexible_space_bar
+      - material_bottom_sheet_ios_flutter_material
+    cupertino_patches:
+      - cupertino_nav_bar
+      - cupertino_bottom_sheet_ios_flutter
+    project_patches:
+      - bottom_sheet_ios_piliplus
+      - geetest_ios
+  linux:
+    material_patches:
+      - material_modal_barrier_material
+      - material_navigation_drawer
+      - material_popup_menu
+      - material_fab
+      - material_text_field
+      - material_scaffold
+      - material_tabs
+      - material_hero_controller
+      - material_app_bar
+      - material_flexible_space_bar
+    cupertino_patches:
+      - cupertino_nav_bar
+  macos:
+    material_patches:
+      - material_modal_barrier_material
+      - material_navigation_drawer
+      - material_popup_menu
+      - material_fab
+      - material_text_field
+      - material_scaffold
+      - material_tabs
+      - material_hero_controller
+      - material_app_bar
+      - material_flexible_space_bar
+    cupertino_patches:
+      - cupertino_nav_bar
+  windows:
+    material_patches:
+      - material_modal_barrier_material
+      - material_navigation_drawer
+      - material_popup_menu
+      - material_fab
+      - material_text_field
+      - material_scaffold
+      - material_tabs
+      - material_hero_controller
+      - material_app_bar
+      - material_flexible_space_bar
+    cupertino_patches:
+      - cupertino_nav_bar

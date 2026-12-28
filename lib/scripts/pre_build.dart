@@ -12,7 +12,7 @@
 //   Runner         process execution + [success]/Error logging
 //   FlutterSdk     SDK root resolution + git ops (reset/cherry-pick/revert/apply)
 //   PubCache       pub cache root + hosted/<registry>/ package find/delete
-//   PatchesMatrix  declarative matrix in patches.json (keys/file/meta/hash);
+//   PatchesMatrix  declarative matrix in patches.yaml (keys/file/meta/hash);
 //                  each patch carries a `target` (sdk|pub|project) so
 //                  distribution is data-driven, no group names are hardcoded
 //
@@ -33,13 +33,15 @@
 // mutating the resolved SDK in place; pass `--ci` to bypass, or refuse when
 // stdin is closed (scripted calls must opt in explicitly).
 //
-// Patch matrix: lib/scripts/patches.json (declarative source of truth).
+// Patch matrix: lib/scripts/patches.yaml (declarative source of truth).
 
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data' show BytesBuilder;
 
-const String _patchJson = 'lib/scripts/patches.json';
+import 'package:yaml/yaml.dart';
+
+const String _patchYaml = 'lib/scripts/patches.yaml';
 const String _piliReleaseJson = 'pili_release.json';
 
 /// Absolute path of this git repo root (parent of lib/scripts).
@@ -495,27 +497,40 @@ int _compareVersionSegments(List<String> a, List<String> b) {
 }
 
 // ---------------------------------------------------------------------------
-// PatchesMatrix: declarative matrix in patches.json
+// PatchesMatrix: declarative matrix in patches.yaml
 // ---------------------------------------------------------------------------
 
 class PatchesMatrix {
-  final Map<String, dynamic> data;
+  final YamlMap data;
 
   PatchesMatrix._(this.data);
 
-  static PatchesMatrix load() => PatchesMatrix._(
-    jsonDecode(File('$projectRoot/$_patchJson').readAsStringSync())
-        as Map<String, dynamic>,
-  );
+  static PatchesMatrix load() {
+    final file = File('$projectRoot/$_patchYaml');
+    try {
+      final data = loadYamlNode(file.readAsStringSync(), sourceUrl: file.uri);
+      if (data is! YamlMap ||
+          data['patches'] is! YamlMap ||
+          data['platform'] is! YamlMap) {
+        _r.error('$_patchYaml must contain patches and platform mappings');
+      }
+      return PatchesMatrix._(data);
+    } on YamlException catch (e) {
+      _r.error('Invalid $_patchYaml: $e');
+    } on FileSystemException catch (e) {
+      _r.error('Cannot read $_patchYaml: $e');
+    }
+  }
 
-  Map<String, dynamic> meta(String id) =>
-      (data['patches'][id] as Map<String, dynamic>?) ?? {};
+  YamlMap meta(String id) {
+    final patch = data['patches'][id];
+    if (patch is! YamlMap) _r.error('Unknown patch in $_patchYaml: $id');
+    return patch;
+  }
 
   String fileFor(String id) => meta(id)['file'] as String? ?? '';
 
-  String hashFor(String id) => meta(id)['hash'] as String? ?? id;
-
-  String? issueFor(String id) => meta(id)['issue_link'] as String?;
+  String hashFor(String id) => data['commits']?[id]?['hash'] as String? ?? id;
 
   /// Distribution target: `sdk`, `pub` or `project` (data-driven, replaces
   /// hardcoded group names so new groups need no script change).
@@ -524,55 +539,44 @@ class PatchesMatrix {
   /// Target pub package (e.g. `material_ui`) for a `pub` patch.
   String packageFor(String id) => meta(id)['package'] as String? ?? '';
 
-  /// Every patch key selected for [platform], merging `common` first and then
-  /// every platform group (any group name) in order, de-duplicated. This is
-  /// the single aggregation point for all of the SDK / pub / project patches;
-  /// downstream code filters by [targetFor].
+  /// Merge common and platform patches in declaration order, removing duplicates.
+  /// [applySdkPatches] handles commit lists separately via [keysFor].
   List<String> allKeysFor(String platform) {
-    final out = <String>[];
-    final common = data['platform']['common'];
-    void addFrom(dynamic node) {
-      if (node == null) return;
-      if (node is List) {
-        for (final v in node) {
-          out.add(v as String);
-        }
-        return;
-      }
-      if (node is Map) {
-        for (final v in node.values) {
-          if (v is List) {
-            for (final e in v) {
-              out.add(e as String);
-            }
-          }
+    final keys = <String>{};
+    for (final group in ['common', platform]) {
+      final node = data['platform'][group];
+      if (node is YamlList) {
+        keys.addAll(node.cast<String>());
+      } else if (node is YamlMap) {
+        for (final entry in node.entries) {
+          if (entry.key == 'picks' || entry.key == 'reverts') continue;
+          final values = entry.value;
+          if (values is YamlList) keys.addAll(values.cast<String>());
         }
       }
     }
-
-    addFrom(common);
-    final pl = data['platform'][platform];
-    if (pl is Map) addFrom(pl);
-    final seen = <String>{};
-    return out.where(seen.add).toList();
+    return keys.toList();
   }
 
   /// Keys of the given kind for [platform], merging `common` first.
   List<String> keysFor(String platform, {required String kind}) {
     final out = <String>[];
     final common = data['platform']['common'];
-    if (common != null && common[kind] != null) {
+    if (common is YamlMap && common[kind] != null) {
       out.addAll((common[kind] as List).cast<String>());
     }
     final pl = data['platform'][platform];
-    if (pl != null && pl[kind] != null) {
+    if (pl is YamlMap && pl[kind] != null) {
       out.addAll((pl[kind] as List).cast<String>());
     }
     return out;
   }
 
-  String? engineVersionKey(String platform) =>
-      data['platform']?[platform]?['engine_version']?['key'];
+  String? engineVersionKey(String platform) {
+    final node = data['platform'][platform];
+    if (node is! YamlMap) return null;
+    return node['engine_version']?['key'] as String?;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -615,14 +619,11 @@ void applyProjectPatches(String platform, PatchesMatrix matrix) {
     if (matrix.targetFor(id) != 'project') continue;
     final file = matrix.fileFor(id);
     final abs = '$projectRoot/lib/scripts/$file';
-    final issue = matrix.issueFor(id);
     final r = _r.runSync(projectRoot, ['git', 'apply', abs]);
     if (r.exitCode == 0) {
-      _r.info('$file applied to project${issue != null ? ' ($issue)' : ''}');
+      _r.info('$file applied to project');
     } else {
-      _r.error(
-        'failed to apply $file to project${issue != null ? ' ($issue)' : ''}\n${r.stderr}',
-      );
+      _r.error('failed to apply $file to project\n${r.stderr}');
     }
   }
 }
@@ -644,9 +645,8 @@ Future<void> applySdkPatches(
   for (final id in matrix.allKeysFor(platform)) {
     if (matrix.targetFor(id) != 'sdk') continue;
     final file = matrix.fileFor(id);
-    final issue = matrix.issueFor(id) ?? '';
     final abs = '$projectRoot/lib/scripts/$file';
-    await sdk.applyPatch(abs, label: '$file -> Flutter SDK $issue');
+    await sdk.applyPatch(abs, label: '$file -> Flutter SDK');
   }
 
   // engine version (optional; empty in current main)
@@ -817,7 +817,7 @@ Future<void> applyPatches(Map<String, String> opts) async {
 // ---------------------------------------------------------------------------
 
 /// Apply every `target == "pub"` patch for [platform]. Packages are resolved
-/// dynamically from each patch's `package` field in patches.json (e.g.
+/// dynamically from each patch's `package` field in patches.yaml (e.g.
 /// `material_ui`, `cupertino_ui`), so arbitrary pub packages are handled
 /// without hardcoding any package name or group. Every affected package is
 /// re-downloaded clean via `flutter pub get` before patching, guaranteeing a
@@ -1055,7 +1055,7 @@ void _patchPubspecVersion(String p, String ver, String code) {
 /// Deterministic short hash over every patch input, derived from the *staged*
 /// (git index) content: `git ls-files -s -- <patch paths>` yields sorted
 /// `<blobHash> <path>` lines; those are merged and hashed via
-/// `git hash-object <file>`. Any `git add`ed patch/patches.json change yields
+/// `git hash-object <file>`. Any `git add`ed patch/patches.yaml change yields
 /// a fresh copy version (it then embeds this 12-char prefix). Unstaged or
 /// untracked working-tree changes are rejected: the index alone defines the
 /// intended patch set, so a dirty tree can silently reuse a stale copy.
@@ -1068,7 +1068,7 @@ Future<String> _patchesHeadHash() async {
     'status',
     '--porcelain',
     '--',
-    'lib/scripts/patches.json',
+    _patchYaml,
     ':(glob)lib/scripts/**/*.patch',
   ]);
   final dirty = (soft.stdout as String)
@@ -1092,7 +1092,7 @@ Future<String> _patchesHeadHash() async {
     'ls-files',
     '-s',
     '--',
-    'lib/scripts/patches.json',
+    _patchYaml,
     ':(glob)lib/scripts/**/*.patch',
   ]);
   final lines = (r.stdout as String);

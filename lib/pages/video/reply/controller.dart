@@ -41,8 +41,7 @@ class VideoReplyController extends ReplyController<MainListReply>
 
   final headerKey = GlobalKey();
 
-  @override
-  Future<void> onReload() {
+  void onVideoChange() {
     if (headerKey.currentContext case final context?) {
       final position = Scrollable.of(context).position;
       if (position is NestedScrollPosition) {
@@ -54,7 +53,9 @@ class VideoReplyController extends ReplyController<MainListReply>
         position.jumpTo(0);
       }
     }
-    return super.onReload();
+    if (loadingState.value is! Loading) {
+      onReload();
+    }
   }
 
   MentionItem? get mentionItem {

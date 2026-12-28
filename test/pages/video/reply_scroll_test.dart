@@ -1,6 +1,7 @@
 import 'package:PiliPlus/models/common/reply/reply_sort_type.dart';
 import 'package:PiliPlus/pages/video/reply/controller.dart';
 import 'package:PiliPlus/pages/video/reply/view.dart';
+import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:extended_nested_scroll_view/extended_nested_scroll_view.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -18,7 +19,7 @@ class _Controller extends VideoReplyController {
 
 void main() {
   for (final nested in [false, true]) {
-    testWidgets('Reloading video replies resets the list (nested: $nested)', (
+    testWidgets('Only switching videos resets the list (nested: $nested)', (
       tester,
     ) async {
       addTearDown(Get.reset);
@@ -67,7 +68,13 @@ void main() {
       await tester.pump();
       expect(position.pixels, 100);
 
-      await controller.onReload();
+      enableFeedback = false;
+      controller.queryBySort();
+      await tester.pump();
+      expect(controller.sortType.value, ReplySortType.time);
+      expect(position.pixels, 100);
+
+      controller.onVideoChange();
       await tester.pump();
       expect(position.pixels, 0);
       if (nested) expect(outer!.offset, before);
@@ -75,7 +82,7 @@ void main() {
       await tester.fling(scrollable, const Offset(0, -80), 900);
       await tester.pump(const Duration(milliseconds: 16));
       expect(position.pixels, greaterThan(0));
-      await controller.onReload();
+      controller.onVideoChange();
       await tester.pump(const Duration(milliseconds: 300));
       expect(position.pixels, 0);
     });

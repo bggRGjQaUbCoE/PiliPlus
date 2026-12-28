@@ -307,9 +307,7 @@ class PgcIntroController extends CommonIntroController {
       // 重新请求评论
       if (videoDetailCtr.showReply) {
         try {
-          if (_replyCtr.loadingState.value is! Loading) {
-            _replyCtr.onReload();
-          }
+          _replyCtr.onVideoChange();
         } catch (_) {}
       }
 

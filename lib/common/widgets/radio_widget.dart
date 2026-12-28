@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 class RadioWidget<T> extends StatefulWidget {
   final T value;
   final Widget title;
+  final Widget? leading;
   final bool tristate;
   final EdgeInsetsGeometry? padding;
   final MainAxisSize mainAxisSize;
@@ -12,6 +13,7 @@ class RadioWidget<T> extends StatefulWidget {
     super.key,
     required this.value,
     required this.title,
+    this.leading,
     this.tristate = false,
     this.padding,
     this.mainAxisSize = MainAxisSize.min,
@@ -74,6 +76,11 @@ class RadioWidgetState<T> extends State<RadioWidget<T>> with RadioClient<T> {
                 : .shrinkWrap,
           ),
         ),
+        if (widget.leading != null) ...[
+          const SizedBox(width: 4),
+          widget.leading!,
+          const SizedBox(width: 4),
+        ],
         widget.title,
       ],
     );
@@ -91,12 +98,14 @@ class WrapRadioOptionsGroup<T> extends StatelessWidget {
   final String groupTitle;
   final Map<T, String> options;
   final EdgeInsetsGeometry? itemPadding;
+  final Widget Function(T value)? leadingBuilder;
 
   const WrapRadioOptionsGroup({
     super.key,
     required this.groupTitle,
     required this.options,
     this.itemPadding,
+    this.leadingBuilder,
   });
 
   @override
@@ -119,6 +128,7 @@ class WrapRadioOptionsGroup<T> extends StatelessWidget {
               return RadioWidget<T>(
                 value: entry.key,
                 title: Text(entry.value),
+                leading: leadingBuilder?.call(entry.key),
                 padding: itemPadding ?? const EdgeInsets.only(right: 10),
               );
             }).toList(),

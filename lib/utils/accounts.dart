@@ -1,9 +1,12 @@
+import 'package:PiliPlus/http/api.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/models/common/account_type.dart';
 import 'package:PiliPlus/pages/mine/controller.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/login_utils.dart';
+import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:dio/dio.dart' show Options;
 import 'package:hive_ce/hive.dart';
 
 abstract final class Accounts {
@@ -104,5 +107,67 @@ abstract final class Accounts {
     if (Accounts.main.isLogin) {
       await LoginUtils.onLoginMain();
     }
+  }
+
+  static const String _profileCacheKey = 'accountProfileCache';
+
+  static Map<String, dynamic> _profileCache() {
+    final value = GStorage.setting.get(_profileCacheKey);
+    if (value is Map) {
+      return value.map((k, v) => MapEntry(k.toString(), v));
+    }
+    return <String, dynamic>{};
+  }
+
+  /// 读取本地缓存的账号头像/昵称
+  static ({String? face, String? uname}) getAccountProfile(int mid) {
+    if (mid == 0) return (face: null, uname: null);
+    final value = _profileCache()[mid.toString()];
+    if (value is Map) {
+      return (
+        face: value['face'] as String?,
+        uname: value['uname'] as String?,
+      );
+    }
+    return (face: null, uname: null);
+  }
+
+  static Future<void> cacheAccountProfile(
+    int mid, {
+    String? face,
+    String? uname,
+  }) async {
+    if (mid == 0) return;
+    final key = mid.toString();
+    final cache = _profileCache();
+    final old = cache[key];
+    final oldFace = old is Map ? old['face'] as String? : null;
+    final oldUname = old is Map ? old['uname'] as String? : null;
+    final newFace = face?.isNotEmpty == true ? face : oldFace;
+    final newUname = uname?.isNotEmpty == true ? uname : oldUname;
+    if (newFace == oldFace && newUname == oldUname) return;
+    cache[key] = {'face': newFace, 'uname': newUname};
+    await GStorage.setting.put(_profileCacheKey, cache);
+  }
+
+  /// 拉取并缓存指定账号的头像/昵称（用于账号切换弹窗）
+  static Future<void> fetchAccountProfile(LoginAccount account) async {
+    try {
+      final res = await Request().get(
+        Api.userInfo,
+        options: Options(extra: {'account': account}),
+      );
+      final data = res.data;
+      if (data is Map && data['code'] == 0) {
+        final info = data['data'];
+        if (info is Map && info['isLogin'] == true) {
+          await cacheAccountProfile(
+            (info['mid'] as num?)?.toInt() ?? account.mid,
+            face: info['face'] as String?,
+            uname: info['uname'] as String?,
+          );
+        }
+      }
+    } catch (_) {}
   }
 }

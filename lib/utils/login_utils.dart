@@ -62,6 +62,11 @@ abstract final class LoginUtils {
         if (response != Pref.userInfoCache) {
           await GStorage.userInfo.put('userInfoCache', response);
         }
+        await Accounts.cacheAccountProfile(
+          response.mid ?? account.mid,
+          face: response.face,
+          uname: response.uname,
+        );
       }
     } else {
       // 获取用户信息失败

@@ -320,6 +320,12 @@ List<SettingsModel> get styleSettings => [
       style: theme.textTheme.titleSmall,
     ),
   ),
+  const SwitchModel(
+    title: '查看大图时显示加载进度条',
+    leading: Icon(Icons.pending_outlined),
+    setKey: SettingBoxKey.showImageViewProgress,
+    defaultVal: true,
+  ),
   NormalModel(
     onTap: _showReduceColorDialog,
     title: '深色下图片颜色叠加',

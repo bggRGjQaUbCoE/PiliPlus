@@ -74,7 +74,7 @@ const _medal_color_start = 777888;
 const _message = 'IIIIIIIIIIIIII';
 const _imageUrl = 'JJJJJJJJJJJJJJJJ';
 
-const _replyHttpJson = {
+final _replyHttpJson = {
   "rpid": _rpid,
   "mid": _mid,
   "member": {

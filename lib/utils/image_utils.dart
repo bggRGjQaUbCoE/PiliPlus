@@ -212,8 +212,10 @@ abstract final class ImageUtils {
     caseSensitive: false,
   );
   static String thumbnailUrl(String? src, {int quality = 1}) {
-    if (src != null && quality != 100) {
-      quality = math.max(quality, GlobalData().imgQuality);
+    if (src == null) return '';
+
+    quality = math.max(quality, GlobalData().imgQuality);
+    if (quality != 100) {
       bool hasMatch = false;
       src = src.splitMapJoin(
         _thumbRegex,

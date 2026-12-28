@@ -939,7 +939,7 @@ Future<void> genBuildInfo(Map<String, String> opts) async {
     } else {
       final pubspec = File('$p/pubspec.yaml');
       if (pubspec.existsSync()) {
-        final m = RegExp(r'^\s*version:\s*([0-9.]+)').firstMatch(
+        final m = RegExp(r'^\s*version:\s*([0-9.]+(?:-[\w.-]+)?)').firstMatch(
           pubspec
               .readAsStringSync()
               .split('\n')
@@ -966,14 +966,16 @@ Future<void> genBuildInfo(Map<String, String> opts) async {
     }
   }
 
+  // Treat the legacy fourth number and a pre-release label as one suffix.
+  // eg. 2.2.0.2 -> 2.2.0-2
+  final match = RegExp(
+    r'^(\d+\.\d+\.\d+)(?:\.(\d+)|-([a-zA-Z0-9.-]+))?$',
+  ).firstMatch(baseVersion);
+  final core = match?.group(1) ?? baseVersion;
+  final prerelease = match?.group(3);
+  final suffix = match?.group(2) ?? prerelease;
   if (ci && platform != 'linux') {
-    final parts = baseVersion.split('.');
-    var pubspecVer = '${parts[0]}.${parts[1]}.${parts[2]}';
-    // normalize a 4-segment version (2.0.7.2) to a valid semver pre-release
-    // suffix (2.0.7-2).
-    if (parts.length > 3 && parts[3].isNotEmpty) {
-      pubspecVer = '$pubspecVer-${parts[3]}';
-    }
+    final pubspecVer = suffix == null ? core : '$core-$suffix';
     _patchPubspecVersion(p, pubspecVer, count);
   }
 
@@ -997,8 +999,12 @@ Future<void> genBuildInfo(Map<String, String> opts) async {
   final gEnv = Platform.environment['GITHUB_ENV'];
   if (gEnv != null && gEnv.isNotEmpty) {
     final f = File(gEnv);
+    // Linux packages share this value; RPM Version cannot contain '-'.
+    final packageVersion = platform == 'linux' && prerelease != null
+        ? '$core$prerelease'
+        : '$versionName+$count';
     final s = StringBuffer()
-      ..writeln('version=$versionName+$count')
+      ..writeln('version=$packageVersion')
       ..writeln('version_name=$versionName')
       ..writeln('version_code=$count')
       ..writeln('base_version=$baseVersion');

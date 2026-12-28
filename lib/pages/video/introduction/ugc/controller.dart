@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:math';
 
-import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show ReloadMixin;
 import 'package:PiliPlus/http/api.dart';
 import 'package:PiliPlus/http/constants.dart';
@@ -41,7 +40,6 @@ import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
 import 'package:PiliPlus/utils/share_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
-import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
@@ -351,27 +349,7 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
         clipBehavior: Clip.hardEdge,
         contentPadding: const EdgeInsets.symmetric(vertical: 12),
         children: [
-          ListTile(
-            dense: true,
-            title: const Text(
-              '复制链接',
-              style: TextStyle(fontSize: 14),
-            ),
-            onTap: () {
-              Get.back();
-              Utils.copyText(videoUrl);
-            },
-            trailing: playedTimePos.isNotEmpty
-                ? iconButton(
-                    tooltip: '精确分享',
-                    icon: const Icon(Icons.timer_outlined),
-                    onPressed: () {
-                      Get.back();
-                      Utils.copyText('$videoUrl$playedTimePos');
-                    },
-                  )
-                : null,
-          ),
+          buildCopyLinkTile(videoUrl, playedTimePos),
           ListTile(
             dense: true,
             title: const Text(

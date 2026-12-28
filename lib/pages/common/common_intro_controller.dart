@@ -1,5 +1,6 @@
 import 'dart:async' show FutureOr, Timer;
 
+import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/http/fav.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/user.dart';
@@ -18,6 +19,7 @@ import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/utils/utils.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -69,6 +71,30 @@ abstract class CommonIntroController extends GetxController
   void actionShareVideo(BuildContext context);
 
   void onChangeEpisode(BaseEpisodeItem episode);
+
+  Widget buildCopyLinkTile(String videoUrl, String playedTimePos) {
+    return ListTile(
+      dense: true,
+      title: const Text(
+        '复制链接',
+        style: TextStyle(fontSize: 14),
+      ),
+      onTap: () {
+        Get.back();
+        Utils.copyText(videoUrl);
+      },
+      trailing: playedTimePos.isNotEmpty
+          ? iconButton(
+              tooltip: '精确分享',
+              icon: const Icon(Icons.timer_outlined),
+              onPressed: () {
+                Get.back();
+                Utils.copyText('$videoUrl$playedTimePos');
+              },
+            )
+          : null,
+    );
+  }
 
   // 同时观看
   final bool isShowOnlineTotal = Pref.enableOnlineTotal;

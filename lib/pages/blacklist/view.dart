@@ -106,16 +106,26 @@ class _BlackListPageState extends State<BlackListPage>
     );
   }
 
-  void _onAddMid(String mid) {
-    if (mid.isEmpty) return;
-    int intMid;
-    try {
-      intMid = int.parse(mid);
-    } catch (e) {
-      SmartDialog.showToast(e.toString());
-      return;
+  void _onAddMid(String text) {
+    if (text.isEmpty) return;
+    // 按换行拆成 List<String>，同时兼容 \r\n 和 \n
+    final lines = text.split(RegExp(r'\r?\n'));
+
+    for (final line in lines) {
+      final value = line.trim();
+      if (value.isEmpty) continue; // 跳过空行和末尾换行
+
+      int intMid;
+      try {
+        intMid = int.parse(value);
+      } catch (e) {
+        SmartDialog.showToast(e.toString());
+        continue; // 这一行失败，继续处理下一行
+      }
+
+      _blackListController.blackMids.add(intMid);
     }
-    _blackListController.blackMids.add(intMid);
+
     SmartDialog.showToast('屏蔽成功');
     setState(() {});
   }
@@ -127,14 +137,14 @@ class _BlackListPageState extends State<BlackListPage>
       title: const Text('屏蔽用户'),
       content: TextField(
         autofocus: true,
-        textInputAction: .done,
-        keyboardType: .number,
+        minLines: 3,
+        maxLines: 8,
+        textInputAction: .newline,
+        keyboardType: .multiline,
         onChanged: (value) => text = value,
-        onSubmitted: (value) {
-          Get.back();
-          _onAddMid(value);
-        },
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        inputFormatters: [
+          FilteringTextInputFormatter.allow(RegExp(r'[0-9\r\n]')),
+        ],
         decoration: const InputDecoration(
           labelText: 'UID',
           border: OutlineInputBorder(),

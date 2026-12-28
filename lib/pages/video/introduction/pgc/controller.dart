@@ -29,7 +29,6 @@ import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/share_utils.dart';
-import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
@@ -152,26 +151,21 @@ class PgcIntroController extends CommonIntroController {
   // 分享视频
   @override
   void actionShareVideo(BuildContext context) {
-    String videoUrl =
-        '${HttpString.baseUrl}/bangumi/play/ep$epId${videoDetailCtr.playedTimePos(false)}';
+    final videoUrl = '${HttpString.baseUrl}/bangumi/play/ep$epId';
+    final playedTimePos = videoDetailCtr.playedTimePos(false);
+    final urlWithTime = '$videoUrl$playedTimePos';
     showDialog(
       context: context,
       builder: (_) => SimpleDialog(
         clipBehavior: Clip.hardEdge,
         contentPadding: const EdgeInsets.symmetric(vertical: 12),
         children: [
-          DialogOption(
-            child: const Text('复制链接', style: TextStyle(fontSize: 14)),
-            onPressed: () {
-              Get.back();
-              Utils.copyText(videoUrl);
-            },
-          ),
+          buildCopyLinkTile(videoUrl, playedTimePos),
           DialogOption(
             child: const Text('其它app打开', style: TextStyle(fontSize: 14)),
             onPressed: () {
               Get.back();
-              PiliAndroidHelper.openUrl(videoUrl);
+              PiliAndroidHelper.openUrl(urlWithTime);
             },
           ),
           if (PlatformUtils.isMobile)
@@ -182,7 +176,7 @@ class PgcIntroController extends CommonIntroController {
                 Get.back();
                 ShareUtils.shareText(
                   '${pgcItem.title} ${item.showTitle}'
-                  ' - $videoUrl',
+                  ' - $urlWithTime',
                 );
               },
             ),

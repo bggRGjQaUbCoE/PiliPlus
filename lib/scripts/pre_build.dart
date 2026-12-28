@@ -23,11 +23,11 @@
 //
 // Entry:
 //
-//   dart run lib/scripts/pre_build.dart apply-patches  --platform linux
-//   dart run lib/scripts/pre_build.dart apply-patches  --platform linux --sdk-copy [--force]
-//   dart run lib/scripts/pre_build.dart apply-patches  --device-id <id> --sdk-copy
-//   dart run lib/scripts/pre_build.dart apply-patches  --platform linux --ci   # scripted/CI: skip confirm
-//   dart run lib/scripts/pre_build.dart gen-build-info --platform linux [--tag vX] [--ci]
+//   dart lib/scripts/pre_build.dart apply-patches  --platform linux
+//   dart lib/scripts/pre_build.dart apply-patches  --platform linux --sdk-copy [--force]
+//   dart lib/scripts/pre_build.dart apply-patches  --device-id <id> --sdk-copy
+//   dart lib/scripts/pre_build.dart apply-patches  --platform linux --ci   # scripted/CI: skip confirm
+//   dart lib/scripts/pre_build.dart gen-build-info --platform linux [--tag vX] [--ci]
 //
 // Direct-mode apply-patches (no --sdk-copy) prompts for confirmation before
 // mutating the resolved SDK in place; pass `--ci` to bypass, or refuse when
@@ -1336,7 +1336,7 @@ Future<String?> _prepareSdkCopy(String platform, bool force) async {
 // ---------------------------------------------------------------------------
 
 const String _usage = '''
-Usage: dart run lib/scripts/pre_build.dart <subcommand> [options]
+Usage: dart lib/scripts/pre_build.dart <subcommand> [options]
 
 Subcommands:
   apply-patches    Apply the SDK/pub patches of --platform (optionally in an
@@ -1347,7 +1347,7 @@ Subcommands:
 Run '<subcommand> --help' for subcommand-specific options.''';
 
 const String _usageApplyPatches = '''
-Usage: dart run lib/scripts/pre_build.dart apply-patches [options]
+Usage: dart lib/scripts/pre_build.dart apply-patches [options]
 
 Options:
   --platform <android|ios|linux|macos|windows>
@@ -1359,7 +1359,7 @@ Options:
   --help, -h             Show this help.''';
 
 const String _usageGenBuildInfo = '''
-Usage: dart run lib/scripts/pre_build.dart gen-build-info [options]
+Usage: dart lib/scripts/pre_build.dart gen-build-info [options]
 
 Options:
   --platform <android|ios|linux|macos|windows>

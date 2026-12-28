@@ -6,7 +6,6 @@
       "type": "shell",
       "command": "dart",
       "args": [
-        "run",
         "${workspaceFolder}/lib/scripts/pre_build.dart",
         "gen-build-info"
       ],
@@ -18,7 +17,6 @@
       "type": "shell",
       "command": "dart",
       "args": [
-        "run",
         "${workspaceFolder}/lib/scripts/pre_build.dart",
         "apply-patches",
         "--sdk-copy",
@@ -33,7 +31,6 @@
       "type": "shell",
       "command": "dart",
       "args": [
-        "run",
         "${workspaceFolder}/lib/scripts/pre_build.dart",
         "apply-patches",
         "--device-id",

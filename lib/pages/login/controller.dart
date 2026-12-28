@@ -230,7 +230,7 @@ class LoginPageController extends GetxController
       }
       succeeded = true;
       SmartDialog.showToast('验证成功');
-    } catch (e, s) {
+    } catch (e) {
       if (!isClosed) {
         SmartDialog.showToast('加载验证码失败，请稍后重试或使用扫码登录');
       }
@@ -306,7 +306,7 @@ class LoginPageController extends GetxController
       if (!Accounts.main.isLogin) await switchAccountDialog(Get.context!);
       SmartDialog.showToast('登录成功');
       Get.back();
-    } catch (e, s) {
+    } catch (e) {
       SmartDialog.showToast('登录失败: $e');
     }
   }
@@ -351,8 +351,9 @@ class LoginPageController extends GetxController
       // 与 status=2 不同：这里走 /x/safecenter/sec/verify 验证短信，再用
       // /x/passport-login/web/exchange_cookie 换登录 cookie（无需 request_id/source）。
       if (data['status'] == 1) {
-        final String? riskUrl =
-            data['url'] is String ? (data['url'] as String) : null;
+        final String? riskUrl = data['url'] is String
+            ? (data['url'] as String)
+            : null;
         if (riskUrl == null || riskUrl.isEmpty) {
           SmartDialog.showToast('风控验证地址为空，请尝试扫码或 Cookie 登录');
           return;
@@ -360,8 +361,7 @@ class LoginPageController extends GetxController
         final Uri riskUri = Uri.parse(riskUrl);
         final String? tmpToken = riskUri.queryParameters['tmp_token'];
         final String scene = riskUri.queryParameters['scene'] ?? 'secLogin';
-        final String source =
-            riskUri.queryParameters['source'] ?? 'main_web';
+        final String source = riskUri.queryParameters['source'] ?? 'main_web';
         final String goUrl = riskUri.queryParameters['gourl'] ?? '';
         if (tmpToken == null || tmpToken.isEmpty) {
           SmartDialog.showToast('风控验证参数缺失，请尝试扫码或 Cookie 登录');

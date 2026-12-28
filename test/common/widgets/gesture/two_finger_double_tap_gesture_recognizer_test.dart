@@ -205,38 +205,41 @@ void main() {
     expect(scaleCount, greaterThan(0));
   });
 
-  testWidgets('does not fire when gap between two-finger taps exceeds timeout', (
-    tester,
-  ) async {
-    var twoFingerCount = 0;
+  testWidgets(
+    'does not fire when gap between two-finger taps exceeds timeout',
+    (
+      tester,
+    ) async {
+      var twoFingerCount = 0;
 
-    await tester.pumpWidget(
-      buildHarness(
-        onTwoFingerDoubleTap: () => twoFingerCount++,
-        onTapUp: () {},
-        onDoubleTapDown: () {},
-        onScaleUpdate: () {},
-      ),
-    );
+      await tester.pumpWidget(
+        buildHarness(
+          onTwoFingerDoubleTap: () => twoFingerCount++,
+          onTapUp: () {},
+          onDoubleTapDown: () {},
+          onScaleUpdate: () {},
+        ),
+      );
 
-    final g1 = await tester.startGesture(const Offset(200, 200));
-    final g2 = await tester.startGesture(const Offset(240, 200));
-    await tester.pump(const Duration(milliseconds: 40));
-    await g1.up();
-    await g2.up();
+      final g1 = await tester.startGesture(const Offset(200, 200));
+      final g2 = await tester.startGesture(const Offset(240, 200));
+      await tester.pump(const Duration(milliseconds: 40));
+      await g1.up();
+      await g2.up();
 
-    // Exceed 400ms timeout.
-    await tester.pump(const Duration(milliseconds: 500));
+      // Exceed 400ms timeout.
+      await tester.pump(const Duration(milliseconds: 500));
 
-    final g3 = await tester.startGesture(const Offset(200, 200));
-    final g4 = await tester.startGesture(const Offset(240, 200));
-    await tester.pump(const Duration(milliseconds: 40));
-    await g3.up();
-    await g4.up();
-    await tester.pump(const Duration(milliseconds: 500));
+      final g3 = await tester.startGesture(const Offset(200, 200));
+      final g4 = await tester.startGesture(const Offset(240, 200));
+      await tester.pump(const Duration(milliseconds: 40));
+      await g3.up();
+      await g4.up();
+      await tester.pump(const Duration(milliseconds: 500));
 
-    expect(twoFingerCount, 0);
-  });
+      expect(twoFingerCount, 0);
+    },
+  );
 
   testWidgets(
     'fires when second tap starts within 400ms and ends across the 400ms boundary',

@@ -21,6 +21,13 @@ apply_standard_settings(${BINARY_NAME})
 add_definitions(-DAPPLICATION_ID="${APPLICATION_ID}")
 
 # Add dependency libraries. Add any application-specific dependencies here.
+# Flutter 3.50's engine exports _Unwind_RaiseException/_Unwind_Resume. libmpv's
+# LuaJIT uses those unwinder symbols, and resolving them to the engine's copies
+# crashes the process (SIGSEGV in lua/* threads) during playback. Put the system
+# libgcc_s ahead of the engine in DT_NEEDED, scoping --no-as-needed so it cannot
+# be dropped by --as-needed, then restore the previous linker state.
+target_link_options(${BINARY_NAME} PRIVATE
+  "LINKER:--push-state,--no-as-needed,-lgcc_s,--pop-state")
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK)
 

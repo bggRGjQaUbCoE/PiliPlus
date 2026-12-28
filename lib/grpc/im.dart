@@ -43,14 +43,14 @@ abstract final class ImGrpc {
   }
 
   static Future<LoadingState<RspSessionMsg>> syncFetchSessionMsgs({
-    required int talkerId,
+    required Int64 talkerId,
     Int64? endSeqno,
     Int64? beginSeqno,
   }) {
     return GrpcReq.request(
       GrpcUrl.syncFetchSessionMsgs,
       ReqSessionMsg(
-        talkerId: Int64(talkerId),
+        talkerId: talkerId,
         sessionType: 1,
         endSeqno: endSeqno,
         beginSeqno: beginSeqno,
@@ -222,6 +222,22 @@ abstract final class ImGrpc {
       GrpcUrl.sessionDetail,
       ReqSessionDetail(talkerId: talkerId, sessionType: sessionType, uid: uid),
       SessionInfo.fromBuffer,
+    );
+  }
+
+  static Future<LoadingState<DummyRsp>> updateAck({
+    required Int64 talkerId,
+    required int sessionType,
+    required Int64 ackSeqno,
+  }) {
+    return GrpcReq.request(
+      GrpcUrl.updateAck,
+      ReqUpdateAck(
+        talkerId: talkerId,
+        sessionType: sessionType,
+        ackSeqno: ackSeqno,
+      ),
+      DummyRsp.fromBuffer,
     );
   }
 }

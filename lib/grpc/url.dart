@@ -48,6 +48,7 @@ abstract final class GrpcUrl {
   static const syncFetchSessionMsgs = '$im/SyncFetchSessionMsgs';
   static const getTotalUnread = '$im/GetTotalUnread';
   static const sessionDetail = '$im/SessionDetail';
+  static const updateAck = '$im/UpdateAck';
 
   // view
   static const viewunite = '/bilibili.app.viewunite.v1.View';

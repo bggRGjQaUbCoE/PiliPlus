@@ -19,7 +19,7 @@ import 'package:material_ui/material_ui.dart';
 class WhisperDetailController extends CommonListController<RspSessionMsg, Msg> {
   late final account = Accounts.main;
 
-  late final int talkerId;
+  late final Int64 talkerId;
   late final String name;
   late final String face;
   late final int? mid;
@@ -34,7 +34,7 @@ class WhisperDetailController extends CommonListController<RspSessionMsg, Msg> {
   void onInit() {
     super.onInit();
     final args = Get.arguments;
-    talkerId = args['talkerId'];
+    talkerId = Int64(args['talkerId']);
     name = args['name'];
     face = args['face'];
     mid = args['mid'];
@@ -47,12 +47,14 @@ class WhisperDetailController extends CommonListController<RspSessionMsg, Msg> {
     List<Msg> msgs = response.response.messages;
     if (msgs.isNotEmpty) {
       msgSeqno = msgs.last.msgSeqno;
+
+      final newestMsg = msgs.first;
       if (msgs.length == 1 &&
-          msgs.last.msgType == 18 &&
-          msgs.last.msgSource == 18) {
+          newestMsg.msgType == 18 &&
+          newestMsg.msgSource == 18) {
         //{content: [{"text":"对方主动回复或关注你前，最多发送1条消息","color_day":"#9499A0","color_nig":"#9499A0"}]}
       } else {
-        ackSessionMsg(msgs.last.msgSeqno.toInt());
+        ackSessionMsg(newestMsg.msgSeqno);
       }
       msgs.removeWhere((e) => e.msgType == MsgType.EN_MSG_TYPE_DRAW_BACK.value);
       eInfos ??= <EmotionInfo>[];
@@ -62,10 +64,11 @@ class WhisperDetailController extends CommonListController<RspSessionMsg, Msg> {
   }
 
   // 消息标记已读
-  Future<void> ackSessionMsg(int msgSeqno) async {
-    final res = await MsgHttp.ackSessionMsg(
-      talkerId: talkerId,
+  Future<void> ackSessionMsg(Int64 msgSeqno) async {
+    final res = await ImGrpc.updateAck(
       ackSeqno: msgSeqno,
+      talkerId: talkerId,
+      sessionType: 1,
     );
     if (!res.isSuccess) {
       res.toast();

@@ -109,7 +109,7 @@ class _WhisperDetailPageState
             tooltip: '设置',
             onPressed: () => Get.to(
               WhisperLinkSettingPage(
-                talkerUid: _whisperDetailController.talkerId,
+                talkerUid: _whisperDetailController.talkerId.toInt(),
               ),
             ),
             icon: Icon(

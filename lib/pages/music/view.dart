@@ -450,6 +450,7 @@ class _MusicDetailPageState extends CommonDynPageState<MusicDetailPage> {
                                 bvid: item.mvBvid,
                                 cid: item.mvCid,
                                 aid: item.mvAid,
+                                dimension: null,
                               ),
                               child: DecoratedBox(
                                 decoration: BoxDecoration(

@@ -927,6 +927,7 @@ class _AudioPageState extends State<AudioPage> {
                 PageUtils.toVideoPage(
                   cid: audioItem.associatedItem.subId.first.toInt(),
                   aid: audioItem.associatedItem.oid.toInt(),
+                  dimension: null,
                 );
               },
               selectStatus: false,

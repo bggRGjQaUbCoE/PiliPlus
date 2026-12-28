@@ -63,6 +63,7 @@ class FavSearchController
     cid: item.ugc!.firstCid!,
     cover: item.cover,
     title: item.title,
+    dimension: null,
     extraArguments: {
       'sourceType': SourceType.fav,
       'mediaId': mediaId,

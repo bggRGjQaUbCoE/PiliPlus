@@ -59,8 +59,6 @@ class _SteinOverlayState extends State<SteinOverlay> {
       final bool visible = coordinator.overlayVisible.value;
       final bool controlsVisible =
           widget.plPlayerController.showControls.value;
-      final SteinPanel? panel = coordinator.panel.value;
-
       final Widget? layer = switch (state) {
         SteinQuestion(:final NodePlan plan) when visible => _QuestionLayer(
           coordinator: coordinator,
@@ -79,23 +77,39 @@ class _SteinOverlayState extends State<SteinOverlay> {
 
       return Stack(
         clipBehavior: Clip.none,
-        children: [
-          ?layer,
-          if (panel != null)
-            Positioned.fill(
-              child: PopScope(
-                canPop: false,
-                onPopInvokedWithResult: (bool didPop, Object? result) {
-                  if (!didPop) {
-                    coordinator.closePanel();
-                  }
-                },
-                child: _StoryPanelHost(coordinator: coordinator),
-              ),
-            ),
-        ],
+        children: [?layer],
       );
     });
+  }
+}
+
+/// 剧情面板（页面级浮层）。
+///
+/// 挂在页面最外层 Stack 上：竖屏折叠后视频区域只剩一小条，面板若留在
+/// 播放器小窗里会被裁成只剩标题栏，还会被下方简介/评论顶掉。
+class SteinStoryPanelLayer extends StatelessWidget {
+  const SteinStoryPanelLayer({super.key, required this.coordinator});
+
+  final InteractiveCoordinator coordinator;
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned.fill(
+      child: Obx(() {
+        if (coordinator.panel.value == null) {
+          return const IgnorePointer(child: SizedBox.shrink());
+        }
+        return PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (bool didPop, Object? result) {
+            if (!didPop) {
+              coordinator.closePanel();
+            }
+          },
+          child: _StoryPanelHost(coordinator: coordinator),
+        );
+      }),
+    );
   }
 }
 
@@ -165,6 +179,7 @@ class _StoryPanelHost extends StatelessWidget {
                     ? _BacktrackPanel(coordinator: coordinator)
                     : InteractiveGraphPanel(
                         coordinator: coordinator,
+                        onClose: coordinator.closePanel,
                         embedded: true,
                       ),
               ),

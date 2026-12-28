@@ -997,6 +997,15 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         child: child,
       );
     }
+    // 剧情面板（进度回溯/分支图）挂在页面级 Stack：竖屏折叠后视频区域很小，
+    // 面板留在播放器小窗里会被裁切，也会被下方简介/评论顶掉。
+    child = Stack(
+      fit: StackFit.passthrough,
+      children: [
+        child,
+        SteinStoryPanelLayer(coordinator: videoDetailController.interactive),
+      ],
+    );
     child = Material(child: child);
     return videoDetailController.plPlayerController.darkVideoPage
         ? Theme(data: theme, child: child)

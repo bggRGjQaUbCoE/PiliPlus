@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/pages/video/interactive/interactive_coordinator.dart';
 import 'package:PiliPlus/pages/video/interactive/interactive_graph.dart';
@@ -8,7 +10,7 @@ import 'package:flutter/material.dart';
 /// 节点按分支树横向展开：已走过的分支显示真实节点（可点击跳回）；
 /// 未走但条件满足的分支显示虚线占位（可点击去探索）；
 /// 条件不满足的分支灰显不可点；隐藏分支不展示。
-class InteractiveGraphPanel extends StatelessWidget {
+class InteractiveGraphPanel extends StatefulWidget {
   const InteractiveGraphPanel({
     super.key,
     required this.coordinator,
@@ -23,6 +25,70 @@ class InteractiveGraphPanel extends StatelessWidget {
   final bool embedded;
 
   @override
+  State<InteractiveGraphPanel> createState() => _InteractiveGraphPanelState();
+}
+
+class _InteractiveGraphPanelState extends State<InteractiveGraphPanel> {
+  final TransformationController _transform = TransformationController();
+  final GlobalKey _contentKey = GlobalKey();
+  final GlobalKey _currentKey = GlobalKey();
+  Size? _viewSize;
+  bool _fitted = false;
+
+  InteractiveCoordinator get coordinator => widget.coordinator;
+  VoidCallback? get onClose => widget.onClose;
+  bool get embedded => widget.embedded;
+
+  @override
+  void dispose() {
+    _transform.dispose();
+    super.dispose();
+  }
+
+  /// 首次布局后：按可用空间缩放整张图，并把当前节点放到视野中央。
+  void _scheduleFit() {
+    if (_fitted) return;
+    _fitted = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _fitToCurrent());
+  }
+
+  void _fitToCurrent() {
+    if (!mounted) return;
+    final Size? view = _viewSize;
+    final RenderBox? content =
+        _contentKey.currentContext?.findRenderObject() as RenderBox?;
+    if (view == null || view.isEmpty || content == null || !content.hasSize) {
+      return;
+    }
+    final Size contentSize = content.size;
+    double scale = 1.0;
+    if (contentSize.width > 0 && contentSize.height > 0) {
+      scale = math.min(
+        math.min(
+          view.width / contentSize.width,
+          view.height / contentSize.height,
+        ),
+        1.0,
+      );
+    }
+    scale = scale.clamp(0.3, 1.0);
+    double cx = contentSize.width / 2;
+    double cy = contentSize.height / 2;
+    final RenderBox? node =
+        _currentKey.currentContext?.findRenderObject() as RenderBox?;
+    if (node != null && node.hasSize) {
+      final Offset origin = node.localToGlobal(Offset.zero, ancestor: content);
+      cx = origin.dx + node.size.width / 2;
+      cy = origin.dy + node.size.height / 2;
+    }
+    final double dx = view.width / 2 - cx * scale;
+    final double dy = view.height / 2 - cy * scale;
+    _transform.value = Matrix4.identity()
+      ..translate(dx, dy)
+      ..scale(scale);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final InteractiveGraph graph = coordinator.graph;
     final int? root = graph.rootEdgeId;
@@ -34,22 +100,31 @@ class InteractiveGraphPanel extends StatelessWidget {
               style: TextStyle(color: Colors.white70),
             ),
           )
-        : InteractiveViewer(
-            constrained: false,
-            minScale: 0.4,
-            maxScale: 2.4,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _legend(),
-                  const SizedBox(height: 10),
-                  _nodeTree(root, <int>{}, currentEdge),
-                ],
-              ),
-            ),
+        : LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints constraints) {
+              _viewSize = Size(constraints.maxWidth, constraints.maxHeight);
+              _scheduleFit();
+              return InteractiveViewer(
+                transformationController: _transform,
+                constrained: false,
+                minScale: 0.3,
+                maxScale: 2.4,
+                boundaryMargin: const EdgeInsets.all(120),
+                child: Padding(
+                  key: _contentKey,
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _legend(),
+                      const SizedBox(height: 10),
+                      _nodeTree(root, <int>{}, currentEdge),
+                    ],
+                  ),
+                ),
+              );
+            },
           );
     if (embedded) {
       return body;
@@ -149,6 +224,7 @@ class InteractiveGraphPanel extends StatelessWidget {
               coordinator.jumpToNode(edgeId);
             },
       child: Container(
+        key: isCurrent ? _currentKey : null,
         width: 136,
         decoration: BoxDecoration(
           color: Colors.white.withValues(alpha: 0.08),

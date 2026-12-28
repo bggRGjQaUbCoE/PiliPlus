@@ -565,6 +565,7 @@ class InteractiveCoordinator {
         index >= history.length - 1) {
       return;
     }
+    closePanel();
     final InteractiveCheckpoint cp = history[index];
     _switching = true;
     final int gen = _generation;
@@ -639,6 +640,7 @@ class InteractiveCoordinator {
     if (_switching) {
       return false;
     }
+    closePanel();
     final GraphNode? node = graph.nodes[edgeId];
     if (node == null) {
       return false;
@@ -682,6 +684,7 @@ class InteractiveCoordinator {
     if (_switching) {
       return false;
     }
+    closePanel();
     final GraphNode? parent = graph.nodes[parentEdgeId];
     if (parent == null) {
       return false;

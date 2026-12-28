@@ -772,32 +772,8 @@ Future<void> applyPatches(Map<String, String> opts) async {
   await applyPubPatches(platform, matrix, sdk, cache: pubCache);
 
   if (copyRoot != null) {
-    final copyVersion = copyRoot.split(Platform.pathSeparator).last;
-    // Point the project at the patched copy.
-    await _r.run(projectRoot, [
-      'fvm',
-      'use',
-      '--skip-pub-get',
-      '--skip-setup',
-      '--force',
-      copyVersion,
-    ]);
-
-    // Warm up the copy: renew excluded bin/cache + record the copy as SDK in
-    // the *project's* package_config.json (run from project root using the
-    // copy's flutter binary) so the analysis server / launch are self-consistent.
-    // PUB_CACHE points at the copy's isolated cache for the same reason.
-    final cfb = sdk.flutterBin();
-    if (cfb == null) _r.error('cannot locate flutter binary in ${sdk.root}');
-    final w = await _r.run(projectRoot, [
-      cfb,
-      'pub',
-      'get',
-    ], environment: pubCache.env());
-    if (w.exitCode != 0) {
-      _r.warnLine('flutter pub get on SDK copy failed (retry on first run)');
-    }
-
+    final copyVersion = Uri.file(copyRoot).pathSegments.last;
+    await _activateSdkCopy(copyVersion, sdk, pubCache);
     File('$copyRoot/.sdk-copy-ok').createSync(recursive: true);
     _r.info('SDK copy prepared: $copyVersion');
     stdout.writeln(copyVersion);
@@ -1241,6 +1217,53 @@ Future<String?> _resolveBaseSdk() async {
   return null;
 }
 
+/// The ready marker belongs to the SDK, but each project has its own Pub
+/// resolution. FVM may already point to this copy while Pub still uses another.
+bool _packageConfigMatches(FlutterSdk sdk, PubCache cache) {
+  final file = File('$projectRoot/.dart_tool/package_config.json');
+  try {
+    final config = jsonDecode(file.readAsStringSync());
+    return config is Map<String, dynamic> &&
+        config['flutterRoot'] == Uri.file(sdk.root).toString() &&
+        config['pubCache'] == Uri.file(cache.root).toString();
+  } on FileSystemException {
+    return false;
+  } on FormatException {
+    return false;
+  }
+}
+
+Future<void> _activateSdkCopy(
+  String copyVersion,
+  FlutterSdk sdk,
+  PubCache cache,
+) async {
+  final result = await _r.run(projectRoot, [
+    'fvm',
+    'use',
+    '--skip-pub-get',
+    '--skip-setup',
+    '--force',
+    copyVersion,
+  ]);
+  if (result.exitCode != 0) {
+    _r.error('Failed to activate SDK copy $copyVersion: ${result.stderr}');
+  }
+
+  if (_packageConfigMatches(sdk, cache)) return;
+  final flutter = sdk.flutterBin();
+  if (flutter == null) _r.error('cannot locate flutter binary in ${sdk.root}');
+  _r.info('Refreshing project dependencies for $copyVersion');
+  final pub = await _r.run(
+    projectRoot,
+    [flutter, 'pub', 'get'],
+    environment: cache.env(),
+  );
+  if (pub.exitCode != 0) {
+    _r.error('flutter pub get failed for $copyVersion:\n${pub.stderr}');
+  }
+}
+
 /// Return a new SDK root to patch, or null after activating a ready copy.
 /// A fresh `git clone --local` shares Git objects and excludes `bin/cache`.
 Future<String?> _prepareSdkCopy(String platform, bool force) async {
@@ -1263,17 +1286,11 @@ Future<String?> _prepareSdkCopy(String platform, bool force) async {
   // Reuse an already-prepared copy.
   if (!force && Directory(dest).existsSync() && marker.existsSync()) {
     _r.info('SDK copy already prepared: $copyVersion');
-    final result = await _r.run(projectRoot, [
-      'fvm',
-      'use',
-      '--skip-pub-get',
-      '--skip-setup',
-      '--force',
+    await _activateSdkCopy(
       copyVersion,
-    ]);
-    if (result.exitCode != 0) {
-      _r.error('Failed to activate SDK copy $copyVersion: ${result.stderr}');
-    }
+      FlutterSdk._(dest),
+      PubCache._('$dest/pub-cache'),
+    );
     stdout.writeln(copyVersion);
     return null;
   }

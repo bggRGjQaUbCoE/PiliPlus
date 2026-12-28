@@ -101,7 +101,7 @@ class _RenderAuthorLayout extends RenderBox
     required GestureTapCallback? toUserPage,
   }) {
     if (toUserPage != null) {
-      _tapGestureRecognizer = TapGestureRecognizer()..onTap = toUserPage;
+      tapGestureRecognizer.onTap = toUserPage;
     }
   }
 
@@ -192,18 +192,28 @@ class _RenderAuthorLayout extends RenderBox
   }
 
   set toUserPage(GestureTapCallback? value) {
-    if (_tapGestureRecognizer == null) return;
-    if (_tapGestureRecognizer!.onTap == value) return;
-    _tapGestureRecognizer!.onTap = value;
+    if (value == null) {
+      _disposeGestureRecognizer();
+    } else {
+      tapGestureRecognizer.onTap = value;
+    }
   }
 
   TapGestureRecognizer? _tapGestureRecognizer;
+  TapGestureRecognizer get tapGestureRecognizer =>
+      _tapGestureRecognizer ??= TapGestureRecognizer();
+
+  void _disposeGestureRecognizer() {
+    if (_tapGestureRecognizer == null) return;
+    _tapGestureRecognizer!
+      ..onTap = null
+      ..dispose();
+    _tapGestureRecognizer = null;
+  }
 
   @override
   void dispose() {
-    _tapGestureRecognizer
-      ?..onTap = null
-      ..dispose();
+    _disposeGestureRecognizer();
     super.dispose();
   }
 

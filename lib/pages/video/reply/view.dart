@@ -81,6 +81,7 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
             key: const PageStorageKey(_VideoReplyPanelState),
             slivers: [
               SliverFloatingHeaderWidget(
+                key: controller.headerKey,
                 backgroundColor: colorScheme.surface,
                 child: Padding(
                   padding: const .fromLTRB(12, 2.5, 6, 2.5),

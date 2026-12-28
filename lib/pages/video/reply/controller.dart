@@ -10,8 +10,11 @@ import 'package:PiliPlus/pages/video/controller.dart';
 import 'package:PiliPlus/pages/video/reply_reply/view.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/reply_scheme_helper.dart';
+import 'package:extended_nested_scroll_view/extended_nested_scroll_view.dart'
+    show NestedScrollPosition;
 import 'package:flutter/foundation.dart' show kDebugMode;
-import 'package:flutter/widgets.dart' show BoxConstraints, WidgetsBinding;
+import 'package:flutter/widgets.dart'
+    show BoxConstraints, GlobalKey, Scrollable, WidgetsBinding;
 import 'package:get/get.dart';
 
 class VideoReplyController extends ReplyController<MainListReply>
@@ -35,6 +38,24 @@ class VideoReplyController extends ReplyController<MainListReply>
 
   final String heroTag;
   late final videoCtr = Get.find<VideoDetailController>(tag: heroTag);
+
+  final headerKey = GlobalKey();
+
+  @override
+  Future<void> onReload() {
+    if (headerKey.currentContext case final context?) {
+      final position = Scrollable.of(context).position;
+      if (position is NestedScrollPosition) {
+        // 只重置评论列表，保留播放器和其他标签页的位置。
+        position
+          ..goIdle()
+          ..localJumpTo(0);
+      } else {
+        position.jumpTo(0);
+      }
+    }
+    return super.onReload();
+  }
 
   MentionItem? get mentionItem {
     if (videoCtr.isUgc) {

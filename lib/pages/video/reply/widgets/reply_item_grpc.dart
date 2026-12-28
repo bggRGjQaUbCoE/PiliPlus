@@ -326,7 +326,9 @@ class ReplyItemGrpc extends StatelessWidget {
             _buildMessage(
               context,
               colorScheme,
-              replyItem.content,
+              replyControl.showTranslation
+                  ? replyItem.translatedContent
+                  : replyItem.content,
               replyControl,
             ),
           ],

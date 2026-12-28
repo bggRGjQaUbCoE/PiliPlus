@@ -3,7 +3,7 @@ part of 'package:PiliPlus/pages/live_room/controller.dart';
 mixin _LiveLikeMixin on GetxController, _LiveDataMixin {
   Future<void> onLike(int clickTime) async {
     if (!isMainLogin) {
-      logger.i('onLiveLike');
+      logger.i('onLiveLike: $clickTime');
       return;
     }
     final res = await LiveHttp.liveLikeReport(

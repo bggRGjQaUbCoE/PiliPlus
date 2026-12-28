@@ -106,8 +106,8 @@ class LiveLikeButtonState extends State<LiveLikeButton>
 
   void _onClickLike() {
     if (!mounted) return;
-    _likeClickTime.value = 0;
     _liveController.onLike(_likeClickTime.rawValue);
+    _likeClickTime.value = 0;
   }
 
   @override

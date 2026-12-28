@@ -18,6 +18,7 @@ abstract final class DownloadHttp {
 
   static Future<BiliDownloadMediaInfo> getVideoUrl({
     required BiliDownloadEntryInfo entry,
+    required bool Function() isCurrent,
     SourceInfo? source,
     PageInfo? pageData,
     EpInfo? ep,
@@ -38,6 +39,8 @@ abstract final class DownloadHttp {
       },
       voiceBalance: true,
     );
+    // Resolution below mutates the shared entry, including the selected quality.
+    if (!isCurrent()) throw StateError('Download superseded');
     if (res case Success(:final response)) {
       final dash = response.dash;
 
@@ -62,6 +65,8 @@ abstract final class DownloadHttp {
         final videoUrl = VideoUtils.getCdnUrl(videoDash.playUrls);
 
         entry
+          ..mediaType = 2
+          ..hasDashAudio = false
           ..typeTag = targetQuality.toString()
           ..videoQuality = targetQuality
           ..preferedVideoQuality = targetQuality
@@ -159,6 +164,7 @@ abstract final class DownloadHttp {
             formatItem?.quality ?? VideoQuality.clear480.code;
 
         entry
+          ..hasDashAudio = false
           ..mediaType = 1
           ..typeTag = targetVideoQa.toString()
           ..videoQuality = targetVideoQa

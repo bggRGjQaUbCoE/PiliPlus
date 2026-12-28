@@ -49,7 +49,7 @@ class DownloadController extends GetxController
   }
 
   Future<void> _loadList() async {
-    await _downloadService.waitForInitialization;
+    await _downloadService.waitForCurrentScan();
     if (isClosed) return;
     if (_downloadService.downloadList.isEmpty) {
       seasons.clear();

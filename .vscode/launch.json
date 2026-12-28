@@ -35,6 +35,7 @@
       "request": "launch",
       "type": "dart",
       "preLaunchTask": "pre-build: apply patches (SDK copy) and gen build info",
+      "toolArgs": ["--no-pub"],
       "args": [
         "--dart-define-from-file=pili_release.json"
       ]
@@ -45,6 +46,7 @@
       "type": "dart",
       "flutterMode": "profile",
       "preLaunchTask": "pre-build: apply patches (SDK copy) and gen build info",
+      "toolArgs": ["--no-pub"],
       "args": [
         "--dart-define-from-file=pili_release.json"
       ]
@@ -55,6 +57,7 @@
       "type": "dart",
       "flutterMode": "release",
       "preLaunchTask": "pre-build: apply patches (SDK copy) and gen build info",
+      "toolArgs": ["--no-pub"],
       "args": [
         "--dart-define-from-file=pili_release.json"
       ]

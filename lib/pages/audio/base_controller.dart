@@ -130,16 +130,21 @@ mixin BaseAudioController<T>
     return player?.state.playing ?? false;
   }
 
+  int _focusIntent = 0;
+
   Future<void> onPlay() async {
-    if (player == null) return;
-    await player!.play();
-    await audioSessionHandler?.setActive(true);
+    final current = player;
+    if (current == null || isClosed) return;
+    final intent = ++_focusIntent;
+    await current.play();
+    if (intent != _focusIntent || current != player) return;
+    await audioSessionHandler?.focus.acquire(this);
   }
 
   Future<void> onPause() async {
-    if (player == null) return;
-    await player!.pause();
-    await audioSessionHandler?.setActive(false);
+    final intent = ++_focusIntent;
+    await player?.pause();
+    if (intent == _focusIntent) await audioSessionHandler?.focus.release(this);
   }
 
   Future<void>? playOrPause() {
@@ -304,6 +309,8 @@ mixin BaseAudioController<T>
 
   @override
   void onClose() {
+    ++_focusIntent;
+    audioSessionHandler?.focus.release(this);
     stopStatusTimer();
     shutdownTimerService
       ..onPause = null

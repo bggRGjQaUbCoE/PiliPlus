@@ -21,6 +21,8 @@ class NetworkImgLayer extends StatelessWidget {
     this.fit = .cover,
     this.alignment = .center,
     this.isCacheWidth = true,
+    this.color,
+    this.colorBlendMode,
   });
 
   const NetworkImgLayer.adaptive({
@@ -34,6 +36,8 @@ class NetworkImgLayer extends StatelessWidget {
     this.fit = .cover,
     this.alignment = .center,
     this.isCacheWidth = true,
+    this.color,
+    this.colorBlendMode,
   }) : width = null,
        height = null;
 
@@ -48,6 +52,8 @@ class NetworkImgLayer extends StatelessWidget {
   final BoxFit fit;
   final Alignment alignment;
   final bool isCacheWidth;
+  final Color? color;
+  final BlendMode? colorBlendMode;
 
   static Color? reduceLuxColor = Pref.reduceLuxColor;
   static bool reduce = false;
@@ -91,8 +97,8 @@ class NetworkImgLayer extends StatelessWidget {
           : _placeholder(context, isEmote: isEmote, isAvatar: isAvatar),
       errorBuilder: (_, _, _) =>
           _placeholder(context, isEmote: isEmote, isAvatar: isAvatar),
-      colorBlendMode: reduce ? .modulate : null,
-      color: reduce ? reduceLuxColor : null,
+      colorBlendMode: colorBlendMode ?? (reduce ? .modulate : null),
+      color: color ?? (reduce ? reduceLuxColor : null),
     );
   }
 

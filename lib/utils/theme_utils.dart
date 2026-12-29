@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/font_utils.dart';
@@ -51,7 +53,23 @@ abstract final class ThemeUtils {
     bool isDark = false,
   }) {
     final fontWeight = Pref.appFontWeight;
-    final fontFamily = FontUtils.fontFamily;
+    final customFont = FontUtils.fontFamily;
+    // On iOS, leaving fontFamily null resolves Material 3's 'CupertinoSystemText',
+    // which CoreText does not recognize and falls back through Helvetica per CJK
+    // character (~138x slower TextPainter.layout() on iOS 27.2.1, causing 80-220ms
+    // flushLayout() stalls during scrolling). Defaulting to 'PingFang SC' with
+    // native CJK fallbacks avoids CoreText fallback while preserving iOS typography.
+    final fontFamily = customFont ?? (Platform.isIOS ? 'PingFang SC' : null);
+    final fontFamilyFallback = Platform.isIOS
+        ? (customFont != null
+              ? const [
+                  'PingFang SC',
+                  'PingFang TC',
+                  'PingFang HK',
+                  '.AppleSystemUIFont',
+                ]
+              : const ['PingFang TC', 'PingFang HK', '.AppleSystemUIFont'])
+        : null;
 
     TextTheme? textTheme;
     if (fontWeight != .normal) {
@@ -79,6 +97,7 @@ abstract final class ThemeUtils {
       useMaterial3: true,
       colorScheme: colorScheme,
       fontFamily: fontFamily,
+      fontFamilyFallback: fontFamilyFallback,
       textTheme: textTheme,
       appBarTheme: AppBarTheme(
         elevation: 0,
@@ -90,6 +109,7 @@ abstract final class ThemeUtils {
           fontSize: 16,
           fontWeight: fontWeight,
           fontFamily: fontFamily,
+          fontFamilyFallback: fontFamilyFallback,
           color: colorScheme.onSurface,
         ),
       ),
@@ -103,6 +123,7 @@ abstract final class ThemeUtils {
         backgroundColor: colorScheme.secondaryContainer,
         contentTextStyle: TextStyle(
           fontFamily: fontFamily,
+          fontFamilyFallback: fontFamilyFallback,
           fontWeight: fontWeight,
           color: colorScheme.onSecondaryContainer,
         ),
@@ -129,6 +150,7 @@ abstract final class ThemeUtils {
           fontSize: 18,
           fontWeight: fontWeight,
           fontFamily: fontFamily,
+          fontFamilyFallback: fontFamilyFallback,
           color: colorScheme.onSurface,
         ),
         backgroundColor: colorScheme.surface,
@@ -147,6 +169,7 @@ abstract final class ThemeUtils {
           fontSize: 14,
           color: Colors.white,
           fontFamily: fontFamily,
+          fontFamilyFallback: fontFamilyFallback,
           fontWeight: fontWeight,
         ),
         decoration: const BoxDecoration(

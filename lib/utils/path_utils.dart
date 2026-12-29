@@ -1,4 +1,4 @@
-import 'dart:io' show Platform, Process;
+import 'dart:io' show Platform, Process, ProcessStartMode;
 
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:path/path.dart' as path;
@@ -44,7 +44,15 @@ abstract final class PathUtils {
       } else {
         throw UnimplementedError();
       }
-      await Process.run(executable, [dirPath]);
+      if (Platform.isLinux) {
+        await Process.start(
+          executable,
+          [dirPath],
+          mode: ProcessStartMode.detached,
+        );
+      } else {
+        await Process.run(executable, [dirPath]);
+      }
     } catch (e) {
       SmartDialog.showToast(e.toString());
     }

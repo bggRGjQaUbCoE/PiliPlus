@@ -202,6 +202,12 @@ List<SettingsModel> get playSettings => [
     defaultVal: true,
   ),
   const SwitchModel(
+    title: '关闭投票显示',
+    leading: Icon(Icons.how_to_vote),
+    setKey: SettingBoxKey.hideVote,
+    defaultVal: false,
+  ),
+  const SwitchModel(
     title: '显示视频分段信息',
     leading: Icon(CustomIcons.view_headline_rotate_90),
     setKey: SettingBoxKey.showViewPoints,

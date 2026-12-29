@@ -46,6 +46,20 @@ class DynamicsDataModel {
   static bool enableFilter = banWordForDyn.pattern.isNotEmpty;
 
   static bool antiGoodsDyn = Pref.antiGoodsDyn;
+  static bool antiVoteDyn = Pref.antiVoteDyn;
+
+  static bool _hasVoteNode(List<RichTextNodeItem>? nodes) =>
+      nodes?.any((e) => e.type == 'RICH_TEXT_NODE_TYPE_VOTE') ?? false;
+
+  static bool _hasVoteBody(DynamicItemModel item) {
+    final moduleDynamic = item.modules.moduleDynamic;
+    if (_hasVoteNode(moduleDynamic?.desc?.richTextNodes) ||
+        _hasVoteNode(moduleDynamic?.major?.opus?.summary?.richTextNodes)) {
+      return true;
+    }
+    final orig = item.orig;
+    return orig != null && _hasVoteBody(orig);
+  }
 
   DynamicsDataModel.fromJson(
     Map<String, dynamic> json, {
@@ -66,6 +80,14 @@ class DynamicsDataModel {
                     'ADDITIONAL_TYPE_GOODS' ||
                 item.modules.moduleDynamic?.additional?.type ==
                     'ADDITIONAL_TYPE_GOODS')) {
+          continue;
+        }
+        if (antiVoteDyn &&
+            (item.orig?.modules.moduleDynamic?.additional?.type ==
+                    'ADDITIONAL_TYPE_VOTE' ||
+                item.modules.moduleDynamic?.additional?.type ==
+                    'ADDITIONAL_TYPE_VOTE' ||
+                _hasVoteBody(item))) {
           continue;
         }
         if (enableFilter) {

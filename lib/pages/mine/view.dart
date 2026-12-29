@@ -24,6 +24,7 @@ import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
+import 'package:PiliPlus/utils/ios/vertical_bar_edge.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:flutter_svg/svg.dart';
@@ -87,7 +88,9 @@ class _MediaPageState extends CommonPageState<MinePage>
     return Column(
       children: [
         Padding(
-          padding: const .symmetric(vertical: 10),
+          padding: const EdgeInsets.symmetric(
+            vertical: 10,
+          ).add(DuoHeaderInsets.of(context)),
           child: _buildHeaderActions,
         ),
         Expanded(
@@ -157,7 +160,8 @@ class _MediaPageState extends CommonPageState<MinePage>
         spacing: 5,
         mainAxisSize: .min,
         children: [
-          if (!_mainController.hasHome) ...[
+          if (!_mainController.hasHome &&
+              _mainController.navigationPlacement != .verticalGlass) ...[
             IconButton(
               iconSize: iconSize,
               padding: padding,

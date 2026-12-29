@@ -78,7 +78,7 @@ List<SettingsModel> get styleSettings => [
   ),
   const SwitchModel(
     title: '改用侧边栏',
-    subtitle: '开启后底栏与顶栏被替换，且相关设置失效',
+    subtitle: '开启后替换顶栏和底栏；iPhone Duo 展开竖屏仍使用系统底栏',
     leading: Icon(Icons.chrome_reader_mode_outlined),
     setKey: SettingBoxKey.useSideBar,
     defaultVal: false,
@@ -134,7 +134,7 @@ List<SettingsModel> get styleSettings => [
   ),
   const SwitchModel(
     title: 'MD3样式底栏',
-    subtitle: 'Material You设计规范底栏，关闭可变窄',
+    subtitle: '仅对应用自绘底栏生效，关闭可变窄',
     leading: Icon(Icons.design_services_outlined),
     setKey: SettingBoxKey.enableMYBar,
     defaultVal: true,
@@ -142,6 +142,7 @@ List<SettingsModel> get styleSettings => [
   ),
   const SwitchModel(
     title: '悬浮底栏',
+    subtitle: '仅对应用自绘底栏生效',
     leading: Icon(MdiIcons.soundbar),
     setKey: SettingBoxKey.floatingNavBar,
     defaultVal: false,

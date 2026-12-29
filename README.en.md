@@ -30,6 +30,14 @@
 
 Download a build from [Releases](https://github.com/bggRGjQaUbCoE/PiliPlus/releases), or clone the repository and build it locally.
 
+## iPhone Duo
+
+On iPhone Duo, iOS draws and positions the same Liquid Glass tab bar in folded, unfolded landscape, and unfolded portrait. Vertical tabs float over the content, while Search and Profile remain at the top. In unfolded portrait, the home screen places those controls beside the system status area when they fit and keeps them on the next row otherwise. Build with the iOS 27.1 SDK or later to enable this layout.
+
+On the Dynamics tab, the followed-creator sidebar stays visible on the Duo cover display and widens when unfolded. Names wrap, and windows too narrow for both panes use a drawer on the same side. An explicit top or drawer preference still applies.
+
+Other iPhones also use the system tab bar for bottom navigation on iOS 26 and later.
+
 ## Disclaimer
 
 PiliPlus is a personal project developed for educational purposes, intended only for learning and testing. Please delete it within 24 hours of downloading.

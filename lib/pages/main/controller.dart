@@ -16,6 +16,7 @@ import 'package:PiliPlus/services/account_service.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
+import 'package:PiliPlus/utils/ios/vertical_bar_edge.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -36,7 +37,16 @@ class MainController extends GetxController
   late final bool hideBottomBar;
   late final barHideType = Pref.barHideType;
   bool isPortrait = true;
-  bool get useBottomNav => !useSideBar && isPortrait;
+  final iosNavigationLayout = const IOSNavigationLayout().obs;
+  MainNavigationPlacement get navigationPlacement =>
+      iosNavigationLayout.value.placement(
+        isPortrait: isPortrait,
+        prefersSidebar: useSideBar,
+      );
+  bool get useBottomNav => switch (navigationPlacement) {
+    .bottom || .bottomGlass => true,
+    _ => false,
+  };
   late dynamic controller;
   final RxInt selectedIndex = 0.obs;
 
@@ -120,6 +130,12 @@ class MainController extends GetxController
 
   void clearUnreadMsg() {
     msgUnReadCount.value = null;
+  }
+
+  void openMessages() {
+    clearUnreadMsg();
+    lastCheckUnreadAt = DateTime.now().millisecondsSinceEpoch;
+    Get.toNamed('/whisper');
   }
 
   Future<void> queryUnreadMsg([bool isChangeType = false]) async {

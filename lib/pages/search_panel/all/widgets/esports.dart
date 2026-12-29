@@ -14,7 +14,7 @@ class SearchEsportsItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = ColorScheme.of(context);
+    final theme = Theme.of(context);
     final contest = item.contest.first;
     return Padding(
       padding: const .symmetric(vertical: 5),
@@ -25,7 +25,7 @@ class SearchEsportsItem extends StatelessWidget {
             '/matchInfo',
             parameters: {'cid': contest.id.toString()},
           ),
-          child: buildContestItem(colorScheme, contest),
+          child: buildContestItem(theme, contest),
         ),
       ),
     );

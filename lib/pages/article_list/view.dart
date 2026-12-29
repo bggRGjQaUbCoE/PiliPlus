@@ -11,6 +11,7 @@ import 'package:PiliPlus/models_new/article/article_list/list.dart';
 import 'package:PiliPlus/pages/article_list/controller.dart';
 import 'package:PiliPlus/pages/article_list/widgets/item.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
+import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
@@ -32,12 +33,12 @@ class _ArticleListPageState extends State<ArticleListPage> with GridMixin {
   );
 
   bool _reverse = false;
-  late ColorScheme colorScheme;
+  late ThemeData theme;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    colorScheme = ColorScheme.of(context);
+    theme = Theme.of(context);
   }
 
   @override
@@ -93,10 +94,13 @@ class _ArticleListPageState extends State<ArticleListPage> with GridMixin {
     if (item == null) {
       return const SliverToBoxAdapter();
     }
-    late final style = TextStyle(fontSize: 13, color: colorScheme.outline);
+    late final style = TextStyle(
+      fontSize: 13,
+      color: theme.colorScheme.outline,
+    );
     late final divider = TextSpan(
       text: '  |  ',
-      style: TextStyle(color: colorScheme.outlineVariant),
+      style: TextStyle(color: theme.colorScheme.outlineVariant),
     );
     return SliverAppBar.medium(
       title: Text(item.name!),
@@ -129,9 +133,9 @@ class _ArticleListPageState extends State<ArticleListPage> with GridMixin {
                       item.name!,
                       maxLines: 1,
                       overflow: .ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 16,
-                        fontWeight: .bold,
+                        fontWeight: theme.bold,
                       ),
                     ),
                     if (_controller.author != null) ...[

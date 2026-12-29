@@ -45,9 +45,9 @@ void showReplyCopyDialog(
                           children: [
                             TextSpan(
                               text: text,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: Colors.green,
-                                fontWeight: .bold,
+                                fontWeight: Theme.of(context).bold,
                               ),
                             ),
                           ],

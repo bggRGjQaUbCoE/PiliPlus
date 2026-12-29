@@ -9,6 +9,7 @@ import 'package:PiliPlus/pages/video/introduction/local/controller.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
+import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/path_utils.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -30,7 +31,8 @@ class _LocalIntroPanelState extends State<LocalIntroPanel> {
   late final LocalIntroController _controller;
   late final StreamSubscription _listener;
 
-  late ColorScheme colorScheme;
+  late ThemeData theme;
+  ColorScheme get colorScheme => theme.colorScheme;
 
   @override
   void initState() {
@@ -45,7 +47,7 @@ class _LocalIntroPanelState extends State<LocalIntroPanel> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    colorScheme = ColorScheme.of(context);
+    theme = Theme.of(context);
   }
 
   @override
@@ -143,7 +145,7 @@ class _LocalIntroPanelState extends State<LocalIntroPanel> {
                               height: 1.42,
                               letterSpacing: 0.3,
                               color: isCurr ? colorScheme.primary : null,
-                              fontWeight: isCurr ? .bold : null,
+                              fontWeight: isCurr ? theme.bold : null,
                             ),
                             maxLines: entry.ep != null ? 1 : 2,
                             overflow: .ellipsis,

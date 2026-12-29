@@ -4,6 +4,7 @@ import 'package:PiliPlus/models_new/match/match_info/team.dart';
 import 'package:PiliPlus/pages/match_info/widgets/team_info_layout.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
+import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -36,8 +37,8 @@ class MatchInfoItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = ColorScheme.of(context);
-    return buildContestItem(colorScheme, contest);
+    final theme = Theme.of(context);
+    return buildContestItem(theme, contest);
   }
 }
 
@@ -120,14 +121,14 @@ Widget? buildMatchBtn(ColorScheme colorScheme, MatchContest contest) {
   return btn;
 }
 
-Widget buildContestItem(ColorScheme colorScheme, MatchContest contest) {
+Widget buildContestItem(ThemeData theme, MatchContest contest) {
   return Column(
     mainAxisSize: .min,
     children: [
       if (contest.season?.title != null)
         Text(
           contest.season!.title!,
-          style: const TextStyle(fontWeight: .bold, fontSize: 16),
+          style: TextStyle(fontWeight: theme.bold, fontSize: 16),
         ),
       Padding(
         padding: const .only(top: 4),
@@ -149,7 +150,7 @@ Widget buildContestItem(ColorScheme colorScheme, MatchContest contest) {
                 ),
             ],
           ),
-          style: TextStyle(fontSize: 13, color: colorScheme.outline),
+          style: TextStyle(fontSize: 13, color: theme.colorScheme.outline),
         ),
       ),
       const SizedBox(height: 5),
@@ -159,16 +160,16 @@ Widget buildContestItem(ColorScheme colorScheme, MatchContest contest) {
           contest.contestStatus == 1
               ? 'VS'
               : '${contest.homeScore ?? 0} : ${contest.awayScore ?? 0}',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 25,
-            fontWeight: .bold,
+            fontWeight: theme.bold,
             letterSpacing: 1.5,
           ),
         ),
         awayTeam: buildTeamInfo(contest.awayTeam!),
       ),
       const SizedBox(height: 10),
-      ?buildMatchBtn(colorScheme, contest),
+      ?buildMatchBtn(theme.colorScheme, contest),
     ],
   );
 }

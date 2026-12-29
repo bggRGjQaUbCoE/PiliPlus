@@ -12,6 +12,7 @@ import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/image_type.dart';
 import 'package:PiliPlus/models_new/upower_rank/rank_info.dart';
 import 'package:PiliPlus/pages/member_upower_rank/controller.dart';
+import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/extension/widget_ext.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart' hide ListTile;
@@ -201,7 +202,7 @@ class _UpowerRankPageState extends State<UpowerRankPage>
                             style: TextStyle(
                               fontSize: 16,
                               fontStyle: FontStyle.italic,
-                              fontWeight: FontWeight.bold,
+                              fontWeight: theme.bold,
                               color: switch (index) {
                                 0 => const Color(0xFFfdad13),
                                 1 => const Color(0xFF8aace1),
@@ -232,9 +233,9 @@ class _UpowerRankPageState extends State<UpowerRankPage>
                           children: [
                             TextSpan(
                               text: item.day!.toString(),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 14,
-                                fontWeight: FontWeight.bold,
+                                fontWeight: theme.bold,
                               ),
                             ),
                             const TextSpan(

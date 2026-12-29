@@ -10,6 +10,7 @@ import 'package:PiliPlus/pages/common/slide/common_slide_page.dart';
 import 'package:PiliPlus/pages/video/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
+import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/scroll_offset_helper.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -169,7 +170,7 @@ class _ViewPointsPageState extends State<ViewPointsPage>
                       overflow: .ellipsis,
                       style: isCurr
                           ? TextStyle(
-                              fontWeight: .bold,
+                              fontWeight: theme.bold,
                               color: colorScheme.primary,
                             )
                           : null,

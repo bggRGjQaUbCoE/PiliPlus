@@ -1477,7 +1477,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                         videoDetailController.watchLaterTitle,
                         style: TextStyle(
                           color: colorScheme.onSecondaryContainer,
-                          fontWeight: .bold,
+                          fontWeight: theme.bold,
                           letterSpacing: 0.2,
                         ),
                       ),

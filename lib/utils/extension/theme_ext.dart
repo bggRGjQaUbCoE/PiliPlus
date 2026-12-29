@@ -1,12 +1,15 @@
 import 'package:PiliPlus/utils/bili_colors.dart';
+import 'package:PiliPlus/utils/theme_utils.dart' show ThemeExt;
 import 'package:flex_seed_scheme/flex_seed_scheme.dart';
 import 'package:material_ui/material_ui.dart'
-    show ThemeData, Color, ColorScheme, Brightness, Colors;
+    show ThemeData, Color, ColorScheme, Brightness, Colors, FontWeight;
 
 extension ThemeDataExt on ThemeData {
   bool get isLight => brightness.isLight;
 
   bool get isDark => brightness.isDark;
+
+  FontWeight get bold => (extensions[ThemeExt] as ThemeExt).bold;
 }
 
 extension ColorSchemeExt on ColorScheme {

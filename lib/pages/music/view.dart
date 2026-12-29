@@ -30,6 +30,7 @@ import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
+import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/share_utils.dart';
@@ -482,13 +483,13 @@ class _MusicDetailPageState extends CommonDynPageState<MusicDetailPage> {
                                               .onSecondaryContainer,
                                           height: 1,
                                           fontSize: 11,
-                                          fontWeight: FontWeight.bold,
+                                          fontWeight: theme.bold,
                                         ),
-                                        strutStyle: const StrutStyle(
+                                        strutStyle: StrutStyle(
                                           leading: 0,
                                           height: 1,
                                           fontSize: 11,
-                                          fontWeight: FontWeight.bold,
+                                          fontWeight: theme.bold,
                                         ),
                                       ),
                                     ],

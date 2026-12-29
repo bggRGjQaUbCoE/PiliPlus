@@ -30,6 +30,7 @@ import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
+import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/scroll_offset_helper.dart';
@@ -657,7 +658,7 @@ class _EpisodePanelState extends State<EpisodePanel>
                             style: TextStyle(
                               height: 1.42,
                               letterSpacing: 0.3,
-                              fontWeight: isCurrItem ? .bold : null,
+                              fontWeight: isCurrItem ? theme.bold : null,
                               color: isCurrItem ? primary : null,
                             ),
                             maxLines: 2,

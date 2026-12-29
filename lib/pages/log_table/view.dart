@@ -4,6 +4,7 @@ import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/pages/log_table/controller.dart';
+import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/extension/widget_ext.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -42,7 +43,8 @@ class _LogPageState<T> extends State<LogPage<T>> {
         response != null && response.isNotEmpty
             ? Builder(
                 builder: (context) {
-                  final colorScheme = ColorScheme.of(context);
+                  final theme = Theme.of(context);
+                  final colorScheme = theme.colorScheme;
                   final outline = colorScheme.outline.withValues(alpha: 0.1);
                   final divider = Divider(height: 1, color: outline);
                   final sliverDivider = SliverToBoxAdapter(child: divider);
@@ -56,6 +58,7 @@ class _LogPageState<T> extends State<LogPage<T>> {
                           child: _item(
                             _controller.header,
                             dividerV,
+                            theme,
                             isHeader: true,
                           ),
                         ),
@@ -64,7 +67,7 @@ class _LogPageState<T> extends State<LogPage<T>> {
                       SliverList.separated(
                         itemCount: response.length,
                         itemBuilder: (context, index) =>
-                            _item(response[index], dividerV),
+                            _item(response[index], dividerV, theme),
                         separatorBuilder: (context, index) => divider,
                       ),
                       sliverDivider,
@@ -80,7 +83,12 @@ class _LogPageState<T> extends State<LogPage<T>> {
     };
   }
 
-  Widget _item(T item, Widget divider, {bool isHeader = false}) {
+  Widget _item(
+    T item,
+    Widget divider,
+    ThemeData theme, {
+    bool isHeader = false,
+  }) {
     Widget text(int flex, String text) => Expanded(
       flex: flex,
       child: Padding(
@@ -92,7 +100,7 @@ class _LogPageState<T> extends State<LogPage<T>> {
             text,
             textAlign: TextAlign.center,
             style: isHeader
-                ? const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)
+                ? TextStyle(fontSize: 13, fontWeight: theme.bold)
                 : const TextStyle(fontSize: 13),
           ),
         ),

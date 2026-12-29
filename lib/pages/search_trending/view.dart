@@ -13,6 +13,7 @@ import 'package:PiliPlus/pages/search_trending/controller.dart';
 import 'package:PiliPlus/utils/color_utils.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
+import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
@@ -42,12 +43,13 @@ class _SearchTrendingPageState extends State<SearchTrendingPage> {
 
   final RxDouble _scrollRatio = 0.0.obs;
 
-  late ColorScheme colorScheme;
+  late ThemeData theme;
+  ColorScheme get colorScheme => theme.colorScheme;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    colorScheme = ColorScheme.of(context);
+    theme = Theme.of(context);
   }
 
   @override
@@ -151,7 +153,7 @@ class _SearchTrendingPageState extends State<SearchTrendingPage> {
                     : Text(
                         '${index + 1 - _controller.topCount}',
                         style: TextStyle(
-                          fontWeight: .bold,
+                          fontWeight: theme.bold,
                           color: ColourUtils.index2Color(
                             index - _controller.topCount,
                             colorScheme.outline,

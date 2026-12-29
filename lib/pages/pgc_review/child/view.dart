@@ -280,10 +280,10 @@ class _PgcReviewChildPageState extends State<PgcReviewChildPage>
               if (item.title != null)
                 Text(
                   item.title!,
-                  style: const TextStyle(
+                  style: TextStyle(
                     height: 1.75,
                     fontSize: 15,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: theme.bold,
                   ),
                 ),
               if (isLongReview)

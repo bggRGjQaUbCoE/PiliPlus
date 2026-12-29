@@ -53,7 +53,7 @@ class OpusContent extends StatelessWidget {
     required Node item,
     bool isQuote = false,
     required String opusId,
-    required ColorScheme colorScheme,
+    required ThemeData theme,
     required ValueGetter<double> surfaceLuminance,
   }) {
     const iconSize = 17.0;
@@ -71,7 +71,7 @@ class OpusContent extends StatelessWidget {
                 triggerMode: .tap,
                 emote: rich.origText,
                 jumpUrl: emoji.jumpUrl,
-                colorScheme: colorScheme,
+                colorScheme: theme.colorScheme,
                 child: NetworkImgLayer(
                   width: size,
                   height: size,
@@ -83,7 +83,7 @@ class OpusContent extends StatelessWidget {
           default:
             InlineSpan? icon;
             final isRich = rich.type != 'RICH_TEXT_NODE_TYPE_TEXT';
-            final color = isRich ? colorScheme.primary : null;
+            final color = isRich ? theme.colorScheme.primary : null;
             switch (rich.type) {
               case 'RICH_TEXT_NODE_TYPE_WEB':
                 icon = WidgetSpan(
@@ -118,7 +118,7 @@ class OpusContent extends StatelessWidget {
                   child: Icon(
                     Icons.bar_chart_rounded,
                     size: iconSize,
-                    color: colorScheme.primary,
+                    color: theme.colorScheme.primary,
                   ),
                 );
               case 'RICH_TEXT_NODE_TYPE_LOTTERY':
@@ -127,7 +127,7 @@ class OpusContent extends StatelessWidget {
                   child: Icon(
                     Icons.redeem_rounded,
                     size: iconSize,
-                    color: colorScheme.primary,
+                    color: theme.colorScheme.primary,
                   ),
                 );
               case 'RICH_TEXT_NODE_TYPE_LIVE':
@@ -186,7 +186,7 @@ class OpusContent extends StatelessWidget {
                 );
             }
             return TextSpan(
-              style: _getStyle(rich.style, color: color),
+              style: _getStyle(rich.style, color: color, theme: theme),
               children: [
                 ?icon,
                 if (isRich)
@@ -227,7 +227,7 @@ class OpusContent extends StatelessWidget {
             semanticsLabel: latex,
             '${HttpString.apiBaseUrl}/x/web-frontend/mathjax/tex?formula=${Uri.encodeComponent(latex)}',
             colorFilter: ColorFilter.mode(
-              colorScheme.onSurfaceVariant,
+              theme.colorScheme.onSurfaceVariant,
               BlendMode.srcIn,
             ),
             alignment: .centerLeft,
@@ -241,8 +241,9 @@ class OpusContent extends StatelessWidget {
             text: link.showText,
             style: _getStyle(
               link.style,
-              color: colorScheme.primary,
+              color: theme.colorScheme.primary,
               fontSize: link.effectiveFontSize,
+              theme: theme,
             ),
             recognizer: NoDeadlineTapGestureRecognizer()
               ..onTap = () => PiliScheme.routePushFromUrl(link.link!),
@@ -250,9 +251,10 @@ class OpusContent extends StatelessWidget {
         }
         return _getSpan(
           item.word,
-          brightness: colorScheme.brightness,
+          brightness: theme.colorScheme.brightness,
           surfaceLuminance: surfaceLuminance,
-          defaultColor: isQuote ? colorScheme.onSurfaceVariant : null,
+          defaultColor: isQuote ? theme.colorScheme.onSurfaceVariant : null,
+          theme: theme,
         );
     }
   }
@@ -261,13 +263,14 @@ class OpusContent extends StatelessWidget {
     Style? style, {
     Color? color,
     double? fontSize,
+    required ThemeData theme,
   }) => TextStyle(
     decoration: style?.strikethrough == true
         ? TextDecoration.lineThrough
         : null,
     decorationColor: color,
     fontStyle: style?.italic == true ? .italic : null,
-    fontWeight: style?.bold == true ? .bold : null,
+    fontWeight: style?.bold == true ? theme.bold : null,
     color: color,
     fontSize: style?.fontSize ?? fontSize ?? 16,
   );
@@ -277,6 +280,7 @@ class OpusContent extends StatelessWidget {
     Color? defaultColor,
     required Brightness brightness,
     required ValueGetter<double> surfaceLuminance,
+    required ThemeData theme,
   }) {
     Color? color;
     if (word?.adaptiveColor(brightness) case final c?) {
@@ -300,6 +304,7 @@ class OpusContent extends StatelessWidget {
         word?.style,
         color: color ?? defaultColor,
         fontSize: word?.effectiveFontSize,
+        theme: theme,
       ),
     );
   }
@@ -311,7 +316,8 @@ class OpusContent extends StatelessWidget {
       return const SliverToBoxAdapter();
     }
 
-    final colorScheme = ColorScheme.of(context);
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     late final isDarkMode = colorScheme.isDark;
     double? surfaceLuminance;
     double getSurfaceLuminance() =>
@@ -335,7 +341,7 @@ class OpusContent extends StatelessWidget {
                       (item) => _node2Widget(
                         item: item,
                         opusId: opusId,
-                        colorScheme: colorScheme,
+                        theme: theme,
                         surfaceLuminance: getSurfaceLuminance,
                       ),
                     )
@@ -347,7 +353,7 @@ class OpusContent extends StatelessWidget {
                       (item) => _node2Widget(
                         item: item,
                         opusId: opusId,
-                        colorScheme: colorScheme,
+                        theme: theme,
                         surfaceLuminance: getSurfaceLuminance,
                       ),
                     ),
@@ -472,7 +478,7 @@ class OpusContent extends StatelessWidget {
                                   (item) => _node2Widget(
                                     item: item,
                                     opusId: opusId,
-                                    colorScheme: colorScheme,
+                                    theme: theme,
                                     surfaceLuminance: getSurfaceLuminance,
                                   ),
                                 )
@@ -502,6 +508,7 @@ class OpusContent extends StatelessWidget {
                               item.word,
                               brightness: colorScheme.brightness,
                               surfaceLuminance: getSurfaceLuminance,
+                              theme: theme,
                             );
                           }
                           if (item.rich case Rich(
@@ -1240,7 +1247,7 @@ class OpusContent extends StatelessWidget {
                         (e) => _node2Widget(
                           item: e,
                           opusId: opusId,
-                          colorScheme: colorScheme,
+                          theme: theme,
                           surfaceLuminance: getSurfaceLuminance,
                         ),
                       )
@@ -1259,6 +1266,7 @@ class OpusContent extends StatelessWidget {
                             item.word,
                             brightness: colorScheme.brightness,
                             surfaceLuminance: getSurfaceLuminance,
+                            theme: theme,
                           ),
                         )
                         .toList(),
@@ -1268,8 +1276,8 @@ class OpusContent extends StatelessWidget {
 
               return Text(
                 '不支持的类型 (${element.paraType})',
-                style: const TextStyle(
-                  fontWeight: .bold,
+                style: TextStyle(
+                  fontWeight: theme.bold,
                   color: Colors.red,
                 ),
               );
@@ -1277,8 +1285,8 @@ class OpusContent extends StatelessWidget {
         } catch (e, s) {
           return Text(
             '错误的类型 $e${kDebugMode ? '\n$s' : ''}',
-            style: const TextStyle(
-              fontWeight: .bold,
+            style: TextStyle(
+              fontWeight: theme.bold,
               color: Colors.red,
             ),
           );

@@ -83,7 +83,8 @@ class UserInfoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = ColorScheme.of(context);
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final isLight = colorScheme.isLight;
     final isPortrait = MediaQuery.isPortraitOf(context);
 
@@ -97,7 +98,12 @@ class UserInfoCard extends StatelessWidget {
           padding: const .symmetric(horizontal: 20),
           child: Column(
             crossAxisAlignment: .start,
-            children: _buildUserInfo(context, colorScheme, isLight, isPortrait),
+            children: _buildUserInfo(
+              context,
+              theme,
+              isLight,
+              isPortrait,
+            ),
           ),
         ),
         prInfo: card.prInfo?.content?.isNotEmpty == true
@@ -180,24 +186,23 @@ class UserInfoCard extends StatelessWidget {
 
   List<Widget> _buildUserInfo(
     BuildContext context,
-    ColorScheme colorScheme,
+    ThemeData theme,
     bool isLight,
     bool isPortrait,
   ) {
     return [
-      _buildName(context, colorScheme),
-      if (card.officialVerify?.desc?.isNotEmpty ?? false)
-        _buildVerify(colorScheme),
+      _buildName(context, theme),
+      if (card.officialVerify?.desc?.isNotEmpty ?? false) _buildVerify(theme),
       if (card.sign?.isNotEmpty ?? false) _buildSign(),
-      ?_buildChargeAndGuard(colorScheme, isPortrait),
+      ?_buildChargeAndGuard(theme.colorScheme, isPortrait),
       if (card.followingsFollowedUpper?.items?.isNotEmpty ?? false)
-        _buildFollowedUp(colorScheme, card.followingsFollowedUpper!),
-      _buildExtraInfo(colorScheme),
-      if (silence == 1) _buildBanWidget(colorScheme, isLight),
+        _buildFollowedUp(theme.colorScheme, card.followingsFollowedUpper!),
+      _buildExtraInfo(theme.colorScheme),
+      if (silence == 1) _buildBanWidget(theme.colorScheme, isLight),
     ];
   }
 
-  Widget _buildName(BuildContext context, ColorScheme colorScheme) {
+  Widget _buildName(BuildContext context, ThemeData theme) {
     Widget? liveMedal;
     if (card.liveFansWearing?.detailV2 case final detailV2?) {
       Color? nameColor;
@@ -216,8 +221,9 @@ class UserInfoCard extends StatelessWidget {
           child: MedalWidget(
             medalName: detailV2.medalName!,
             level: detailV2.level!,
-            backgroundColor: backgroundColor ?? colorScheme.secondaryContainer,
-            nameColor: nameColor ?? colorScheme.onSecondaryContainer,
+            backgroundColor:
+                backgroundColor ?? theme.colorScheme.secondaryContainer,
+            nameColor: nameColor ?? theme.colorScheme.onSecondaryContainer,
           ),
         );
       } catch (e, s) {
@@ -235,18 +241,18 @@ class UserInfoCard extends StatelessWidget {
           onTap: () => Utils.copyText(card.name!),
           child: Text(
             card.name!,
-            strutStyle: const StrutStyle(
+            strutStyle: StrutStyle(
               height: 1,
               leading: 0,
               fontSize: 17,
-              fontWeight: .bold,
+              fontWeight: theme.bold,
             ),
             style: TextStyle(
               height: 1,
               fontSize: 17,
-              fontWeight: .bold,
+              fontWeight: theme.bold,
               color: (card.vip?.status ?? -1) > 0 && card.vip?.type == 2
-                  ? colorScheme.vipColor
+                  ? theme.colorScheme.vipColor
                   : null,
             ),
           ),
@@ -261,21 +267,21 @@ class UserInfoCard extends StatelessWidget {
             padding: const .symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
               borderRadius: Style.mdRadius,
-              color: colorScheme.vipColor,
+              color: theme.colorScheme.vipColor,
             ),
             child: Text(
               card.vip?.label?.text ?? '大会员',
-              strutStyle: const StrutStyle(
+              strutStyle: StrutStyle(
                 height: 1,
                 leading: 0,
                 fontSize: 10,
-                fontWeight: .bold,
+                fontWeight: theme.bold,
               ),
-              style: const TextStyle(
+              style: TextStyle(
                 height: 1,
                 fontSize: 10,
                 color: Colors.white,
-                fontWeight: .bold,
+                fontWeight: theme.bold,
               ),
             ),
           ),
@@ -292,13 +298,13 @@ class UserInfoCard extends StatelessWidget {
     );
   }
 
-  Widget _buildVerify(ColorScheme colorScheme) {
+  Widget _buildVerify(ThemeData theme) {
     Widget child = Container(
       margin: const .only(top: 8),
       padding: const .symmetric(horizontal: 5, vertical: 2),
       decoration: BoxDecoration(
         borderRadius: const .all(.circular(12)),
-        color: colorScheme.onInverseSurface,
+        color: theme.colorScheme.onInverseSurface,
       ),
       child: Text.rich(
         TextSpan(
@@ -309,7 +315,7 @@ class UserInfoCard extends StatelessWidget {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     shape: .circle,
-                    color: colorScheme.surface,
+                    color: theme.colorScheme.surface,
                   ),
                   child: card.officialVerify?.type == 0
                       ? const Icon(
@@ -330,8 +336,8 @@ class UserInfoCard extends StatelessWidget {
               text: card.officialVerify!.spliceTitle!,
               style: TextStyle(
                 fontSize: 12,
-                fontWeight: .bold,
-                color: colorScheme.onSurface.withValues(alpha: 0.7),
+                fontWeight: theme.bold,
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
               ),
             ),
           ],

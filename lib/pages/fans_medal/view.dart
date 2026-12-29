@@ -29,7 +29,8 @@ class _FansMedalPageState extends State<FansMedalPage> with MedalSettingMixin {
   late final FansMedalController _controller;
   @override
   FansMedalController get medalController => _controller;
-  late ColorScheme colorScheme;
+  late ThemeData theme;
+  ColorScheme get colorScheme => theme.colorScheme;
 
   @override
   void initState() {
@@ -43,7 +44,7 @@ class _FansMedalPageState extends State<FansMedalPage> with MedalSettingMixin {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    colorScheme = .of(context);
+    theme = Theme.of(context);
   }
 
   @override
@@ -296,9 +297,7 @@ class _FansMedalPageState extends State<FansMedalPage> with MedalSettingMixin {
                   Text('主播:  ', style: descStyle),
                   Text(
                     item.anchorInfo.nickName,
-                    style: const TextStyle(
-                      fontWeight: .bold,
-                    ),
+                    style: TextStyle(fontWeight: theme.bold),
                   ),
                 ],
               ),

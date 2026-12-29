@@ -56,7 +56,8 @@ class _HorizontalMemberPageState extends State<HorizontalMemberPage> {
   late final HorizontalMemberPageController _controller;
   late final account = Accounts.main;
   late final String _bvid;
-  late ColorScheme colorScheme;
+  late ThemeData theme;
+  ColorScheme get colorScheme => theme.colorScheme;
   late final _isRefreshing = RxBool(false);
 
   @override
@@ -91,7 +92,7 @@ class _HorizontalMemberPageState extends State<HorizontalMemberPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    colorScheme = ColorScheme.of(context);
+    theme = Theme.of(context);
   }
 
   @override
@@ -298,7 +299,7 @@ class _HorizontalMemberPageState extends State<HorizontalMemberPage> {
               memberInfoModel.name ?? '',
               style: TextStyle(
                 fontSize: 16,
-                fontWeight: FontWeight.bold,
+                fontWeight: theme.bold,
                 color:
                     (memberInfoModel.vip?.status ?? -1) > 0 &&
                         memberInfoModel.vip?.type == 2

@@ -1223,13 +1223,15 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
 
   StreamSubscription<bool>? _danmakuListener;
 
-  static const _kOffsetThreshold = 25.0;
   bool _isPositionAllowed(Offset offset) {
+    final isFullScreen = plPlayerController.isFullScreen.rawValue;
     final size = this.size;
-    if (offset.dx < _kOffsetThreshold ||
-        offset.dy < _kOffsetThreshold ||
-        offset.dx > size.width - _kOffsetThreshold ||
-        offset.dy > size.height - _kOffsetThreshold) {
+    final threshold = isFullScreen ? 25.0 : 14.0;
+    if (offset.dx < threshold || offset.dx > size.width - threshold) {
+      return false;
+    }
+    if (isFullScreen &&
+        (offset.dy < threshold || offset.dy > size.height - threshold)) {
       return false;
     }
     return true;

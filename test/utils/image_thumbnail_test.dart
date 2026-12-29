@@ -28,7 +28,7 @@ void main() {
     await tempDir.delete(recursive: true);
   });
 
-  testWidgets('image thumbnail test', (tester) async {
+  test('image thumbnail test', () {
     const quality = 50;
     GlobalData().imgQuality = 10;
     expect(

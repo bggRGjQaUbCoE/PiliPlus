@@ -27,8 +27,6 @@ void main() {
     GStorage.setting = await Hive.openBox('setting');
     await GStorage.setting.put(SettingBoxKey.buvid, 'test-buvid');
     Accounts.account = await Hive.openBox<LoginAccount>('account');
-    GStorage.setting = await Hive.openBox('setting');
-    GStorage.localCache = await Hive.openBox('localCache');
   });
 
   setUp(() => Accounts.account.clear());

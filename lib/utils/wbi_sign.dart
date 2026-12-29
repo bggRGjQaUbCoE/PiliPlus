@@ -107,12 +107,9 @@ abstract final class WbiSign {
       final String? mixinKey = _localCache.get(LocalCacheKey.mixinKey);
       if (mixinKey != null && mixinKey.isNotEmpty) return mixinKey;
     }
-    // Do not cache failures: clear _future on an empty result so the
-    // next call retries instead of signing with an empty key all day.
-    return _future ??= _getWbiKeys().then((key) {
-      if (key.isEmpty) _future = null;
-      return key;
-    });
+    // Only share an in-flight fetch. A completed future would bypass
+    // the date check on the next day if the app stayed open.
+    return _future ??= _getWbiKeys().whenComplete(() => _future = null);
   }
 
   static Future<Map<String, Object>> makSign(

@@ -54,6 +54,8 @@ abstract final class ThemeUtils {
   }) {
     final fontWeight = Pref.appFontWeight;
     final customFont = FontUtils.fontFamily;
+    // TODO: remove in next flutter stable
+    // https://github.com/flutter/flutter/issues/196630
     // On iOS, leaving fontFamily null resolves Material 3's 'CupertinoSystemText',
     // which CoreText does not recognize and falls back through Helvetica per CJK
     // character (~138x slower TextPainter.layout() on iOS 27.2.1, causing 80-220ms

@@ -585,7 +585,8 @@ class _LoginPageState extends State<LoginPage> {
           Expanded(
             child: NotificationListener<ScrollStartNotification>(
               onNotification: (notification) {
-                if (notification.metrics.axis == Axis.horizontal) {
+                if (notification.depth == 0 &&
+                    notification.metrics.axis == Axis.horizontal) {
                   FocusScope.of(context).unfocus();
                 }
                 return false;

@@ -209,7 +209,9 @@ void main() async {
             : .hidden
         ..isWindowControlButtonsVisible = true
         ..bounds = calcWindowBounds()
-        ..minimumSize = DeviceUtils.desktopMinSize
+        ..minimumSize = kDebugMode
+            ? const .new(width: 0, height: 0)
+            : DeviceUtils.desktopMinSize
         ..isVisibleInTaskbar = true
         ..title = Constants.appName;
       if (useContentUnderTitleBar) window.setContentUnderTitleBar(true);

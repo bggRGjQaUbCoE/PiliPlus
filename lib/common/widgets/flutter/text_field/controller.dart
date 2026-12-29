@@ -709,12 +709,8 @@ class RichTextEditingController extends TextEditingController {
       !value.composing.isValid || !withComposing || value.isComposingRangeValid,
     );
 
-    final bool composingRegionOutOfRange =
-        !value.isComposingRangeValid || !withComposing;
-
-    // if (composingRegionOutOfRange) {
-    //   return TextSpan(style: style, text: text);
-    // }
+    final composing = value.composing;
+    final hasComposing = value.isComposingRangeValid && !composing.isCollapsed;
 
     // bool isValid = true;
     // int cursor = 0;
@@ -734,20 +730,39 @@ class RichTextEditingController extends TextEditingController {
       style: style,
       children: items.map((e) {
         switch (e.type) {
-          case RichTextType.text:
-            return TextSpan(text: e.text);
-          case RichTextType.composing:
+          case RichTextType.text || RichTextType.composing:
+            if (!hasComposing || !withComposing) {
+              if (!hasComposing && e.isComposing) {
+                e.type = RichTextType.text;
+              }
+              return TextSpan(text: e.text);
+            }
+
+            // The IME can move its range without changing the text or
+            // splitting the stored item at the new composing boundary.
+            final start = max(0, composing.start - e.range.start);
+            final end = min(e.text.length, composing.end - e.range.start);
+            if (start >= end) {
+              return TextSpan(text: e.text);
+            }
+
             composingStyle ??=
                 style?.merge(
                   const TextStyle(decoration: TextDecoration.underline),
                 ) ??
                 const TextStyle(decoration: TextDecoration.underline);
-            if (composingRegionOutOfRange) {
-              e.type = RichTextType.text;
+            if (start == 0 && end == e.text.length) {
+              return TextSpan(text: e.text, style: composingStyle);
             }
             return TextSpan(
-              text: e.text,
-              style: composingRegionOutOfRange ? null : composingStyle,
+              children: [
+                if (start > 0) TextSpan(text: e.text.substring(0, start)),
+                TextSpan(
+                  text: e.text.substring(start, end),
+                  style: composingStyle,
+                ),
+                if (end < e.text.length) TextSpan(text: e.text.substring(end)),
+              ],
             );
           case RichTextType.at || RichTextType.common || RichTextType.latex:
             richStyle ??= (style ?? const TextStyle()).copyWith(

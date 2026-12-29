@@ -14,7 +14,7 @@ import 'package:get/get.dart';
 
 class DynamicsTabController
     extends CommonListController<DynamicsDataModel, DynamicItemModel>
-    with AccountMixin, RefreshImplMixin {
+    with AccountMixin, RefreshImplMixin, CommonReloadMixin {
   DynamicsTabController({required this.dynamicsType});
   final DynamicsTabType dynamicsType;
 

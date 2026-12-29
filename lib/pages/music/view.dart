@@ -9,6 +9,7 @@ import 'package:PiliPlus/common/widgets/image_viewer/hero.dart';
 import 'package:PiliPlus/common/widgets/marquee.dart';
 import 'package:PiliPlus/common/widgets/scaffold/mini_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/common/widgets/scroll_physics.dart';
 import 'package:PiliPlus/common/widgets/selection_text.dart';
 import 'package:PiliPlus/common/widgets/sliver/sliver_to_box_adapter.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
@@ -109,7 +110,7 @@ class _MusicDetailPageState extends CommonDynPageState<MusicDetailPage> {
             onRefresh: controller.onRefresh,
             child: DynLayout(
               left: CustomScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
+                physics: ReloadScrollPhysics(controller: controller),
                 slivers: [
                   SliverToBoxWithOffsetAdapter(
                     offset: 45,
@@ -137,7 +138,7 @@ class _MusicDetailPageState extends CommonDynPageState<MusicDetailPage> {
               body: refreshIndicator(
                 onRefresh: controller.onRefresh,
                 child: CustomScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
+                  physics: ReloadScrollPhysics(controller: controller),
                   slivers: [
                     buildReplyHeader(),
                     Obx(

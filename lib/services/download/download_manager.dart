@@ -39,7 +39,7 @@ class DownloadManager {
       received = 0;
     }
 
-    final sink = file.openWrite(
+    var sink = file.openWrite(
       mode: received == 0 ? FileMode.writeOnly : FileMode.writeOnlyAppend,
     );
 
@@ -74,6 +74,26 @@ class DownloadManager {
       return;
     }
     final data = response.data!;
+    if (response.statusCode == 416) {
+      final total = int.tryParse(
+        response.headers.value('content-range')?.split('/').last ?? '',
+      );
+      if (total == received) {
+        await sink.close();
+        _status = DownloadStatus.completed;
+        onDone();
+      } else {
+        await onError(StateError('range not satisfiable'), delete: true);
+      }
+      return;
+    }
+    if (received > 0 && response.statusCode == 200) {
+      // Server ignored the Range header and sent the whole file;
+      // appending it would corrupt the download. Restart from scratch.
+      await sink.close();
+      sink = file.openWrite(mode: FileMode.writeOnly);
+      received = 0;
+    }
     final contentLength = data.contentLength + received;
 
     if (received == 0) {

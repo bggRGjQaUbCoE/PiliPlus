@@ -282,9 +282,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     isFullScreen.value = false;
     if (showWindowTitleBar) window.titleBarStyle = .normal;
     window
+      ..aspectRatio = 0
       ..minimumSize = DeviceUtils.desktopMinSize
-      ..bounds = _lastWindowBounds
-      ..aspectRatio = 0;
+      ..bounds = _lastWindowBounds;
     setAlwaysOnTop(false, window: window);
   }
 

@@ -495,18 +495,15 @@ Widget? addWidget(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: Row(
+              spacing: 10,
               children: [
-                if (content.cover?.isNotEmpty == true) ...[
+                if (content.cover case final cover? when cover.isNotEmpty)
                   NetworkImgLayer(
                     width: 45,
                     height: 45,
-                    src: content.cover,
-                    borderRadius: const BorderRadius.all(
-                      Radius.circular(6),
-                    ),
+                    src: cover,
+                    borderRadius: const .all(.circular(6)),
                   ),
-                  const SizedBox(width: 10),
-                ],
                 Expanded(
                   child: Column(
                     spacing: 2,

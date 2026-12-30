@@ -54,25 +54,21 @@ class _ContributionRankPanelState extends State<ContributionRankPanel>
   Widget build(BuildContext context) {
     return Column(
       children: [
-        SizedBox(
-          height: 45,
-          child: TabBar(
-            controller: _tabController,
-            tabs: LiveContributionRankType.values
-                .map((e) => Tab(text: e.title))
-                .toList(),
-            dividerColor: Theme.of(
-              context,
-            ).colorScheme.outline.withValues(alpha: 0.3),
-            onTap: (index) {
-              if (!_tabController.indexIsChanging) {
-                Get.find<ContributionRankController>(
-                  tag:
-                      '${widget.roomId}${LiveContributionRankType.values[index].name}',
-                ).scrollController.animToTop();
-              }
-            },
-          ),
+        TabBar(
+          controller: _tabController,
+          tabs: LiveContributionRankType.values
+              .map((e) => Tab(height: 43, text: e.title))
+              .toList(),
+          dividerColor: Theme.of(context).colorScheme.outline
+              .withValues(alpha: 0.3),
+          onTap: (index) {
+            if (!_tabController.indexIsChanging) {
+              Get.find<ContributionRankController>(
+                tag:
+                    '${widget.roomId}${LiveContributionRankType.values[index].name}',
+              ).scrollController.animToTop();
+            }
+          },
         ),
         Expanded(
           child: tabBarView(

@@ -140,6 +140,7 @@ class MemberController extends CommonDataController<SpaceData, SpaceData?>
         tabs = tab2!
             .map(
               (item) => Tab(
+                height: 43,
                 child: Text(
                   item.title ?? '',
                   softWrap: false,

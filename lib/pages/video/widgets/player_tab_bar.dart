@@ -58,7 +58,7 @@ class PlayerTabBarLayout
   final int tabsLength;
   final Color dividerColor;
 
-  final Widget tabbar;
+  final Widget? tabbar;
   final Widget sendBtn;
   final Widget dmBtn;
 
@@ -93,7 +93,7 @@ class PlayerTabBarLayout
 
 class _RenderPlayerTabBarLayout extends RenderBox
     with SlottedContainerRenderObjectMixin<_VideoCoverType, RenderBox> {
-  RenderBox get tabbar => childForSlot(.tabbar)!;
+  RenderBox? get tabbar => childForSlot(.tabbar);
   RenderBox get sendBtn => childForSlot(.sendBtn)!;
   RenderBox get dmBtn => childForSlot(.dmBtn)!;
 
@@ -134,11 +134,13 @@ class _RenderPlayerTabBarLayout extends RenderBox
     setOffset(sendBtn, Offset(dx, _kSendBtnDy));
 
     final tabbar = this.tabbar;
-    final tabbarWidth = math.max(0.0, math.min(dx, 96.0 * _tabsLength));
-    tabbar.layout(
-      BoxConstraints.tightFor(width: tabbarWidth, height: _kTabBarHeight),
-    );
-    setOffset(tabbar, .zero);
+    if (tabbar != null) {
+      final tabbarWidth = math.max(0.0, math.min(dx, 96.0 * _tabsLength));
+      tabbar.layout(
+        BoxConstraints.tightFor(width: tabbarWidth, height: _kTabBarHeight),
+      );
+      setOffset(tabbar, .zero);
+    }
 
     size = constraints.constrainDimensions(maxWidth, _kTabBarHeight);
   }

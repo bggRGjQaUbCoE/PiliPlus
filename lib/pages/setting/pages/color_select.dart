@@ -360,12 +360,11 @@ class _Preview extends StatelessWidget {
         DefaultTabController(
           initialIndex: 1,
           length: HomeTabType.values.length,
-          child: SizedBox(
-            height: 42,
-            child: TabBar(
-              dividerHeight: 0,
-              tabs: HomeTabType.values.map((e) => Tab(text: e.label)).toList(),
-            ),
+          child: TabBar(
+            dividerHeight: 0,
+            tabs: HomeTabType.values
+                .map((e) => Tab(height: 40, text: e.label))
+                .toList(),
           ),
         ),
         const Padding(

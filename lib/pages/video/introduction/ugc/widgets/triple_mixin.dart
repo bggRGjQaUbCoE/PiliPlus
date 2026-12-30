@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:PiliPlus/pages/video/pay_coins/view.dart';
+import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:PiliPlus/utils/global_data.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:flutter/services.dart';
@@ -92,7 +93,7 @@ mixin TripleMixin on GetxController, TickerProvider {
 
   void onStartTriple() {
     _timer ??= Timer(_duration, () {
-      HapticFeedback.lightImpact();
+      feedBack();
       if (hasTriple) {
         SmartDialog.showToast('已完成三连');
       } else {

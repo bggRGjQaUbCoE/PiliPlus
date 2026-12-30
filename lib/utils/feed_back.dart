@@ -7,3 +7,10 @@ void feedBack() {
     HapticFeedback.lightImpact();
   }
 }
+
+/// Run [feedback] only when in-app haptic feedback is enabled.
+void hapticFeedback(Future<void> Function() feedback) {
+  if (enableFeedback) {
+    feedback();
+  }
+}

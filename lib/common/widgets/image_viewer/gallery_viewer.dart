@@ -35,6 +35,7 @@ import 'package:PiliPlus/plugin/pl_player/widgets/simple_video_texture.dart';
 import 'package:PiliPlus/utils/device_utils.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
+import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:PiliPlus/utils/max_screen_size.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
@@ -498,7 +499,7 @@ class _GalleryViewerState extends State<GalleryViewer>
   void _onLongPress() {
     final item = widget.sources[_currIndex.value];
     if (item.sourceType == .fileImage) return;
-    HapticFeedback.mediumImpact();
+    hapticFeedback(HapticFeedback.mediumImpact);
     showDialog(
       context: context,
       builder: (context) => SimpleDialog(

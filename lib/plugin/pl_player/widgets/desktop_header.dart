@@ -18,7 +18,7 @@
 // ignore_for_file: library_private_types_in_public_api
 
 import 'package:flutter/gestures.dart'
-    show PanGestureRecognizer, HitTestTarget, HitTestEntry;
+    show PanGestureRecognizer, HitTestTarget, HitTestEntry, PointerDeviceKind;
 import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/widgets.dart';
 
@@ -26,14 +26,19 @@ class DesktopHeader extends SingleChildRenderObjectWidget {
   const DesktopHeader({
     super.key,
     required this.onPanStart,
+    this.headerHeight = .infinity,
     required Widget super.child,
   });
 
+  final double headerHeight;
   final VoidCallback? onPanStart;
 
   @override
   RenderObject createRenderObject(BuildContext context) {
-    return _RenderDesktopHeader(onPanStart: onPanStart);
+    return _RenderDesktopHeader(
+      headerHeight: headerHeight,
+      onPanStart: onPanStart,
+    );
   }
 
   @override
@@ -47,8 +52,15 @@ class DesktopHeader extends SingleChildRenderObjectWidget {
 
 class _RenderDesktopHeader extends RenderProxyBox {
   _RenderDesktopHeader({
+    required this._headerHeight,
     this._onPanStart,
-  });
+  }) {
+    if (_hitTestSelf = _onPanStart != null) {
+      _initGestureRecognizer();
+    }
+  }
+
+  final double _headerHeight;
 
   bool _hitTestSelf = false;
   VoidCallback? _onPanStart;
@@ -66,10 +78,10 @@ class _RenderDesktopHeader extends RenderProxyBox {
     _onPanStart?.call();
   }
 
-  PanGestureRecognizer? _panGestureRecognizer;
+  _PanGestureRecognizer? _panGestureRecognizer;
 
   void _initGestureRecognizer() {
-    _panGestureRecognizer ??= PanGestureRecognizer()
+    _panGestureRecognizer ??= _PanGestureRecognizer(headerHeight: _headerHeight)
       ..onStart = _handleOnPanStart;
   }
 
@@ -88,12 +100,35 @@ class _RenderDesktopHeader extends RenderProxyBox {
   }
 
   @override
-  bool hitTestSelf(Offset position) => _hitTestSelf;
+  bool hitTestSelf(Offset position) =>
+      _hitTestSelf && position.dy < _headerHeight;
 
   @override
   void dispose() {
     _onPanStart = null;
     _disposeGestureRecognizer();
     super.dispose();
+  }
+}
+
+class _PanGestureRecognizer extends PanGestureRecognizer {
+  _PanGestureRecognizer({
+    required this._headerHeight,
+  });
+
+  final double _headerHeight;
+
+  @override
+  bool isPointerAllowed(PointerEvent event) {
+    return event.localPosition.dy < _headerHeight &&
+        super.isPointerAllowed(event as PointerDownEvent);
+  }
+
+  @override
+  bool hasSufficientGlobalDistanceToAccept(
+    PointerDeviceKind pointerDeviceKind,
+    double? deviceTouchSlop,
+  ) {
+    return true;
   }
 }

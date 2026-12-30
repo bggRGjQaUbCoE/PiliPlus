@@ -126,7 +126,7 @@ class ActionPanel extends StatelessWidget {
                   child: Text(
                     like.count != null ? NumUtils.numFormat(like.count) : '点赞',
                     key: ValueKey<int?>(like.count),
-                    style: TextStyle(color: like.status! ? primary : outline),
+                    style: TextStyle(color: color),
                   ),
                 ),
               );

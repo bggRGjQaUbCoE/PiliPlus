@@ -1155,7 +1155,8 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
 
   void _onTapUp(TapUpDetails details) {
     switch (details.kind) {
-      case ui.PointerDeviceKind.mouse when PlatformUtils.isDesktop:
+      case ui.PointerDeviceKind.mouse
+          when PlatformUtils.isDesktop && !Platform.isMacOS:
         plPlayerController.onDoubleTapCenter();
       default:
         if (_suspendedDm == null) {
@@ -1192,6 +1193,12 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
   }
 
   void _onDoubleTapDown(TapDownDetails details) {
+    if (Platform.isMacOS) {
+      if (!plPlayerController.controlsLock.value) {
+        plPlayerController.onDoubleTapCenter();
+      }
+      return;
+    }
     switch (details.kind) {
       case ui.PointerDeviceKind.mouse when PlatformUtils.isDesktop:
         plPlayerController.triggerFullScreen(status: !isFullScreen);
@@ -1253,7 +1260,14 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     }
 
     final controlsUnlock = !plPlayerController.controlsLock.value;
-    if (PlatformUtils.isMobile) {
+    if (Platform.isMacOS) {
+      _tapGestureRecognizer.addPointer(event);
+      if (controlsUnlock) {
+        _doubleTapGestureRecognizer.addPointer(event);
+        if (!plPlayerController.isLive) longPressRecognizer.addPointer(event);
+        _scaleGestureRecognizer.addPointer(event);
+      }
+    } else if (PlatformUtils.isMobile) {
       _tapGestureRecognizer.addPointer(event);
       if (controlsUnlock) {
         if (!plPlayerController.isLive) {
@@ -2008,10 +2022,12 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
           cursor: !plPlayerController.showControls.value && isFullScreen
               ? SystemMouseCursors.none
               : MouseCursor.defer,
-          onEnter: (_) => plPlayerController.controls = true,
+          onEnter: Platform.isMacOS ? null : (_) => plPlayerController.controls = true,
           onHover: (_) => plPlayerController.controls = true,
-          onExit: (_) => plPlayerController.controls =
-              widget.videoDetailController?.showSteinEdgeInfo.value ?? false,
+          onExit: Platform.isMacOS
+              ? null
+              : (_) => plPlayerController.controls =
+                    widget.videoDetailController?.showSteinEdgeInfo.value ?? false,
           child: child,
         ),
       );

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:PiliPlus/pages/video/pay_coins/view.dart';
 import 'package:PiliPlus/utils/global_data.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/services.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
@@ -35,7 +36,7 @@ mixin TripleMixin on GetxController, TickerProvider {
   void onPayCoin(int coin, bool coinWithLike);
 
   void actionCoinVideo() {
-    if (!isLogin) {
+    if (kReleaseMode && !isLogin) {
       SmartDialog.showToast('账号未登录');
       return;
     }

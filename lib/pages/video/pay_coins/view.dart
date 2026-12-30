@@ -219,6 +219,17 @@ class _PayCoinsPageState extends State<PayCoinsPage>
             clipBehavior: .none,
             alignment: .center,
             children: [
+              Positioned(
+                top: -140,
+                width: 425,
+                child: Obx(() {
+                  final index = _thunderIndex.value;
+                  return SimpleVisibility(
+                    visible: index != -1 && index != 3,
+                    child: Image.asset(_thunderImages[index.clamp(0, 2)]),
+                  );
+                }),
+              ),
               Padding(
                 padding: const .symmetric(horizontal: 28),
                 child: SizedBox(
@@ -304,12 +315,7 @@ class _PayCoinsPageState extends State<PayCoinsPage>
             ],
           )
         else
-          Center(
-            child: SizedBox(
-              height: 100,
-              child: _buildCoinWidget(0, 1),
-            ),
-          ),
+          Center(child: SizedBox(height: 100, child: _buildCoinWidget(0, 1))),
         const SizedBox(height: 25),
         if (_hasCopyright)
           GestureDetector(
@@ -392,22 +398,6 @@ class _PayCoinsPageState extends State<PayCoinsPage>
         const ViewSafeArea.bottom(),
       ],
     );
-    if (_hasCopyright) {
-      child = Stack(
-        clipBehavior: .none,
-        alignment: .bottomCenter,
-        children: [
-          Obx(() {
-            final index = _thunderIndex.value;
-            return SimpleVisibility(
-              visible: index != -1 && index != 3,
-              child: Image.asset(_thunderImages[index.clamp(0, 2)]),
-            );
-          }),
-          child,
-        ],
-      );
-    }
     return _PayCoinsLayout(child: child);
   }
 

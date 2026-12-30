@@ -369,8 +369,6 @@ class VideoPlayerServiceHandler extends BaseAudioHandler with SeekHandler {
   }
 
   void onVideoDetailDispose(String herotag) {
-    if (!enableBackgroundPlay) return;
-
     if (_item.isNotEmpty) {
       _item.removeWhere((item) => item.id.endsWith(herotag));
     }
@@ -379,16 +377,20 @@ class VideoPlayerServiceHandler extends BaseAudioHandler with SeekHandler {
       playbackState.add(
         playbackState.value.copyWith(processingState: .ready, playing: false),
       );
+    } else {
+      // No page owns the media session anymore. Clear it even if the
+      // shared player itself is not disposed yet (stacked pages) or
+      // background play was toggled off after the notification appeared,
+      // otherwise the system media controls keep showing the last video.
+      clear();
     }
   }
 
   void clearIfNeeded() {
-    if (!enableBackgroundPlay) return;
     if (_item.isEmpty) clear();
   }
 
   void clear() {
-    if (!enableBackgroundPlay) return;
     mediaItem.add(null);
     _item.clear();
     _lastPos = null;

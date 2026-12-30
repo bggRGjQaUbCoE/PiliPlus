@@ -2023,7 +2023,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
               ? SystemMouseCursors.none
               : MouseCursor.defer,
           onEnter: Platform.isMacOS ? null : (_) => plPlayerController.controls = true,
-          onHover: (_) => plPlayerController.controls = true,
+          onHover: Platform.isMacOS && isFullScreen
+              ? null
+              : (_) => plPlayerController.controls = true,
           onExit: Platform.isMacOS
               ? null
               : (_) => plPlayerController.controls =

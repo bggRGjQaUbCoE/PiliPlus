@@ -1444,7 +1444,7 @@ packages:
     description:
       path: "."
       ref: main
-      resolved-ref: "8533bfc8f8a910be7c9cc98ee387bd207b088815"
+      resolved-ref: cf404c559958263020c50bf0483149d95dea75d4
       url: "https://github.com/bggRGjQaUbCoE/piliplus_share.git"
     source: git
     version: "1.0.0+1"

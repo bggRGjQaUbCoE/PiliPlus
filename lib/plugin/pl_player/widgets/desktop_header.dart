@@ -18,7 +18,7 @@
 // ignore_for_file: library_private_types_in_public_api
 
 import 'package:flutter/gestures.dart'
-    show PanGestureRecognizer, HitTestTarget, HitTestEntry, PointerDeviceKind;
+    show PanGestureRecognizer, HitTestTarget, HitTestEntry;
 import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/widgets.dart';
 
@@ -122,13 +122,5 @@ class _PanGestureRecognizer extends PanGestureRecognizer {
   bool isPointerAllowed(PointerEvent event) {
     return event.localPosition.dy < _headerHeight &&
         super.isPointerAllowed(event as PointerDownEvent);
-  }
-
-  @override
-  bool hasSufficientGlobalDistanceToAccept(
-    PointerDeviceKind pointerDeviceKind,
-    double? deviceTouchSlop,
-  ) {
-    return true;
   }
 }

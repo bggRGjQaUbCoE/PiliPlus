@@ -15,6 +15,7 @@ import 'package:PiliPlus/common/widgets/simple_colored_box.dart';
 import 'package:PiliPlus/models/common/live/live_contribution_rank_type.dart';
 import 'package:PiliPlus/models_new/live/live_room_info_h5/data.dart';
 import 'package:PiliPlus/models_new/live/live_superchat/item.dart';
+import 'package:PiliPlus/pages/common/publish/publish_route.dart';
 import 'package:PiliPlus/pages/danmaku/danmaku_model.dart';
 import 'package:PiliPlus/pages/fans_medal/controller.dart';
 import 'package:PiliPlus/pages/fans_medal/medal_setting_mixin.dart';
@@ -32,6 +33,7 @@ import 'package:PiliPlus/pages/live_room/widgets/like_button.dart';
 import 'package:PiliPlus/pages/live_room/widgets/live_player_layout.dart';
 import 'package:PiliPlus/pages/live_room/widgets/live_room_layout.dart';
 import 'package:PiliPlus/pages/video/widgets/player_focus.dart';
+import 'package:PiliPlus/pages/webview/view.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_status.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/danmaku_options.dart';
@@ -580,6 +582,34 @@ class _LiveRoomPageState extends State<LiveRoomPage>
   }
 
   List<PopupMenuItem> get _menuItems => [
+    if (kDebugMode || liveController.isMainLogin)
+      PopupMenuItem(
+        onTap: () => Get.key.currentState!.push(
+          PublishRoute(
+            transitionDuration: const Duration(milliseconds: 120),
+            transitionBuilder: (_, animation, _, child) =>
+                FadeTransition(opacity: animation, child: child),
+            pageBuilder: (_, _, _) => SafeArea(
+              child: Align(
+                heightFactor: 1.0,
+                alignment: .bottomCenter,
+                child: ConstrainedBox(
+                  constraints: const .new(maxWidth: 600),
+                  child: WebviewPage(url: liveController.fansPanelUrl),
+                ),
+              ),
+            ),
+          ),
+        ),
+        child: const Row(
+          spacing: 10,
+          mainAxisSize: .min,
+          children: [
+            Icon(Icons.favorite_border, size: 19),
+            Text('粉丝团'),
+          ],
+        ),
+      ),
     PopupMenuItem(
       height: 40,
       onTap: () => Utils.copyText(liveController.liveUrl),

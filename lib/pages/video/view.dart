@@ -324,7 +324,10 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       ..addStatusLister(playerListener)
       ..addPositionListener(positionListener);
     if (plPlayerController.preInitPlayer &&
-        plPlayerController.videoPlayerController != null) {
+        plPlayerController.videoPlayerController != null &&
+        plPlayerController.cid == videoDetailController.cid.value &&
+        plPlayerController.isFileSource ==
+            videoDetailController.isFileSource) {
       if (plPlayerController.autoEnterFullScreen) {
         plPlayerController.triggerFullScreen();
       }
@@ -449,13 +452,22 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     plPlayerController
       ?..addStatusLister(playerListener)
       ..addPositionListener(positionListener);
+    // The player is shared between pages. If another page (e.g. a cached
+    // video) replaced the source while this page was covered, reload this
+    // page's source even when autoplay/pre-init would otherwise skip it.
+    final player = videoDetailController.plPlayerController;
+    final sourceReplaced =
+        player.videoPlayerController != null &&
+        (player.cid != videoDetailController.cid.value ||
+            player.isFileSource != videoDetailController.isFileSource);
     if (videoDetailController.autoPlay) {
       videoDetailController.playerInit(
         autoplay: videoDetailController.playerStatus?.isPlaying ?? false,
       );
-    } else if (videoDetailController.plPlayerController.preInitPlayer &&
+    } else if ((player.preInitPlayer || sourceReplaced) &&
         !videoDetailController.isQuerying &&
-        videoDetailController.videoUrl != null) {
+        (videoDetailController.isFileSource ||
+            videoDetailController.videoUrl != null)) {
       videoDetailController.playerInit();
     }
   }

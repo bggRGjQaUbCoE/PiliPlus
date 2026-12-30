@@ -125,6 +125,7 @@ class RenderLoadingIndicator extends RenderBox {
     super.describeSemanticsConfiguration(config);
     config
       ..role = .progressBar
+      ..textDirection = .ltr
       ..minValue = '0'
       ..maxValue = '100'
       ..value = (_progress * 100).round().toString();

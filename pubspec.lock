@@ -841,10 +841,10 @@ packages:
     dependency: "direct main"
     description:
       name: hive_ce
-      sha256: "1f4e8befe0ce6437564ca744225e9f6367b1105e5c4adf6e419d92b27eb9ecf5"
+      sha256: "82f4a67c4c0224fe2180725d6bdd7d5c938ee7ceffa762161e3b7d324cd59bb1"
       url: "https://pub.dev"
     source: hosted
-    version: "2.27.0"
+    version: "2.28.1"
   hooks:
     dependency: transitive
     description:
@@ -1009,10 +1009,10 @@ packages:
     dependency: transitive
     description:
       name: isolate_channel
-      sha256: b4789e9dc22ac2bced23d03329ea990a4a3856479e8be6c550d9b6be36ee0870
+      sha256: cf46d0932f1f6a3a04f25f7e740441f4200996a40137d939c8fc6051a49558fe
       url: "https://pub.dev"
     source: hosted
-    version: "0.6.4"
+    version: "0.6.5"
   jni:
     dependency: "direct main"
     description:
@@ -1810,10 +1810,10 @@ packages:
     dependency: transitive
     description:
       name: url_launcher_android
-      sha256: b8073b1e5173d63afe1a18985a75896d72f759d3bc1817eb1ae8d26e8527cceb
+      sha256: "354293f20fde990bcab1781d316f25d9b288abe9d0f05eefc544cda9e9a383cc"
       url: "https://pub.dev"
     source: hosted
-    version: "6.3.35"
+    version: "6.3.36"
   url_launcher_ios:
     dependency: transitive
     description:
@@ -1971,18 +1971,18 @@ packages:
     dependency: "direct main"
     description:
       name: webview_all_linux
-      sha256: "558f02bf630fd41a5956003a876b0640ffca7133aeaec1d8e8af91a3559432c3"
+      sha256: f1d7056daff5d925dd1d19ba3b908b34f2cfcdd5ea2092a27a2311a17800fca3
       url: "https://pub.dev"
     source: hosted
-    version: "1.5.6"
+    version: "1.5.7"
   webview_platform_interface:
     dependency: "direct main"
     description:
       name: webview_platform_interface
-      sha256: "5955a6ca8e5e038c24dd3dd9a5cf655a5d0d7d0435dea8f27fd7b70ffd1ad9c2"
+      sha256: e1961ad5aaf2240966270dc0ab583051261744a9ec209a1ae4f607d7eaeb4526
       url: "https://pub.dev"
     source: hosted
-    version: "1.5.6"
+    version: "1.5.7"
   win32:
     dependency: "direct main"
     description:

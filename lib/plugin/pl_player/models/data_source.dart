@@ -16,7 +16,12 @@ class NetworkSource extends DataSource {
   NetworkSource({
     required super.videoSource,
     required super.audioSource,
+    this.videoMirrors = const [],
+    this.audioMirrors = const [],
   });
+
+  final Iterable<String> videoMirrors;
+  final Iterable<String> audioMirrors;
 }
 
 class FileSource extends DataSource {

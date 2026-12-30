@@ -138,6 +138,7 @@ class VideoDetailController extends GetxController
   late VideoItem firstVideo;
   String? videoUrl;
   String? audioUrl;
+  Iterable<String> _audioMirrors = const [];
   Duration? defaultST;
   Duration? playedTime;
   String playedTimePos(bool hasParams) {
@@ -691,7 +692,8 @@ class VideoDetailController extends GetxController
         (i) => i.id == currentAudioQa!.code,
         orElse: () => data.dash!.audio!.first,
       );
-      audioUrl = VideoUtils.getCdnUrl(firstAudio.playUrls, isAudio: true);
+      _audioMirrors = firstAudio.playUrls;
+      audioUrl = VideoUtils.getCdnUrl(_audioMirrors, isAudio: true);
     }
 
     playerInit();
@@ -725,7 +727,14 @@ class VideoDetailController extends GetxController
     await plPlayerController.setDataSource(
       isFileSource
           ? FileSource.fromEntry(entry)
-          : NetworkSource(videoSource: videoUrl!, audioSource: audioUrl),
+          : NetworkSource(
+              videoSource: videoUrl!,
+              audioSource: audioUrl,
+              videoMirrors: firstVideo.playUrls,
+              audioMirrors: audioUrl?.isNotEmpty == true
+                  ? _audioMirrors
+                  : const [],
+            ),
       seekTo: seek,
       duration: data.timeLength == null
           ? null
@@ -960,7 +969,8 @@ class VideoDetailController extends GetxController
           audioList,
           plPlayerController.cacheAudioQa,
         );
-        audioUrl = VideoUtils.getCdnUrl(firstAudio.playUrls, isAudio: true);
+        _audioMirrors = firstAudio.playUrls;
+        audioUrl = VideoUtils.getCdnUrl(_audioMirrors, isAudio: true);
         currentAudioQa = AudioQuality.fromCode(firstAudio.id);
       } else {
         audioUrl = '';
@@ -1269,6 +1279,7 @@ class VideoDetailController extends GetxController
     defaultST = null;
     videoUrl = null;
     audioUrl = null;
+    _audioMirrors = const [];
 
     // danmaku
     savedDanmaku = null;

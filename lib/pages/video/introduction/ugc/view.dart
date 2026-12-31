@@ -1,4 +1,5 @@
 import 'dart:async' show StreamSubscription;
+import 'dart:math' as math;
 
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/constants.dart';
@@ -115,7 +116,16 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
 
     Widget stat = _buildInfo(videoDetail.stat, videoDetail.pubdate);
     if (introController.enableAi) {
-      stat = Stack(clipBehavior: .none, children: [stat, _aiBtn]);
+      stat = Stack(
+        clipBehavior: .none,
+        children: [
+          Padding(
+            padding: const .only(right: 30),
+            child: stat,
+          ),
+          _aiBtn,
+        ],
+      );
     }
 
     final body = GestureDetector(
@@ -462,87 +472,103 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
   }
 
   Widget actionGrid(bool isLoading, VideoStat? stat) {
-    return SizedBox(
-      height: 48,
-      child: Row(
-        crossAxisAlignment: .start,
-        children: [
-          Obx(
-            () => ActionItem(
-              animation: introController.tripleAnimation,
-              icon: const Icon(FontAwesomeIcons.thumbsUp),
-              selectIcon: const Icon(FontAwesomeIcons.solidThumbsUp),
-              selectStatus: introController.hasLike.value,
-              semanticsLabel: '点赞',
-              text: !isLoading ? NumUtils.numFormat(stat!.like) : null,
-              onStartTriple: introController.onStartTriple,
-              onCancelTriple: introController.onCancelTriple,
-            ),
-          ),
-          Obx(
-            () => ActionItem(
-              icon: const Icon(FontAwesomeIcons.thumbsDown),
-              selectIcon: const Icon(FontAwesomeIcons.solidThumbsDown),
-              onTap: () => introController.handleAction(
-                introController.actionDislikeVideo,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final minItemWidth = MediaQuery.textScalerOf(context)
+            .scale(48.0)
+            .clamp(48.0, 72.0);
+        final minWidth = minItemWidth * 7;
+        final row = SizedBox(
+          height: 48,
+          width: math.max(constraints.maxWidth, minWidth),
+          child: Row(
+            crossAxisAlignment: .start,
+            children: [
+              Obx(
+                () => ActionItem(
+                  animation: introController.tripleAnimation,
+                  icon: const Icon(FontAwesomeIcons.thumbsUp),
+                  selectIcon: const Icon(FontAwesomeIcons.solidThumbsUp),
+                  selectStatus: introController.hasLike.value,
+                  semanticsLabel: '点赞',
+                  text: !isLoading ? NumUtils.numFormat(stat!.like) : null,
+                  onStartTriple: introController.onStartTriple,
+                  onCancelTriple: introController.onCancelTriple,
+                ),
               ),
-              selectStatus: introController.hasDislike.value,
-              semanticsLabel: '点踩',
-              text: "点踩",
-            ),
-          ),
-          Obx(
-            () => ActionItem(
-              animation: introController.tripleAnimation,
-              icon: const Icon(FontAwesomeIcons.b),
-              selectIcon: const Icon(FontAwesomeIcons.b),
-              onTap: introController.actionCoinVideo,
-              selectStatus: introController.hasCoin,
-              semanticsLabel: '投币',
-              text: !isLoading ? NumUtils.numFormat(stat!.coin) : null,
-            ),
-          ),
-          Obx(
-            () => ActionItem(
-              animation: introController.tripleAnimation,
-              icon: const Icon(FontAwesomeIcons.star),
-              selectIcon: const Icon(FontAwesomeIcons.solidStar),
-              onTap: () => introController.showFavBottomSheet(context),
-              onLongPress: () => introController.showFavBottomSheet(
-                context,
-                isLongPress: true,
+              Obx(
+                () => ActionItem(
+                  icon: const Icon(FontAwesomeIcons.thumbsDown),
+                  selectIcon: const Icon(FontAwesomeIcons.solidThumbsDown),
+                  onTap: () => introController.handleAction(
+                    introController.actionDislikeVideo,
+                  ),
+                  selectStatus: introController.hasDislike.value,
+                  semanticsLabel: '点踩',
+                  text: "点踩",
+                ),
               ),
-              selectStatus: introController.hasFav.value,
-              semanticsLabel: '收藏',
-              text: !isLoading ? NumUtils.numFormat(stat!.favorite) : null,
-            ),
+              Obx(
+                () => ActionItem(
+                  animation: introController.tripleAnimation,
+                  icon: const Icon(FontAwesomeIcons.b),
+                  selectIcon: const Icon(FontAwesomeIcons.b),
+                  onTap: introController.actionCoinVideo,
+                  selectStatus: introController.hasCoin,
+                  semanticsLabel: '投币',
+                  text: !isLoading ? NumUtils.numFormat(stat!.coin) : null,
+                ),
+              ),
+              Obx(
+                () => ActionItem(
+                  animation: introController.tripleAnimation,
+                  icon: const Icon(FontAwesomeIcons.star),
+                  selectIcon: const Icon(FontAwesomeIcons.solidStar),
+                  onTap: () => introController.showFavBottomSheet(context),
+                  onLongPress: () => introController.showFavBottomSheet(
+                    context,
+                    isLongPress: true,
+                  ),
+                  selectStatus: introController.hasFav.value,
+                  semanticsLabel: '收藏',
+                  text: !isLoading ? NumUtils.numFormat(stat!.favorite) : null,
+                ),
+              ),
+              ActionItem(
+                icon: const Icon(CustomIcons.download),
+                onTap: () => videoDetailCtr.onDownload(context),
+                text: '缓存',
+                semanticsLabel: '缓存',
+              ),
+              Obx(
+                () => ActionItem(
+                  icon: const Icon(FontAwesomeIcons.clock),
+                  selectIcon: const Icon(FontAwesomeIcons.solidClock),
+                  onTap: () =>
+                      introController.handleAction(introController.viewLater),
+                  selectStatus: introController.hasLater.value,
+                  semanticsLabel: '再看',
+                  text: '再看',
+                ),
+              ),
+              ActionItem(
+                icon: const Icon(FontAwesomeIcons.shareFromSquare),
+                onTap: () => introController.actionShareVideo(context),
+                selectStatus: false,
+                semanticsLabel: '分享',
+                text: !isLoading ? NumUtils.numFormat(stat!.share!) : null,
+              ),
+            ],
           ),
-          ActionItem(
-            icon: const Icon(CustomIcons.download),
-            onTap: () => videoDetailCtr.onDownload(context),
-            text: '缓存',
-            semanticsLabel: '缓存',
-          ),
-          Obx(
-            () => ActionItem(
-              icon: const Icon(FontAwesomeIcons.clock),
-              selectIcon: const Icon(FontAwesomeIcons.solidClock),
-              onTap: () =>
-                  introController.handleAction(introController.viewLater),
-              selectStatus: introController.hasLater.value,
-              semanticsLabel: '再看',
-              text: '再看',
-            ),
-          ),
-          ActionItem(
-            icon: const Icon(FontAwesomeIcons.shareFromSquare),
-            onTap: () => introController.actionShareVideo(context),
-            selectStatus: false,
-            semanticsLabel: '分享',
-            text: !isLoading ? NumUtils.numFormat(stat!.share!) : null,
-          ),
-        ],
-      ),
+        );
+        if (constraints.maxWidth < minWidth) {
+          return SingleChildScrollView(
+            scrollDirection: .horizontal,
+            child: row,
+          );
+        }
+        return row;
+      },
     );
   }
 
@@ -885,25 +911,29 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
               vipStatus: userStat.card?.vip?.status,
               officialType: userStat.card?.official?.type,
             ),
-            Column(
-              crossAxisAlignment: .start,
-              children: [
-                Text(
-                  userStat.card?.name ?? "",
-                  maxLines: 1,
-                  overflow: .ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: isVip && userStat.card?.vip?.type == 2
-                        ? colorScheme.vipColor
-                        : null,
+            Flexible(
+              child: Column(
+                crossAxisAlignment: .start,
+                children: [
+                  Text(
+                    userStat.card?.name ?? "",
+                    maxLines: 1,
+                    overflow: .ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: isVip && userStat.card?.vip?.type == 2
+                          ? colorScheme.vipColor
+                          : null,
+                    ),
                   ),
-                ),
-                Text(
-                  '${NumUtils.numFormat(userStat.follower)}粉丝    ${'${NumUtils.numFormat(userStat.archiveCount)}视频'}',
-                  style: TextStyle(fontSize: 12, color: colorScheme.outline),
-                ),
-              ],
+                  Text(
+                    '${NumUtils.numFormat(userStat.follower)}粉丝    ${'${NumUtils.numFormat(userStat.archiveCount)}视频'}',
+                    maxLines: 1,
+                    overflow: .ellipsis,
+                    style: TextStyle(fontSize: 12, color: colorScheme.outline),
+                  ),
+                ],
+              ),
             ),
           ],
         );
@@ -912,8 +942,10 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
   );
 
   Widget _buildInfo(VideoStat? stat, int? pubdate) {
-    return Row(
+    return Wrap(
       spacing: 10,
+      runSpacing: 4,
+      crossAxisAlignment: .center,
       children: [
         StatWidget(
           type: .play,

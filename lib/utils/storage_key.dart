@@ -85,6 +85,8 @@ abstract final class SettingBoxKey {
       expandIntroPanelH = 'exapndIntroPanelH',
       horizontalSeasonPanel = 'horizontalSeasonPanel',
       horizontalMemberPage = 'horizontalMemberPage',
+      enableVideoSplitRatio = 'enableVideoSplitRatio',
+      videoSplitRatio = 'videoSplitRatio',
       replyLengthLimit = 'replyLengthLimit',
       showArgueMsg = 'showArgueMsg',
       reverseFromFirst = 'reverseFromFirst',

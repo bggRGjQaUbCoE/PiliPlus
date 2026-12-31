@@ -27,18 +27,9 @@ const _kTabBarHeight = 45.0;
 
 const _kSendBtnWidth = 56.0;
 const _kSendBtnHeight = 32.0;
-const _kSendBtnC = BoxConstraints.tightFor(
-  width: _kSendBtnWidth,
-  height: _kSendBtnHeight,
-);
 const _kSendBtnDy = (_kTabBarHeight - _kSendBtnHeight) / 2;
 
 const _kDmBtnSize = 38.0;
-const _kDmBtnC = BoxConstraints.tightFor(
-  width: _kDmBtnSize,
-  height: _kDmBtnSize,
-);
-const _kDmBtnDy = (_kTabBarHeight - _kDmBtnSize) / 2;
 
 const _kPaddingRight = 14.0;
 
@@ -125,12 +116,21 @@ class _RenderPlayerTabBarLayout extends RenderBox
     final constraints = this.constraints;
     final maxWidth = constraints.maxWidth;
 
-    final dmBtn = this.dmBtn..layout(_kDmBtnC);
-    var dx = maxWidth - _kDmBtnSize - _kPaddingRight;
-    setOffset(dmBtn, Offset(dx, _kDmBtnDy));
+    final isCompact = maxWidth < 260.0;
+    final dmBtnSize = isCompact ? 34.0 : _kDmBtnSize;
+    final paddingRight = isCompact ? 6.0 : _kPaddingRight;
+    final sendBtnWidth = isCompact ? 34.0 : _kSendBtnWidth;
 
-    final sendBtn = this.sendBtn..layout(_kSendBtnC);
-    dx -= _kSendBtnWidth;
+    final dmBtn = this.dmBtn
+      ..layout(BoxConstraints.tightFor(width: dmBtnSize, height: dmBtnSize));
+    var dx = maxWidth - dmBtnSize - paddingRight;
+    setOffset(dmBtn, Offset(dx, (_kTabBarHeight - dmBtnSize) / 2));
+
+    final sendBtn = this.sendBtn
+      ..layout(
+        BoxConstraints.tightFor(width: sendBtnWidth, height: _kSendBtnHeight),
+      );
+    dx -= sendBtnWidth;
     setOffset(sendBtn, Offset(dx, _kSendBtnDy));
 
     final tabbar = this.tabbar;

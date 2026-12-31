@@ -1,6 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:PiliPlus/common/widgets/flutter/text_field/controller.dart'
+    show RichTextEditingController;
+import 'package:PiliPlus/common/widgets/flutter/text_field/text_field.dart'
+    show RichTextField;
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/models_new/video/video_play_info/subtitle.dart';
 import 'package:PiliPlus/pages/common/common_intro_controller.dart';
@@ -94,6 +98,8 @@ void main() {
     final video = intro.videoDetailCtr;
     final editor = TextEditingController(text: '字幕 copy');
     addTearDown(editor.dispose);
+    final rich = RichTextEditingController();
+    addTearDown(rich.dispose);
     await tester.pumpWidget(
       MaterialApp(
         home: Material(
@@ -101,7 +107,12 @@ void main() {
             plPlayerController: player,
             introController: intro,
             onSendDanmaku: () {},
-            child: TextField(controller: editor),
+            child: Column(
+              children: [
+                TextField(controller: editor),
+                RichTextField(controller: rich),
+              ],
+            ),
           ),
         ),
       ),
@@ -182,6 +193,9 @@ void main() {
       await tester.pump();
       expect(copied, editor.text);
     }
+    await tester.tap(find.byType(RichTextField));
+    await tester.pump();
+    await tester.sendKeyEvent(c);
     expect(video.toggles, expected);
   });
 

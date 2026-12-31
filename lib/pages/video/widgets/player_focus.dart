@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io' show exit, Platform;
 import 'dart:math' as math;
 
+import 'package:PiliPlus/common/widgets/flutter/text_field/text_field.dart'
+    show RichTextField;
 import 'package:PiliPlus/pages/common/common_intro_controller.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
@@ -33,6 +35,12 @@ class PlayerFocus extends StatelessWidget {
   final ValueGetter<bool>? canPlay;
   final ValueGetter<bool>? onSkipSegment;
   final VoidCallback? onRefresh;
+
+  static bool get _isEditing {
+    final context = FocusManager.instance.primaryFocus?.context;
+    return context?.findAncestorStateOfType<EditableTextState>() != null ||
+        context?.findAncestorWidgetOfExactType<RichTextField>() != null;
+  }
 
   static bool _shouldHandle(LogicalKeyboardKey logicalKey) {
     return logicalKey == LogicalKeyboardKey.tab ||
@@ -285,8 +293,7 @@ class PlayerFocus extends StatelessWidget {
                 plPlayerController.processing) {
               return false;
             }
-            final focus = FocusManager.instance.primaryFocus?.context;
-            if (focus?.findAncestorStateOfType<EditableTextState>() != null) {
+            if (_isEditing) {
               return false;
             }
             final video = introController?.videoDetailCtr;

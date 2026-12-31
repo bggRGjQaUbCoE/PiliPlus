@@ -743,7 +743,7 @@ class VideoDetailController extends GetxController
       videoType: videoType,
       onInit: () {
         videoState.value = true;
-        _queueSubtitle(() => vttSubtitlesIndex.value);
+        _queueSubtitle(() => _pendingAutoSubtitle ?? vttSubtitlesIndex.value);
       },
       width: firstVideo.width,
       height: firstVideo.height,
@@ -1047,6 +1047,8 @@ class VideoDetailController extends GetxController
   }
 
   Subtitle? _lastSubtitle;
+  // The shared player may switch pages while the initial track is loading.
+  int? _pendingAutoSubtitle;
   // Serialize menu and keyboard selections within one video only.
   late var _subtitleLock = Lock();
 
@@ -1114,7 +1116,10 @@ class VideoDetailController extends GetxController
     }
     if (!isCurrent()) return;
     if (sub != null) _lastSubtitle = sub;
-    if (index >= 0) vttSubtitlesIndex.value = index;
+    if (index >= 0) {
+      _pendingAutoSubtitle = null;
+      vttSubtitlesIndex.value = index;
+    }
   }
 
   // interactive video
@@ -1232,6 +1237,7 @@ class VideoDetailController extends GetxController
             : 0,
     };
     if (isClosed || session != _subtitleLock) return;
+    _pendingAutoSubtitle = idx;
     await setSubtitle(idx);
   }
 
@@ -1304,6 +1310,7 @@ class VideoDetailController extends GetxController
     // subtitle
     _subtitleLock = Lock();
     _lastSubtitle = null;
+    _pendingAutoSubtitle = null;
     subtitles.clear();
     vttSubtitlesIndex.value = -1;
     vttSubtitles.clear();

@@ -42,7 +42,8 @@ class RcmdController extends CommonListController with RefreshImplMixin {
 
   @override
   bool handleError(String? errMsg) {
-    return enableSaveLastData;
+    return enableSaveLastData &&
+        loadingState.value.dataOrNull?.isNotEmpty == true;
   }
 
   @override

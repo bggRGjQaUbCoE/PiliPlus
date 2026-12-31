@@ -13,6 +13,8 @@ import 'package:PiliPlus/pages/video/widgets/player_focus.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:dio/dio.dart' show InterceptorsWrapper, Response;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart' show RxBool, RxList;
@@ -23,12 +25,14 @@ import 'package:media_kit/media_kit.dart' show Player, SubtitleTrack;
 class _Player extends Fake implements Player {
   final tracks = <String>[];
   Completer<void>? pending;
+  bool throwOnSet = false;
 
   @override
   Future<void> setSubtitleTrack(
     SubtitleTrack track, {
     bool synchronized = true,
   }) async {
+    if (throwOnSet) throw StateError('player failed');
     tracks.add(track.id);
     await pending?.future;
   }
@@ -93,6 +97,12 @@ void main() {
   testWidgets('only plain C toggles captions once on desktop video', (
     tester,
   ) async {
+    if (Platform.isWindows || Platform.isMacOS) {
+      debugDefaultTargetPlatformOverride = Platform.isMacOS
+          ? TargetPlatform.macOS
+          : TargetPlatform.windows;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    }
     final player = _Controller();
     final intro = _Intro();
     final video = intro.videoDetailCtr;
@@ -167,7 +177,7 @@ void main() {
     await tester.tap(find.byType(TextField));
     await tester.pump();
     await tester.sendKeyEvent(c);
-    if (Platform.isWindows) {
+    if (Platform.isWindows || Platform.isMacOS) {
       String? copied;
       final messenger = tester.binding.defaultBinaryMessenger;
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -187,9 +197,12 @@ void main() {
         extentOffset: editor.text.length,
       );
       await tester.pump();
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      final copyModifier = Platform.isMacOS
+          ? LogicalKeyboardKey.metaLeft
+          : LogicalKeyboardKey.controlLeft;
+      await tester.sendKeyDownEvent(copyModifier);
       await tester.sendKeyEvent(c);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyUpEvent(copyModifier);
       await tester.pump();
       expect(copied, editor.text);
     }
@@ -290,22 +303,371 @@ void main() {
         final first = video.toggleSubtitle();
         await started.future;
         final second = video.toggleSubtitle();
+        await second;
+        expect(player.tracks, [SubtitleTrack.no().id]);
+        expect(video.vttSubtitlesIndex.value, 0);
         if (reset) video.onReset();
         release.complete();
-        await Future.wait([first, second]);
+        await first;
         expect(requests, 1);
         expect(video.vttSubtitlesIndex.value, reset ? -1 : 0);
+        expect(player.tracks, [SubtitleTrack.no().id]);
         if (reset) {
-          expect(player.tracks, isEmpty);
           expect(video.vttSubtitles, isEmpty);
-        } else {
-          expect(player.tracks, [
-            startsWith('memory://WEBVTT'),
-            SubtitleTrack.no().id,
-          ]);
         }
       });
     }
+
+    test('reset during slow download discards late response', () async {
+      final started = Completer<void>();
+      final release = Completer<void>();
+      final interceptor = InterceptorsWrapper(
+        onRequest: (options, handler) async {
+          if (!started.isCompleted) started.complete();
+          await release.future;
+          handler.resolve(
+            Response(
+              requestOptions: options,
+              statusCode: 200,
+              data: {
+                'body': [
+                  {'from': 0, 'to': 1, 'content': 'stale'},
+                ],
+              },
+            ),
+          );
+        },
+      );
+      Request.dio.interceptors.insert(0, interceptor);
+      addTearDown(() => Request.dio.interceptors.remove(interceptor));
+      video.vttSubtitles.clear();
+      video.subtitles.first.subtitleUrl = 'https://example.invalid/track';
+      final first = video.toggleSubtitle();
+      await started.future;
+      video.onReset();
+      release.complete();
+      await first;
+      expect(player.tracks, isEmpty);
+      expect(video.vttSubtitles, isEmpty);
+      expect(video.vttSubtitlesIndex.value, -1);
+    });
+
+    test('failed first download followed by second press stays off', () async {
+      final started = Completer<void>();
+      final release = Completer<void>();
+      var requests = 0;
+      final interceptor = InterceptorsWrapper(
+        onRequest: (options, handler) async {
+          requests++;
+          if (!started.isCompleted) started.complete();
+          await release.future;
+          handler.resolve(
+            Response(
+              requestOptions: options,
+              statusCode: 200,
+              data: requests == 1
+                  ? {'code': 0}
+                  : {
+                      'body': [
+                        {'from': 0, 'to': 1, 'content': 'retry'},
+                      ],
+                    },
+            ),
+          );
+        },
+      );
+      Request.dio.interceptors.insert(0, interceptor);
+      addTearDown(() => Request.dio.interceptors.remove(interceptor));
+      await video.setSubtitle(0);
+      player.tracks.clear();
+      video.vttSubtitles.clear();
+      video.subtitles.first.subtitleUrl = 'https://example.invalid/fail';
+      final first = video.toggleSubtitle();
+      await started.future;
+      final second = video.toggleSubtitle();
+      await second;
+      expect(video.vttSubtitlesIndex.value, 0);
+      expect(player.tracks, [SubtitleTrack.no().id]);
+      release.complete();
+      await first;
+      expect(requests, 1);
+      expect(video.vttSubtitlesIndex.value, 0);
+      expect(player.tracks, [SubtitleTrack.no().id]);
+    });
+
+    test('failed download rolls back target so next press retries', () async {
+      var requests = 0;
+      final interceptor = InterceptorsWrapper(
+        onRequest: (options, handler) {
+          requests++;
+          handler.resolve(
+            Response(
+              requestOptions: options,
+              statusCode: 200,
+              data: requests == 1
+                  ? {'code': 0}
+                  : {
+                      'body': [
+                        {'from': 0, 'to': 1, 'content': 'ok'},
+                      ],
+                    },
+            ),
+          );
+        },
+      );
+      Request.dio.interceptors.insert(0, interceptor);
+      addTearDown(() => Request.dio.interceptors.remove(interceptor));
+      await video.setSubtitle(0);
+      player.tracks.clear();
+      video.vttSubtitles.clear();
+      video.subtitles.first.subtitleUrl = 'https://example.invalid/retry';
+      await video.toggleSubtitle();
+      expect(video.vttSubtitlesIndex.value, 0);
+      expect(player.tracks, isEmpty);
+      await video.toggleSubtitle();
+      expect(requests, 2);
+      expect(video.vttSubtitlesIndex.value, 1);
+      expect(player.tracks, [startsWith('memory://WEBVTT')]);
+    });
+
+    test(
+      'closing during slow track switch applies immediately and keeps previous track',
+      () async {
+        final started = Completer<void>();
+        final release = Completer<void>();
+        final interceptor = InterceptorsWrapper(
+          onRequest: (options, handler) async {
+            if (!started.isCompleted) started.complete();
+            await release.future;
+            handler.resolve(
+              Response(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'body': [
+                    {'from': 0, 'to': 1, 'content': 'track2'},
+                  ],
+                },
+              ),
+            );
+          },
+        );
+        Request.dio.interceptors.insert(0, interceptor);
+        addTearDown(() => Request.dio.interceptors.remove(interceptor));
+        await video.setSubtitle(1);
+        video.vttSubtitles.remove(1);
+        video.subtitles[1].subtitleUrl = 'https://example.invalid/track2';
+        final switching = video.setSubtitle(2);
+        await started.future;
+        await video.setSubtitle(0);
+        expect(video.vttSubtitlesIndex.value, 0);
+        expect(player.tracks, ['memory://zh', SubtitleTrack.no().id]);
+        release.complete();
+        await switching;
+        expect(video.vttSubtitlesIndex.value, 0);
+        expect(player.tracks, ['memory://zh', SubtitleTrack.no().id]);
+        await video.toggleSubtitle();
+        expect(video.vttSubtitlesIndex.value, 1);
+        expect(player.tracks.last, 'memory://zh');
+      },
+    );
+
+    test(
+      'restoreSubtitle resumes pending target after page switch and respects manual off',
+      () async {
+        final started = Completer<void>();
+        final release = Completer<void>();
+        final interceptor = InterceptorsWrapper(
+          onRequest: (options, handler) async {
+            if (!started.isCompleted) started.complete();
+            await release.future;
+            handler.resolve(
+              Response(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'body': [
+                    {'from': 0, 'to': 1, 'content': 'pageA'},
+                  ],
+                },
+              ),
+            );
+          },
+        );
+        Request.dio.interceptors.insert(0, interceptor);
+        addTearDown(() {
+          Request.dio.interceptors.remove(interceptor);
+          PlPlayerController.setPlayOwner(null);
+        });
+        video.vttSubtitles.clear();
+        video.subtitles.first.subtitleUrl = 'https://example.invalid/pageA';
+        PlPlayerController.setPlayOwner((tag: 'first', type: null));
+        final pending = video.setSubtitle(1);
+        await started.future;
+        PlPlayerController.setPlayOwner((tag: 'other', type: null));
+        release.complete();
+        await pending;
+        expect(player.tracks, isEmpty);
+        expect(video.vttSubtitlesIndex.value, -1);
+
+        PlPlayerController.setPlayOwner((tag: 'first', type: null));
+        await video.restoreSubtitle();
+        expect(video.vttSubtitlesIndex.value, 1);
+        expect(player.tracks, [startsWith('memory://WEBVTT')]);
+
+        await video.setSubtitle(0);
+        PlPlayerController.setPlayOwner((tag: 'other', type: null));
+        PlPlayerController.setPlayOwner((tag: 'first', type: null));
+        await video.restoreSubtitle();
+        expect(video.vttSubtitlesIndex.value, 0);
+        expect(player.tracks.last, SubtitleTrack.no().id);
+      },
+    );
+
+    test(
+      'empty url, non-map response, and player error roll back without throwing',
+      () async {
+        var requests = 0;
+        final interceptor = InterceptorsWrapper(
+          onRequest: (options, handler) {
+            requests++;
+            handler.resolve(
+              Response(
+                requestOptions: options,
+                statusCode: 200,
+                data: '<html>404</html>',
+              ),
+            );
+          },
+        );
+        Request.dio.interceptors.insert(0, interceptor);
+        addTearDown(() => Request.dio.interceptors.remove(interceptor));
+        await video.setSubtitle(0);
+        player.tracks.clear();
+        video.vttSubtitles.clear();
+        video.subtitles.first.subtitleUrl = '';
+        await video.toggleSubtitle();
+        expect(requests, 0);
+        expect(video.vttSubtitlesIndex.value, 0);
+
+        video.subtitles.first.subtitleUrl = 'https://example.invalid/html';
+        await video.toggleSubtitle();
+        expect(requests, 1);
+        expect(video.vttSubtitlesIndex.value, 0);
+
+        video.vttSubtitles[0] = (isData: true, id: 'zh');
+        player.throwOnSet = true;
+        await video.toggleSubtitle();
+        expect(video.vttSubtitlesIndex.value, 0);
+        player.throwOnSet = false;
+        await video.toggleSubtitle();
+        expect(video.vttSubtitlesIndex.value, 1);
+        expect(player.tracks, ['memory://zh']);
+      },
+    );
+
+    test(
+      'failing newer request does not desync state from earlier in-flight track switch',
+      () async {
+        await video.setSubtitle(0);
+        player.tracks.clear();
+        video.vttSubtitles.remove(1);
+        video.subtitles[1].subtitleUrl = null;
+        player.pending = Completer<void>();
+        final first = video.setSubtitle(1);
+        await Future<void>.delayed(Duration.zero);
+        final failed = video.setSubtitle(2);
+        player.pending!.complete();
+        await Future.wait([first, failed]);
+        expect(player.tracks, ['memory://zh']);
+        expect(video.vttSubtitlesIndex.value, 1);
+        await video.toggleSubtitle();
+        expect(video.vttSubtitlesIndex.value, 0);
+        expect(player.tracks.last, SubtitleTrack.no().id);
+      },
+    );
+
+    test(
+      'overlapping requests for the same track share one download',
+      () async {
+        final started = Completer<void>();
+        final release = Completer<void>();
+        var requests = 0;
+        final interceptor = InterceptorsWrapper(
+          onRequest: (options, handler) async {
+            requests++;
+            if (!started.isCompleted) started.complete();
+            await release.future;
+            handler.resolve(
+              Response(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'body': [
+                    {'from': 0, 'to': 1, 'content': 'shared'},
+                  ],
+                },
+              ),
+            );
+          },
+        );
+        Request.dio.interceptors.insert(0, interceptor);
+        addTearDown(() => Request.dio.interceptors.remove(interceptor));
+        await video.setSubtitle(0);
+        player.tracks.clear();
+        video.vttSubtitles.clear();
+        video.subtitles.first.subtitleUrl = 'https://example.invalid/shared';
+        final first = video.toggleSubtitle();
+        await started.future;
+        await video.toggleSubtitle();
+        final third = video.toggleSubtitle();
+        release.complete();
+        await Future.wait([first, third]);
+        expect(requests, 1);
+        expect(video.vttSubtitlesIndex.value, 1);
+        expect(player.tracks, [
+          SubtitleTrack.no().id,
+          startsWith('memory://WEBVTT'),
+        ]);
+      },
+    );
+
+    test(
+      'failed restoreSubtitle after reload resets index to off and preserves last track',
+      () async {
+        final started = Completer<void>();
+        final release = Completer<void>();
+        final interceptor = InterceptorsWrapper(
+          onRequest: (options, handler) async {
+            if (!started.isCompleted) started.complete();
+            await release.future;
+            handler.resolve(
+              Response(
+                requestOptions: options,
+                statusCode: 200,
+                data: {'code': 0},
+              ),
+            );
+          },
+        );
+        Request.dio.interceptors.insert(0, interceptor);
+        addTearDown(() => Request.dio.interceptors.remove(interceptor));
+        await video.setSubtitle(1);
+        video.vttSubtitles.remove(1);
+        video.subtitles[1].subtitleUrl = 'https://example.invalid/fail2';
+        final pending = video.setSubtitle(2);
+        await started.future;
+        player.tracks.clear();
+        final restored = video.restoreSubtitle();
+        release.complete();
+        await Future.wait([pending, restored]);
+        expect(video.vttSubtitlesIndex.value, 0);
+        expect(player.tracks, isEmpty);
+        await video.toggleSubtitle();
+        expect(video.vttSubtitlesIndex.value, 1);
+        expect(player.tracks, ['memory://zh']);
+      },
+    );
 
     test('a different page owns the shared player', () async {
       addTearDown(() => PlPlayerController.setPlayOwner(null));

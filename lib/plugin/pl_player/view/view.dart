@@ -43,6 +43,7 @@ import 'package:PiliPlus/plugin/pl_player/models/double_tap_type.dart';
 import 'package:PiliPlus/plugin/pl_player/models/fullscreen_mode.dart';
 import 'package:PiliPlus/plugin/pl_player/models/gesture_type.dart';
 import 'package:PiliPlus/plugin/pl_player/models/video_fit_type.dart';
+import 'package:PiliPlus/plugin/pl_player/utils/windows_hdr_window.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/app_bar_ani.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/backward_seek.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/bottom_control.dart';
@@ -2045,12 +2046,21 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         panAxis: .aligned,
         transformationController: _transformationController,
         childKey: _videoKey,
-        child: RepaintBoundary(
-          key: _videoKey,
-          child: Obx(
-            () {
-              final videoFit = plPlayerController.videoFit.value;
-              return Transform.flip(
+        child: Obx(
+          () {
+            if (Platform.isWindows) {
+              final hdrWindow = plPlayerController.windowsHdrWindow;
+              if (hdrWindow != null) {
+                return WindowsEmbeddedHdrPunchHole(
+                  key: _videoKey,
+                  hdrWindow: hdrWindow,
+                );
+              }
+            }
+            final videoFit = plPlayerController.videoFit.value;
+            return RepaintBoundary(
+              key: _videoKey,
+              child: Transform.flip(
                 flipX: plPlayerController.flipX.value,
                 flipY: plPlayerController.flipY.value,
                 child: FittedBox(
@@ -2061,9 +2071,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                     aspectRatio: videoFit.aspectRatio,
                   ),
                 ),
-              );
-            },
-          ),
+              ),
+            );
+          },
         ),
       ),
     );

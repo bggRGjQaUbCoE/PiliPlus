@@ -1,4 +1,4 @@
-import 'dart:async' show StreamSubscription, Timer;
+import 'dart:async' show StreamSubscription, Timer, unawaited;
 import 'dart:convert' show ascii, utf8;
 import 'dart:io' show Platform;
 import 'dart:math' show max, min;
@@ -29,6 +29,8 @@ import 'package:PiliPlus/plugin/pl_player/models/play_status.dart';
 import 'package:PiliPlus/plugin/pl_player/models/video_fit_type.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/danmaku_options.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
+import 'package:PiliPlus/plugin/pl_player/utils/hdr_mapping.dart';
+import 'package:PiliPlus/plugin/pl_player/utils/windows_hdr_window.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/screenshot_layout.dart';
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/utils/accounts.dart';
@@ -804,7 +806,11 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
     return shadersDirPath = await AssetUtils.getOrCopy(
       'assets/shaders',
-      Assets.mpvAnime4KShaders.followedBy(Assets.mpvAnime4KShadersLite),
+      [
+        ...Assets.mpvAnime4KShaders,
+        ...Assets.mpvAnime4KShadersLite,
+        _hdrShader,
+      ],
       path.join(appSupportDirPath, 'anime_shaders'),
     );
   }
@@ -822,36 +828,130 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       }
     }
     pp ??= _videoPlayerController!;
-    switch (type) {
-      case SuperResolutionType.disable:
-        return pp.command(const ['change-list', 'glsl-shaders', 'clr', '']);
-      case SuperResolutionType.efficiency:
-        return pp.command([
-          'change-list',
-          'glsl-shaders',
-          'set',
-          PathUtils.buildShadersAbsolutePath(
-            await copyShadersToExternalDirectory,
-            Assets.mpvAnime4KShadersLite,
-          ),
-        ]);
-      case SuperResolutionType.quality:
-        return pp.command([
-          'change-list',
-          'glsl-shaders',
-          'set',
-          PathUtils.buildShadersAbsolutePath(
-            await copyShadersToExternalDirectory,
-            Assets.mpvAnime4KShaders,
-          ),
-        ]);
+    if (_hdrWindow != null) return;
+    final peak = _pqPeak;
+    final shaders = [
+      ...switch (type) {
+        SuperResolutionType.disable => const <String>[],
+        SuperResolutionType.efficiency => Assets.mpvAnime4KShadersLite,
+        SuperResolutionType.quality => Assets.mpvAnime4KShaders,
+      },
+      if (_hdrActive) _hdrShader,
+    ];
+    final revision = ++_shaderRevision;
+    if (shaders.isEmpty && peak == null) {
+      return pp.command(const ['change-list', 'glsl-shaders', 'clr', '']);
     }
+    final dir = await copyShadersToExternalDirectory;
+    if (peak != null) {
+      final file = await pqShaderPath(
+        path.join(appSupportDirPath, 'hdr_shaders'),
+        peak,
+      );
+      shaders.insert(0, file);
+    }
+    if (revision != _shaderRevision || pp != _videoPlayerController) return;
+    return pp.command([
+      'change-list',
+      'glsl-shaders',
+      'set',
+      PathUtils.buildShadersAbsolutePath(dir, shaders),
+    ]);
   }
+
+  static const _hdrShader = 'HdrChroma_v1.glsl';
+  int _shaderRevision = 0;
+  int _mediaRevision = 0;
+  bool _hdrActive = false;
+  bool _hdrAutoDisabled = false;
+  int? _pqPeak;
+  final _nativeOutput = Rxn<WindowsHdrWindow>();
+  WindowsHdrWindow? get _hdrWindow => _nativeOutput.value;
+  WindowsHdrWindow? get windowsHdrWindow => _nativeOutput.value;
+  bool get hasHdrWindow => _hdrWindow != null;
+  bool get canOpenHdrWindow =>
+      Platform.isWindows &&
+      !isLive &&
+      !onlyPlayAudio.value &&
+      const {
+        'pq',
+        'hlg',
+      }.contains(_videoPlayerController?.state.videoParams.gamma);
+
+  Future<void> toggleHdrWindow() async {
+    if (_hdrWindow case final window?) {
+      _hdrAutoDisabled = true;
+      window.close();
+      return;
+    }
+    _hdrAutoDisabled = false;
+    final player = _videoPlayerController;
+    if (player == null || !canOpenHdrWindow || _processing) return;
+    await _openEmbeddedHdr(player, notifyOnFailure: true);
+  }
+
+  Future<void> _tryAutoEnableWindowsHdr(NativePlayer player) async {
+    if (!Platform.isWindows ||
+        !_hdrMapping ||
+        _hdrAutoDisabled ||
+        _hdrWindow != null ||
+        _processing ||
+        isLive ||
+        onlyPlayAudio.value) {
+      return;
+    }
+    final info = await WindowsHdrWindow.queryDisplayHdrInfo();
+    if (info == null ||
+        !info.hdrEnabled ||
+        !_hdrActive ||
+        _hdrAutoDisabled ||
+        _hdrWindow != null ||
+        _processing ||
+        player != _videoPlayerController) {
+      return;
+    }
+    await _openEmbeddedHdr(player, displayInfo: info, notifyOnFailure: false);
+  }
+
+  Future<void> _openEmbeddedHdr(
+    NativePlayer player, {
+    WindowsHdrDisplayInfo? displayInfo,
+    required bool notifyOnFailure,
+  }) async {
+    ++_shaderRevision;
+    final window = WindowsHdrWindow(player, (failed) {
+      _nativeOutput.value = null;
+      if (failed && notifyOnFailure) {
+        SmartDialog.showToast('未检测到系统 HDR 显示器，已保持 SDR 映射');
+      }
+      if (player == _videoPlayerController) _refreshShaders(player);
+    });
+    _nativeOutput.value = window;
+    await window.open(displayInfo: displayInfo);
+  }
+
+  void _refreshShaders(NativePlayer player) {
+    unawaited(
+      setShader(null, player).catchError((Object error) {
+        if (kDebugMode) debugPrint('HDR shader: $error');
+      }),
+    );
+  }
+
+  late final _hdrMapping =
+      (Platform.isWindows || PlatformUtils.isMobile) &&
+      Pref.hdrHighlightMapping;
 
   Future<Player> _initPlayer() async {
     assert(_videoPlayerController == null);
     final opt = {
       'video-sync': Pref.videoSync,
+      // Let mpv decide when mapping is needed. Forcing a PQ output here
+      // would send PQ values to SDR textures as well.
+      if (_hdrMapping) ...{
+        'tone-mapping': 'bt.2390',
+        'gamut-mapping-mode': 'clip',
+      },
       if (Platform.isAndroid) 'ao': Pref.audioOutput,
     };
     final autosync = Pref.autosync;
@@ -877,9 +977,13 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     _videoController = await VideoController.create(
       player,
       configuration: VideoControllerConfiguration(
-        enableHardwareAcceleration: hwdec != null,
+        // The native software renderer cannot run GLSL. Keep the GPU
+        // texture for HDR mapping even if the decoder runs on the CPU.
+        enableHardwareAcceleration:
+            hwdec != null ||
+            (_hdrMapping && (Platform.isWindows || Platform.isIOS)),
         androidAttachSurfaceAfterVideoParameters: false,
-        hwdec: hwdec,
+        hwdec: hwdec ?? 'no',
       ),
     );
 
@@ -905,6 +1009,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     Volume? volume,
     int? rotate,
   ) async {
+    _hdrWindow?.close();
     isBuffering.value = false;
     _heartDuration = 0;
     danmakuController?.clear();
@@ -966,7 +1071,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     }
 
     assert(!isLive || seekTo == null);
-    await player.open(
+    await _openMedia(
+      player,
       Media(
         video,
         start: seekTo,
@@ -976,14 +1082,44 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     );
   }
 
+  Future<void> _openMedia(
+    NativePlayer player,
+    Media media, {
+    required bool play,
+  }) async {
+    final revision = ++_mediaRevision;
+    final gamma = player.state.videoParams.gamma;
+    if (_hdrMapping && (gamma == 'pq' || gamma == 'hlg')) {
+      // open() queues the next file immediately after stop. If the old
+      // output is still alive, libmpv can reuse its peak for a new file
+      // of the same dimensions even though video-out-params has changed.
+      await player.command(const ['stop']);
+      final wait = Stopwatch()..start();
+      while (true) {
+        if (revision != _mediaRevision ||
+            player != _videoPlayerController ||
+            player.disposed) {
+          return;
+        }
+        if (player.getProperty('idle-active') == 'yes' ||
+            wait.elapsedMilliseconds >= 300) {
+          break;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+    }
+    await player.open(media, play: play);
+  }
+
   Future<void>? refreshPlayer() {
     if (dataSource is FileSource) {
       return null;
     }
     if (_videoPlayerController case final ctr? when (ctr.current.isNotEmpty)) {
+      _hdrWindow?.close();
       var media = ctr.current.last;
       if (!isLive) media = media.copyWith(start: ctr.state.position);
-      return ctr.open(media, play: true);
+      return _openMedia(ctr, media, play: true);
     }
     return null;
   }
@@ -1046,7 +1182,28 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   void _startListeners(NativePlayer player) {
     assert(_subscriptions == null);
     final stream = player.stream;
+    _hdrActive = false;
+    _pqPeak = null;
     _subscriptions = [
+      if (_hdrMapping)
+        stream.videoParams.listen((params) {
+          if (player != _videoPlayerController) return;
+          final hdr = params.gamma == 'pq' || params.gamma == 'hlg';
+          final peak = pqPeakCode(params.gamma, params.sigPeak);
+          if (_hdrActive != hdr || _pqPeak != peak) {
+            _hdrActive = hdr;
+            _pqPeak = peak;
+            _refreshShaders(player);
+          }
+          if (Platform.isWindows) {
+            if (hdr) {
+              unawaited(_tryAutoEnableWindowsHdr(player));
+            } else {
+              _hdrWindow?.close();
+            }
+          }
+        }),
+
       /// playing
       stream.playing.listen((bool playing) {
         if (playing) {
@@ -1193,6 +1350,10 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
   /// 移除事件监听
   void _removeListeners() {
+    ++_mediaRevision;
+    ++_shaderRevision;
+    _hdrWindow?.dispose();
+    _nativeOutput.value = null;
     _subscriptions?.forEach((e) => e.cancel());
     _subscriptions?.clear();
     _subscriptions = null;

@@ -52,6 +52,7 @@ import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/storage_utils.dart';
 import 'package:PiliPlus/utils/subtitle_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
+import 'package:PiliPlus/utils/video_color_info.dart';
 import 'package:PiliPlus/utils/video_utils.dart';
 import 'package:canvas_danmaku/canvas_danmaku.dart';
 import 'package:collection/collection.dart';
@@ -264,6 +265,23 @@ class HeaderControlState extends State<HeaderControl>
             child: ListView(
               padding: const EdgeInsets.symmetric(vertical: 14),
               children: [
+                if (plPlayerController.hasHdrWindow ||
+                    plPlayerController.canOpenHdrWindow)
+                  ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.hdr_on, size: 20),
+                    title: Text(
+                      plPlayerController.hasHdrWindow
+                          ? '关闭内嵌原生 HDR'
+                          : '开启内嵌原生 HDR',
+                      style: titleStyle,
+                    ),
+                    subtitle: const Text('直接输出 10-bit PQ/BT.2020 原生 HDR，支持弹幕叠加'),
+                    onTap: () async {
+                      Get.back();
+                      await plPlayerController.toggleHdrWindow();
+                    },
+                  ),
                 ListTile(
                   dense: true,
                   onTap: () {
@@ -663,6 +681,7 @@ class HeaderControlState extends State<HeaderControl>
     required NativePlayer player,
   }) {
     final hwdec = player.getProperty('hwdec-current');
+    final colorInfo = videoColorInfo(player.getProperty);
     final volume = player.getProperty('volume');
     showDialog(
       context: context,
@@ -686,6 +705,12 @@ class HeaderControlState extends State<HeaderControl>
                       onTap: () => Utils.copyText(
                         'Resolution\n${state.width}x${state.height}',
                       ),
+                    ),
+                    ListTile(
+                      dense: true,
+                      title: const Text('HDR / SDR'),
+                      subtitle: Text(colorInfo),
+                      onTap: () => Utils.copyText(colorInfo),
                     ),
                     ListTile(
                       dense: true,

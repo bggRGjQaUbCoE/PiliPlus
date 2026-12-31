@@ -28,6 +28,14 @@ List<SettingsModel> get videoSettings => [
     setKey: SettingBoxKey.enableHA,
     defaultVal: true,
   ),
+  if (Platform.isWindows || Platform.isAndroid || Platform.isIOS)
+    const SwitchModel(
+      title: 'HDR 高光映射',
+      subtitle: '内嵌播放时保留 PQ 高光层次，减少泛白。关闭后恢复播放器默认映射。重启应用后生效。',
+      leading: Icon(Icons.hdr_on),
+      setKey: SettingBoxKey.hdrHighlightMapping,
+      defaultVal: true,
+    ),
   const SwitchModel(
     title: '免登录1080P',
     subtitle: '免登录查看1080P视频',

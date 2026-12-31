@@ -48,6 +48,8 @@ abstract final class SettingBoxKey {
       fullScreenGestureReverse = 'fullScreenGestureReverse',
       enableBackgroundPlay = 'enableBackgroundPlay',
       continuePlayInBackground = 'continuePlayInBackground',
+      enableHttpRange = 'enableHttpRange',
+      backgroundAudioMode = 'backgroundAudioMode',
       appRcmd = 'appRcmd',
       rcmdSource = 'rcmdSource',
       enableSaveLastData = 'enableSaveLastData',

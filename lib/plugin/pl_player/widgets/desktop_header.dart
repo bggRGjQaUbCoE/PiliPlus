@@ -18,8 +18,14 @@
 // ignore_for_file: library_private_types_in_public_api
 
 import 'package:flutter/gestures.dart'
-    show PanGestureRecognizer, HitTestTarget, HitTestEntry, PointerDeviceKind;
-import 'package:flutter/rendering.dart' show RenderProxyBox;
+    show
+        PanGestureRecognizer,
+        HitTestTarget,
+        HitTestEntry,
+        PointerDeviceKind,
+        computeHitSlop;
+import 'package:flutter/rendering.dart'
+    show RenderProxyBox, BoxHitTestResult, BoxHitTestEntry;
 import 'package:flutter/widgets.dart';
 
 class DesktopHeader extends SingleChildRenderObjectWidget {
@@ -100,6 +106,21 @@ class _RenderDesktopHeader extends RenderProxyBox {
   }
 
   @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (size.contains(position)) {
+      final hitTestSelf = this.hitTestSelf(position);
+      if (hitTestSelf) {
+        result.add(BoxHitTestEntry(this, position));
+      }
+      if (hitTestChildren(result, position: position)) {
+        return true;
+      }
+      return hitTestSelf;
+    }
+    return false;
+  }
+
+  @override
   bool hitTestSelf(Offset position) =>
       _hitTestSelf && position.dy < _headerHeight;
 
@@ -129,6 +150,7 @@ class _PanGestureRecognizer extends PanGestureRecognizer {
     PointerDeviceKind pointerDeviceKind,
     double? deviceTouchSlop,
   ) {
-    return true;
+    return globalDistanceMoved.abs() >
+        computeHitSlop(pointerDeviceKind, gestureSettings);
   }
 }

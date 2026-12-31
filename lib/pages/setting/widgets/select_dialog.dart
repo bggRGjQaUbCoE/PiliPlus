@@ -184,6 +184,8 @@ class _CdnSelectDialogState extends State<CdnSelectDialog> {
     await _dio.get(
       url,
       cancelToken: cancelToken,
+      // 使用有界 Range 请求，避免 Akamai 等节点对开放式 Range 返回 403。
+      options: Options(headers: {'range': 'bytes=0-${maxSize - 1}'}),
       onReceiveProgress: (count, total) {
         if (!mounted) {
           return;

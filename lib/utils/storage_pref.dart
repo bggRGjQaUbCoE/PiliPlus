@@ -267,6 +267,9 @@ abstract final class Pref {
   static bool get hdrHighlightMapping =>
       _setting.get(SettingBoxKey.hdrHighlightMapping, defaultValue: true);
 
+  static bool get androidNativeHdr =>
+      _setting.get(SettingBoxKey.androidNativeHdr, defaultValue: true);
+
   static String get videoSync =>
       _setting.get(SettingBoxKey.videoSync, defaultValue: 'display-resample');
 

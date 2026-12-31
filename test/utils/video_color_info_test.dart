@@ -2,6 +2,32 @@ import 'package:PiliPlus/utils/video_color_info.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('direct Android output does not claim to run texture shaders', () {
+    final info = videoColorInfo(
+      (key) =>
+          const {
+            'current-vo': 'mediacodec_embed',
+            'hwdec-current': 'mediacodec',
+            'video-params/gamma': 'pq',
+            'glsl-shaders': 'pq_headroom_v2_751.glsl',
+            'tone-mapping': 'bt.2390',
+          }[key] ??
+          '',
+    );
+    expect(info, contains('MediaCodec → SurfaceView'));
+    expect(info, isNot(contains('PQ 高光保护')));
+    expect(info, isNot(contains('色调映射设置')));
+  });
+
+  test('MediaCodec on the Flutter texture is not labelled direct HDR', () {
+    final info = videoColorInfo(
+      (key) => key == 'hwdec-current' ? 'mediacodec' : 'gpu',
+      androidFallback: '屏幕不支持当前 HDR 格式',
+    );
+    expect(info, contains('Android 纹理播放：屏幕不支持当前 HDR 格式'));
+    expect(info, isNot(contains('原生直出')));
+  });
+
   test('reports PQ window, signalled peak and shader separately', () {
     final info = videoColorInfo(
       (key) => switch (key) {

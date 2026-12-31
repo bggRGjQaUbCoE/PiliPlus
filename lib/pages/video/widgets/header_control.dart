@@ -276,7 +276,9 @@ class HeaderControlState extends State<HeaderControl>
                           : '开启内嵌原生 HDR',
                       style: titleStyle,
                     ),
-                    subtitle: const Text('直接输出 10-bit PQ/BT.2020 原生 HDR，支持弹幕叠加'),
+                    subtitle: const Text(
+                      '直接输出 10-bit PQ/BT.2020 原生 HDR，支持弹幕叠加',
+                    ),
                     onTap: () async {
                       Get.back();
                       await plPlayerController.toggleHdrWindow();
@@ -653,7 +655,11 @@ class HeaderControlState extends State<HeaderControl>
                     dense: true,
                     title: const Text('播放信息', style: titleStyle),
                     leading: const Icon(Icons.info_outline, size: 20),
-                    onTap: () => showPlayerInfo(context, player: player),
+                    onTap: () => showPlayerInfo(
+                      context,
+                      player: player,
+                      androidFallback: plPlayerController.androidHdrFallback,
+                    ),
                   ),
                 ListTile(
                   dense: true,
@@ -679,9 +685,13 @@ class HeaderControlState extends State<HeaderControl>
   static void showPlayerInfo(
     BuildContext context, {
     required NativePlayer player,
+    String? androidFallback,
   }) {
     final hwdec = player.getProperty('hwdec-current');
-    final colorInfo = videoColorInfo(player.getProperty);
+    final colorInfo = videoColorInfo(
+      player.getProperty,
+      androidFallback: androidFallback,
+    );
     final volume = player.getProperty('volume');
     showDialog(
       context: context,

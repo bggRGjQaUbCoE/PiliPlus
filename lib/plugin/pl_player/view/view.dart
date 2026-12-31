@@ -44,6 +44,7 @@ import 'package:PiliPlus/plugin/pl_player/models/fullscreen_mode.dart';
 import 'package:PiliPlus/plugin/pl_player/models/gesture_type.dart';
 import 'package:PiliPlus/plugin/pl_player/models/video_fit_type.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/windows_hdr_window.dart';
+import 'package:PiliPlus/plugin/pl_player/widgets/android_hdr_surface.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/app_bar_ani.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/backward_seek.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/bottom_control.dart';
@@ -1609,44 +1610,36 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         Positioned.fill(
           top: -1,
           bottom: -1,
-          child: ClipRect(
-            child: RepaintBoundary(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  AppBarAni(
-                    isTop: true,
-                    toolbarAnimCtr: toolbarAnimCtr,
-                    isFullScreen: isFullScreen,
-                    removeSafeArea: plPlayerController.removeSafeArea,
-                    child: PlatformUtils.isDesktop
-                        ? DesktopHeader(
-                            onPanStart: plPlayerController.isDesktopPip
-                                ? WindowController
-                                      .instance
-                                      .window
-                                      ?.startDragging
-                                : null,
-                            child: widget.headerControl,
-                          )
-                        : widget.headerControl,
-                  ),
-                  AppBarAni(
-                    isTop: false,
-                    toolbarAnimCtr: toolbarAnimCtr,
-                    isFullScreen: isFullScreen,
-                    removeSafeArea: plPlayerController.removeSafeArea,
-                    child:
-                        widget.bottomControl ??
-                        BottomControl(
-                          isFullScreen: isFullScreen,
-                          toolbarAnimCtr: toolbarAnimCtr,
-                          controller: plPlayerController,
-                          videoDetailController: videoDetailController,
-                          buildBottomControl: buildBottomControl,
-                        ),
-                  ),
-                ],
+          child: RepaintBoundary(
+            child: PlayerControlBars(
+              top: AppBarAni(
+                isTop: true,
+                toolbarAnimCtr: toolbarAnimCtr,
+                isFullScreen: isFullScreen,
+                removeSafeArea: plPlayerController.removeSafeArea,
+                child: PlatformUtils.isDesktop
+                    ? DesktopHeader(
+                        onPanStart: plPlayerController.isDesktopPip
+                            ? WindowController.instance.window?.startDragging
+                            : null,
+                        child: widget.headerControl,
+                      )
+                    : widget.headerControl,
+              ),
+              bottom: AppBarAni(
+                isTop: false,
+                toolbarAnimCtr: toolbarAnimCtr,
+                isFullScreen: isFullScreen,
+                removeSafeArea: plPlayerController.removeSafeArea,
+                child:
+                    widget.bottomControl ??
+                    BottomControl(
+                      isFullScreen: isFullScreen,
+                      toolbarAnimCtr: toolbarAnimCtr,
+                      controller: plPlayerController,
+                      videoDetailController: videoDetailController,
+                      buildBottomControl: buildBottomControl,
+                    ),
               ),
             ),
           ),
@@ -2046,35 +2039,49 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         panAxis: .aligned,
         transformationController: _transformationController,
         childKey: _videoKey,
-        child: Obx(
-          () {
-            if (Platform.isWindows) {
-              final hdrWindow = plPlayerController.windowsHdrWindow;
-              if (hdrWindow != null) {
-                return WindowsEmbeddedHdrPunchHole(
-                  key: _videoKey,
-                  hdrWindow: hdrWindow,
-                );
-              }
-            }
-            final videoFit = plPlayerController.videoFit.value;
-            return RepaintBoundary(
-              key: _videoKey,
-              child: Transform.flip(
-                flipX: plPlayerController.flipX.value,
-                flipY: plPlayerController.flipY.value,
-                child: FittedBox(
-                  fit: videoFit.boxFit,
-                  alignment: widget.alignment,
-                  child: simpleVideo(
-                    controller: plPlayerController.videoController!,
-                    aspectRatio: videoFit.aspectRatio,
-                  ),
-                ),
+        child: Platform.isWindows
+            // The Windows punch hole must clear the parent canvas.
+            ? Obx(
+                () {
+                  final hdrWindow = plPlayerController.windowsHdrWindow;
+                  if (hdrWindow != null) {
+                    return WindowsEmbeddedHdrPunchHole(hdrWindow: hdrWindow);
+                  }
+                  return RepaintBoundary(child: _buildVideoFrame());
+                },
+                key: _videoKey,
+              )
+            : RepaintBoundary(
+                key: _videoKey,
+                child: Obx(_buildVideoFrame),
               ),
-            );
-          },
-        ),
+      ),
+    );
+  }
+
+  Widget _buildVideoFrame() {
+    final videoFit = plPlayerController.videoFit.value;
+    final androidHdr = Platform.isAndroid
+        ? plPlayerController.androidHdrOutput
+        : null;
+    return Transform.flip(
+      flipX: plPlayerController.flipX.value,
+      flipY: plPlayerController.flipY.value,
+      child: FittedBox(
+        fit: videoFit.boxFit,
+        alignment: widget.alignment,
+        child: androidHdr != null
+            ? AndroidHdrSurface(
+                key: ObjectKey(androidHdr),
+                output: androidHdr,
+                aspectRatio: videoFit.aspectRatio,
+              )
+            : (Platform.isAndroid && plPlayerController.hideAndroidTexture)
+            ? const SizedBox.shrink()
+            : simpleVideo(
+                controller: plPlayerController.videoController!,
+                aspectRatio: videoFit.aspectRatio,
+              ),
       ),
     );
   }

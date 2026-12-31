@@ -27,6 +27,7 @@ import 'package:PiliPlus/plugin/pl_player/models/heart_beat_type.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_repeat.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_status.dart';
 import 'package:PiliPlus/plugin/pl_player/models/video_fit_type.dart';
+import 'package:PiliPlus/plugin/pl_player/utils/android_hdr_output.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/danmaku_options.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/hdr_mapping.dart';
@@ -828,7 +829,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       }
     }
     pp ??= _videoPlayerController!;
-    if (_hdrWindow != null) return;
+    if (_hdrWindow != null || androidHdrOutput != null) return;
     final peak = _pqPeak;
     final shaders = [
       ...switch (type) {
@@ -865,6 +866,65 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   bool _hdrActive = false;
   bool _hdrAutoDisabled = false;
   int? _pqPeak;
+  final _androidOutput = Rxn<AndroidHdrOutput>();
+  final _androidVideoRetiring = false.obs;
+  final _androidTextureSuspended = false.obs;
+  AndroidHdrOutput? get androidHdrOutput => _androidOutput.value;
+  bool get hideAndroidTexture =>
+      _androidVideoRetiring.value || _androidTextureSuspended.value;
+  bool _androidHdrAttempted = true;
+  String? androidHdrFallback;
+
+  Future<void> _tryAndroidHdr(NativePlayer player, VideoParams params) async {
+    if (_androidHdrAttempted || isLive || onlyPlayAudio.value) return;
+    final codec = player.getProperty('video-format');
+    if (codec.isEmpty || (params.w ?? 0) <= 0 || (params.h ?? 0) <= 0) return;
+    _androidHdrAttempted = true;
+    if (!Pref.androidNativeHdr || !AndroidHdrOutput.allowsDirect(hwdec)) {
+      androidHdrFallback = Pref.androidNativeHdr ? '未启用直通硬解' : '原生 HDR 已关闭';
+      return;
+    }
+    final revision = _mediaRevision;
+    final reason = await AndroidHdrOutput.unsupportedReason(params, codec);
+    if (revision != _mediaRevision ||
+        player != _videoPlayerController ||
+        player.disposed ||
+        onlyPlayAudio.value ||
+        player.state.videoParams.gamma != params.gamma) {
+      return;
+    }
+    androidHdrFallback = reason;
+    if (reason != null) return;
+    ++_shaderRevision;
+    late final AndroidHdrOutput output;
+    output = AndroidHdrOutput(_videoController!, params, (error) {
+      if (_androidOutput.value != output) return;
+      androidHdrFallback = error;
+      _closeAndroidHdr();
+      if (player == _videoPlayerController) _refreshShaders(player);
+    });
+    _androidOutput.value = output;
+  }
+
+  void _closeAndroidHdr({bool unloading = false, bool retiring = false}) {
+    if (retiring) _androidVideoRetiring.value = true;
+    if (unloading) _androidHdrAttempted = true;
+    final hadOutput = _androidOutput.value != null;
+    if (hadOutput && !retiring) {
+      // Wait one frame after unmounting PlatformView before remounting
+      // Flutter's Texture widget so Hybrid Composition teardown never races
+      // SurfaceTexture.updateTexImage().
+      _androidTextureSuspended.value = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_androidVideoRetiring.value) {
+          _androidTextureSuspended.value = false;
+        }
+      });
+    }
+    _androidOutput.value?.close(restoreTexture: !unloading);
+    _androidOutput.value = null;
+  }
+
   final _nativeOutput = Rxn<WindowsHdrWindow>();
   WindowsHdrWindow? get _hdrWindow => _nativeOutput.value;
   WindowsHdrWindow? get windowsHdrWindow => _nativeOutput.value;
@@ -976,20 +1036,32 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
     _videoController = await VideoController.create(
       player,
-      configuration: VideoControllerConfiguration(
-        // The native software renderer cannot run GLSL. Keep the GPU
-        // texture for HDR mapping even if the decoder runs on the CPU.
-        enableHardwareAcceleration:
-            hwdec != null ||
-            (_hdrMapping && (Platform.isWindows || Platform.isIOS)),
-        androidAttachSurfaceAfterVideoParameters: false,
-        hwdec: hwdec ?? 'no',
-      ),
+      configuration: Platform.isAndroid
+          ? AndroidHdrConfiguration(hwdec: hwdec ?? 'no')
+          : VideoControllerConfiguration(
+              // The native software renderer cannot run GLSL. Keep the GPU
+              // texture for HDR mapping even if the decoder runs on the CPU.
+              enableHardwareAcceleration:
+                  hwdec != null ||
+                  (_hdrMapping && (Platform.isWindows || Platform.isIOS)),
+              androidAttachSurfaceAfterVideoParameters: false,
+              hwdec: hwdec ?? 'no',
+            ),
     );
 
     if (Platform.isAndroid) {
       // Avoid sizing the surface using mpv's idle window between media loads.
       player.setProperty('force-window', 'no');
+      // media_kit creates the new SurfaceTexture in its own load hook first.
+      // Ignore any remaining videoParams from the previous source until then.
+      player.onLoadHooks.add(() {
+        if (player != _videoPlayerController) return;
+        _androidHdrAttempted = false;
+        androidHdrFallback = null;
+      });
+      player.onUnloadHooks.add(() {
+        if (player == _videoPlayerController) _closeAndroidHdr(unloading: true);
+      });
     }
 
     player.setMediaHeader(userAgent: BrowserUa.pc, referer: HttpString.baseUrl);
@@ -1088,6 +1160,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     required bool play,
   }) async {
     final revision = ++_mediaRevision;
+    // Keep the current Surface alive until media_kit's unload hook releases
+    // it. Switching to vo=null before stop restarts the decoder mid-GOP.
+    if (Platform.isAndroid) _androidHdrAttempted = true;
     final gamma = player.state.videoParams.gamma;
     if (_hdrMapping && (gamma == 'pq' || gamma == 'hlg')) {
       // open() queues the next file immediately after stop. If the old
@@ -1184,13 +1259,23 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     final stream = player.stream;
     _hdrActive = false;
     _pqPeak = null;
+    _androidVideoRetiring.value = false;
+    _androidTextureSuspended.value = false;
     _subscriptions = [
-      if (_hdrMapping)
+      if (_hdrMapping || Platform.isAndroid)
         stream.videoParams.listen((params) {
           if (player != _videoPlayerController) return;
           final hdr = params.gamma == 'pq' || params.gamma == 'hlg';
           final peak = pqPeakCode(params.gamma, params.sigPeak);
-          if (_hdrActive != hdr || _pqPeak != peak) {
+          if (Platform.isAndroid) {
+            if (hdr) {
+              unawaited(_tryAndroidHdr(player, params));
+            } else if (params.gamma != null) {
+              _closeAndroidHdr();
+              androidHdrFallback = null;
+            }
+          }
+          if (_hdrMapping && (_hdrActive != hdr || _pqPeak != peak)) {
             _hdrActive = hdr;
             _pqPeak = peak;
             _refreshShaders(player);
@@ -1352,6 +1437,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   void _removeListeners() {
     ++_mediaRevision;
     ++_shaderRevision;
+    if (Platform.isAndroid) _closeAndroidHdr(unloading: true, retiring: true);
     _hdrWindow?.dispose();
     _nativeOutput.value = null;
     _subscriptions?.forEach((e) => e.cancel());
@@ -2034,6 +2120,12 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
   void onPopInvokedWithResult(bool didPop, Object? result) {
     if (didPop) {
+      if (Platform.isAndroid) {
+        // A popped route stays mounted during the reverse animation. Retire
+        // its SurfaceView now and never remount the Flutter Texture on exit.
+        ++_mediaRevision;
+        _closeAndroidHdr(unloading: true, retiring: true);
+      }
       if (playerStatus.isPlaying) {
         pause();
       }

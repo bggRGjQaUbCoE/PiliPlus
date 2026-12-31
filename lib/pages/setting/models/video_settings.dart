@@ -28,6 +28,15 @@ List<SettingsModel> get videoSettings => [
     setKey: SettingBoxKey.enableHA,
     defaultVal: true,
   ),
+  if (Platform.isAndroid)
+    const SwitchModel(
+      title: 'Android 原生 HDR',
+      subtitle:
+          '屏幕和硬解支持时，优先使用 SurfaceView 播放 HDR10 或 HLG。若出现黑屏可关闭此项，重新打开视频后生效。',
+      leading: Icon(Icons.hdr_auto),
+      setKey: SettingBoxKey.androidNativeHdr,
+      defaultVal: true,
+    ),
   if (Platform.isWindows || Platform.isAndroid || Platform.isIOS)
     const SwitchModel(
       title: 'HDR 高光映射',

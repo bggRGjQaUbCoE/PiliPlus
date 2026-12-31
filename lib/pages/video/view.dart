@@ -528,7 +528,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         isFullScreen: isFullScreen || !isPortrait || isPipMode,
         callback: videoDetailController.onSetVideoConstraints,
         controller: videoDetailController.nestedScrollController,
-        child: videoPlayer(),
+        child: videoPlayer(isPipMode),
       ),
     ];
   }
@@ -816,7 +816,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   );
 
   Widget plPlayer({
-    bool isPipMode = false,
+    required bool isPipMode,
   }) => popScope(
     key: videoDetailController.videoPlayerKey,
     canPop:
@@ -904,7 +904,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         return VideoLayout(
           layoutType: layoutType,
           appBar: removeAppBar(isFullScreen) ? null : appBar,
-          player: videoPlayer(),
+          player: videoPlayer(isPipMode),
           body: MiniScaffold(
             key: videoDetailController.childKey,
             body: ScaffoldLayout(
@@ -1192,7 +1192,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     return const SizedBox.shrink();
   }
 
-  Widget videoPlayer() {
+  Widget videoPlayer(bool isPipMode) {
     final isFullScreen = this.isFullScreen;
 
     Widget? overlay;
@@ -1210,7 +1210,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           child: ColoredBox(color: Colors.black, isAntiAlias: false),
         ),
 
-        plPlayer(),
+        plPlayer(isPipMode: isPipMode),
 
         Obx(_buildManualPlay),
 

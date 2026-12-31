@@ -22,7 +22,7 @@ class PlDanmaku extends StatefulWidget {
     super.key,
     required this.cid,
     required this.playerController,
-    this.isPipMode = false,
+    required this.isPipMode,
     required this.isFullScreen,
     required this.isFileSource,
   });

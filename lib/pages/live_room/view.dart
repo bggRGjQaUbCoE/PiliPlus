@@ -301,7 +301,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
 
   Widget videoPlayerPanel(
     bool isFullScreen, {
-    bool isPipMode = false,
+    required bool isPipMode,
     Alignment alignment = .center,
     bool needDm = true,
   }) {
@@ -882,7 +882,7 @@ class LiveDanmaku extends StatefulWidget {
     super.key,
     required this.liveRoomController,
     required this.plPlayerController,
-    this.isPipMode = false,
+    required this.isPipMode,
     required this.isFullScreen,
   });
 

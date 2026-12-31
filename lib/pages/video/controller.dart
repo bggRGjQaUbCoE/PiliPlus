@@ -76,6 +76,7 @@ import 'package:get/get.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart' hide Subtitle;
+import 'package:synchronized/synchronized.dart';
 
 typedef SubtitleData = ({bool isData, String id});
 
@@ -1050,10 +1051,28 @@ class VideoDetailController extends GetxController
     return data;
   }
 
+  Subtitle? _lastSubtitle;
+  late final _subtitleToggleLock = Lock();
+
+  Future<void> toggleSubtitle() {
+    final first = subtitles.firstOrNull;
+    return _subtitleToggleLock.synchronized(() async {
+      if (isClosed || first == null || subtitles.firstOrNull != first) return;
+      if (vttSubtitlesIndex.value > 0) {
+        await setSubtitle(0);
+      } else {
+        final index = subtitles.indexWhere((sub) => sub == _lastSubtitle);
+        await setSubtitle(index < 0 ? 1 : index + 1);
+      }
+    });
+  }
+
   // 设定字幕轨道
   Future<void> setSubtitle(int index) async {
     if (index <= 0) {
+      final first = subtitles.firstOrNull;
       await plPlayerController.videoPlayerController?.setSubtitleTrack(.no());
+      if (isClosed || subtitles.firstOrNull != first) return;
       vttSubtitlesIndex.value = index;
       return;
     }
@@ -1066,11 +1085,14 @@ class VideoDetailController extends GetxController
           path: rawSub.path,
           fileName: PathUtils.subtitleExt,
         );
+        if (isClosed || subtitles.elementAtOrNull(index - 1) != rawSub) return;
       } else {
         final result = await VideoHttp.getSubtitles(
           subtitles[index - 1].subtitleUrl!,
         );
-        if (!isClosed && result != null) {
+        if (!isClosed &&
+            result != null &&
+            subtitles.elementAtOrNull(index - 1) == rawSub) {
           subtitle = (isData: true, id: result);
           vttSubtitles[index - 1] = subtitle;
         } else {
@@ -1092,6 +1114,8 @@ class VideoDetailController extends GetxController
     await plPlayerController.videoPlayerController?.setSubtitleTrack(
       SubtitleTrack(subUri, sub.lanDoc, sub.lan, uri: true),
     );
+    if (isClosed || subtitles.elementAtOrNull(index - 1) != sub) return;
+    _lastSubtitle = sub;
     vttSubtitlesIndex.value = index;
   }
 

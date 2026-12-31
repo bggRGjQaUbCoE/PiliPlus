@@ -276,6 +276,23 @@ class PlayerFocus extends StatelessWidget {
         }
 
         switch (key) {
+          case LogicalKeyboardKey.keyC:
+            if (!Platform.isMacOS ||
+                event.synthesized ||
+                !const SingleActivator(LogicalKeyboardKey.keyC)
+                    .accepts(event, HardwareKeyboard.instance) ||
+                !hasPlayer) {
+              return false;
+            }
+            final focus = FocusManager.instance.primaryFocus?.context;
+            if (focus?.findAncestorStateOfType<EditableTextState>() != null) {
+              return false;
+            }
+            final video = introController?.videoDetailCtr;
+            if (video == null || video.subtitles.isEmpty) return false;
+            video.toggleSubtitle();
+            return true;
+
           case LogicalKeyboardKey.keyW:
             if (HardwareKeyboard.instance.isMetaPressed) {
               return true;

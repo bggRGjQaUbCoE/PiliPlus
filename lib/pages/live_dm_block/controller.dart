@@ -76,7 +76,7 @@ class LiveDmBlockController extends GetxController
     }
   }
 
-  Future<void> onRemove(int index, Object item) async {
+  Future<void> onRemove(Object item) async {
     assert(item is ShieldUserList || item is String);
     if (item is ShieldUserList) {
       final res = await LiveHttp.liveShieldUser(
@@ -85,14 +85,14 @@ class LiveDmBlockController extends GetxController
         type: 0,
       );
       if (res.isSuccess) {
-        shieldUserList.removeAt(index);
+        shieldUserList.remove(item);
       } else {
         res.toast();
       }
     } else {
       final res = await LiveHttp.delShieldKeyword(keyword: item as String);
       if (res.isSuccess) {
-        keywordList.removeAt(index);
+        keywordList.remove(item);
       } else {
         res.toast();
       }

@@ -12,7 +12,7 @@ abstract class CommonListController<R, T> extends CommonController<R, T> {
   Rx<LoadingState<List<T>?>> loadingState =
       LoadingState<List<T>?>.loading().obs;
 
-  void handleListResponse(List<T> dataList) {}
+  void handleListResponse(List<T> dataList, bool isRefresh) {}
 
   List<T>? getDataList(R response) {
     return response as List<T>?;
@@ -38,7 +38,7 @@ abstract class CommonListController<R, T> extends CommonController<R, T> {
             }
             return;
           }
-          handleListResponse(dataList);
+          handleListResponse(dataList, isRefresh);
           if (isRefresh) {
             checkIsEnd(dataList.length);
             loadingState.value = Success(dataList);

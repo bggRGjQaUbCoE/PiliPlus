@@ -15,7 +15,7 @@ class SysMsgController
   }
 
   @override
-  void handleListResponse(List<MsgSysItem> dataList) {
+  void handleListResponse(List<MsgSysItem> dataList, bool isRefresh) {
     if (cursor == null) {
       msgSysUpdateCursor(dataList.first.cursor);
     }

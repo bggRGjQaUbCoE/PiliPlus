@@ -163,6 +163,10 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
     introController = _initIntroCtr();
 
+    videoDetailController.playOwner = (
+      tag: heroTag,
+      type: introController.runtimeType,
+    );
     _setPlayCallBack();
 
     if (videoDetailController.removeSafeArea) {
@@ -214,7 +218,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   void _setPlayCallBack() {
     PlPlayerController.setPlayCallBack(
       playCallBack,
-      playOwner: (tag: heroTag, type: introController.runtimeType),
+      playOwner: videoDetailController.playOwner,
     );
   }
 

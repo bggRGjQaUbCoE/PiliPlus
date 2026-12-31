@@ -277,11 +277,12 @@ class PlayerFocus extends StatelessWidget {
 
         switch (key) {
           case LogicalKeyboardKey.keyC:
-            if (!Platform.isMacOS ||
+            if (!(Platform.isMacOS || Platform.isWindows) ||
                 event.synthesized ||
                 !const SingleActivator(LogicalKeyboardKey.keyC)
                     .accepts(event, HardwareKeyboard.instance) ||
-                !hasPlayer) {
+                !hasPlayer ||
+                plPlayerController.processing) {
               return false;
             }
             final focus = FocusManager.instance.primaryFocus?.context;
@@ -289,7 +290,11 @@ class PlayerFocus extends StatelessWidget {
               return false;
             }
             final video = introController?.videoDetailCtr;
-            if (video == null || video.subtitles.isEmpty) return false;
+            if (video == null ||
+                !video.videoState.value ||
+                video.subtitles.isEmpty) {
+              return false;
+            }
             video.toggleSubtitle();
             return true;
 

@@ -39,6 +39,14 @@ List<SettingsModel> get replySettings => [
     ),
     onTap: _showReplyLengthDialog,
   ),
+  SwitchModel(
+    title: '显示评论楼层',
+    subtitle: '在评论时间后显示楼层号，每条评论需额外请求一次',
+    leading: const Icon(Icons.tag),
+    setKey: SettingBoxKey.showReplyFloor,
+    defaultVal: false,
+    onChanged: (value) => ReplyItemGrpc.showReplyFloor = value,
+  ),
   const SwitchModel(
     title: '记录评论',
     leading: Icon(Icons.message_outlined),

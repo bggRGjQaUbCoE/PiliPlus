@@ -175,6 +175,9 @@ abstract final class Api {
   // 楼中楼
   static const String replyReplyList = '/x/v2/reply/reply';
 
+  // 单条评论及其楼中楼，root.floor 为楼层号
+  static const String replyDetail = '/x/v2/reply/detail';
+
   // 评论点赞
   static const String likeReply = '/x/v2/reply/action';
 

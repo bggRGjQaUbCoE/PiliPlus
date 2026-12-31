@@ -28,6 +28,7 @@ import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/reply.dart';
 import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/pages/article/view.dart';
+import 'package:PiliPlus/pages/common/reply/reply_floor.dart';
 import 'package:PiliPlus/pages/dynamics/widgets/vote.dart';
 import 'package:PiliPlus/pages/member/widget/medal_widget.dart';
 import 'package:PiliPlus/pages/save_panel/view.dart';
@@ -230,6 +231,7 @@ class ReplyItemGrpc extends StatelessWidget {
   static final _voteRegExp = RegExp(r"^\{vote:\d+?\}$");
   static final _timeRegExp = RegExp(r'^(?:\d+[:：])?\d+[:：]\d+$');
   static bool enableWordRe = Pref.enableWordRe;
+  static bool showReplyFloor = Pref.showReplyFloor;
   static int? replyLengthLimit = Pref.replyLengthLimit;
 
   void _showMore(BuildContext context) => showModalBottomSheet(
@@ -464,26 +466,42 @@ class ReplyItemGrpc extends StatelessWidget {
             _buildFansMedal(memberV2.medal),
         ],
       ),
-      ctime: Text.rich(
-        maxLines: 1,
-        overflow: .ellipsis,
-        style: TextStyle(fontSize: 11, color: colorScheme.outline),
-        TextSpan(
-          text: replyLevel == 0
-              ? DateFormatUtils.format(
-                  replyItem.ctime.toInt(),
-                  format: DateFormatUtils.longFormatDs,
-                )
-              : DateFormatUtils.dateFormat(replyItem.ctime.toInt()),
-          children: replyItem.replyControl.hasLocation()
-              ? [TextSpan(text: ' • ${replyItem.replyControl.location}')]
-              : null,
-        ),
-      ),
+      // 只有一级评论显示楼层，reason 不为空的是已删除或已屏蔽评论的占位
+      ctime: showReplyFloor && reason == null && replyItem.root == .ZERO
+          ? ReplyFloorBuilder(
+              reply: replyItem,
+              builder: (floor) => _buildTime(colorScheme, floor),
+            )
+          : _buildTime(colorScheme),
       fanNum: fanNum,
       garb: garbWidget,
       toUserPage: _toUserPage,
     );
+  }
+
+  Widget _buildTime(ColorScheme colorScheme, [int? floor]) {
+    final child = Text.rich(
+      maxLines: 1,
+      overflow: .ellipsis,
+      style: TextStyle(fontSize: 11, color: colorScheme.outline),
+      TextSpan(
+        text: replyLevel == 0
+            ? DateFormatUtils.format(
+                replyItem.ctime.toInt(),
+                format: DateFormatUtils.longFormatDs,
+              )
+            : DateFormatUtils.dateFormat(replyItem.ctime.toInt()),
+        children: [
+          if (replyItem.replyControl.hasLocation())
+            TextSpan(text: ' • ${replyItem.replyControl.location}'),
+          if (floor != null) TextSpan(text: ' • #$floor'),
+        ],
+      ),
+    );
+    // 右侧有装扮时可能放不下，整行缩小，避免截断楼层号
+    return floor == null
+        ? child
+        : FittedBox(fit: .scaleDown, alignment: .centerLeft, child: child);
   }
 
   Widget _buildFansMedal(MemberV2_Medal medal) {

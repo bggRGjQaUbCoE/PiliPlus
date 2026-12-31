@@ -88,6 +88,30 @@ abstract final class ReplyHttp {
     }
   }
 
+  /// 一级评论的楼层号
+  static Future<LoadingState<int?>> replyFloor({
+    required int oid,
+    required int type,
+    required int rpid,
+  }) async {
+    final res = await Request().get(
+      Api.replyDetail,
+      queryParameters: {
+        'oid': oid,
+        'type': type,
+        'root': rpid,
+        // 楼中楼从很靠后的位置开始取，响应里就不会带上它们
+        'next': 999999999,
+      },
+      options: options,
+    );
+    if (res.data['code'] == 0) {
+      return Success(res.data['data']?['root']?['floor']);
+    } else {
+      return Error(res.data['message'], code: res.data['code']);
+    }
+  }
+
   static Future<LoadingState<void>> hateReply({
     required int type,
     required int action,

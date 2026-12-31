@@ -69,6 +69,23 @@ void main() {
     );
   });
 
+  test('UPOS mirror with explicit port keeps signed host for backup', () {
+    const cosov4483 =
+        'https://upos-sz-mirrorcosov.bilivideo.com:4483/upgcxcode/01/video.m4s'
+        '?os=cosovbv&upsig=cosov-signature';
+    expect(
+      VideoUtils.getCdnUrl(
+        [cosov4483],
+        defaultCDNService: CDNService.backupUrl,
+      ),
+      cosov,
+    );
+    expect(
+      VideoUtils.getCdnUrl([cosov4483], defaultCDNService: CDNService.ali),
+      Uri.parse(cosov).replace(host: CDNService.ali.host).toString(),
+    );
+  });
+
   test('Akamai hostname must match exactly', () {
     const lookalike =
         'https://upos-hz-mirrorakam.akamaized.net.example.com/video.m4s';

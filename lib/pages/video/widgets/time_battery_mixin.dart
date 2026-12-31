@@ -53,6 +53,16 @@ mixin ToolbarAnimMixin<T extends StatefulWidget> on TimeBatteryMixin<T> {
   @override
   void initState() {
     super.initState();
+    // The player (and its showControls state) is shared between pages,
+    // while each page owns a fresh toolbar animation starting hidden.
+    // Sync the initial value so a page entered with controls already
+    // shown does not leave the toolbar/progress bar slid off-screen
+    // until the next toggle.
+    toolbarAnimCtr.value =
+        plPlayerController.showControls.rawValue &&
+            !plPlayerController.controlsLock.rawValue
+        ? 1
+        : 0;
     _controlsListener = plPlayerController.showControls.listen(
       _onControlChanged,
     );

@@ -65,10 +65,19 @@ class RcmdController extends CommonListController with RefreshImplMixin {
   }
 
   @override
-  Future<void> onRefresh() {
+  Future<void> onRefresh() async {
+    if (isLoading) return;
+    final nextPage = page;
     page = 0;
     isEnd = false;
-    return queryData();
+    try {
+      await queryData();
+    } finally {
+      // 刷新失败保留旧列表时，继续从原页码加载。
+      if (page == 0 && loadingState.value.dataOrNull?.isNotEmpty == true) {
+        page = nextPage;
+      }
+    }
   }
 
   void toTopAndRefresh() {

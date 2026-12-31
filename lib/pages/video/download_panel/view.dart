@@ -69,8 +69,16 @@ class _DownloadPanelState extends State<DownloadPanel> {
 
   late final cidSet = widget.cidSet;
   bool _audioOnly = false;
-  VideoQuality _quality = VideoQuality.fromCode(Pref.defaultVideoQa);
-  AudioQuality _audioQuality = AudioQuality.fromCode(Pref.defaultAudioQa);
+  VideoQuality _quality = VideoQuality.fromCode(
+    Pref.downloadVideoQa == Pref.followPlaybackQa
+        ? Pref.defaultVideoQa
+        : Pref.downloadVideoQa,
+  );
+  AudioQuality _audioQuality = AudioQuality.fromCode(
+    Pref.downloadAudioQa == Pref.followPlaybackQa
+        ? Pref.defaultAudioQa
+        : Pref.downloadAudioQa,
+  );
 
   late ThemeData theme;
   ColorScheme get colorScheme => theme.colorScheme;

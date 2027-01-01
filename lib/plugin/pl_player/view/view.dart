@@ -811,7 +811,11 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         child: Obx(() {
           final interactive = videoDetailController.interactive;
           final bool open = interactive.panel.value != null;
-          final Color fg = open ? colorScheme.primary : Colors.white;
+          final Color fg = open
+              ? (colorScheme.isLight
+                    ? colorScheme.inversePrimary
+                    : colorScheme.primary)
+              : Colors.white;
           return Tooltip(
             message: '进度回溯',
             child: InkWell(
@@ -819,7 +823,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
               borderRadius: BorderRadius.circular(8),
               child: SizedBox(
                 width: 68,
-                height: 44,
+                height: 30,
                 child: Center(
                   child: Text(
                     '进度回溯',

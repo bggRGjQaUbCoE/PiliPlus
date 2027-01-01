@@ -163,7 +163,7 @@ class _StoryPanelHost extends StatelessWidget {
                       _RestartButton(onTap: coordinator.restart),
                       const SizedBox(width: 4),
                       _HeaderAction(
-                        icon: Icons.close,
+                        icon: Icons.close_rounded,
                         tooltip: '关闭',
                         onTap: coordinator.closePanel,
                       ),
@@ -193,32 +193,20 @@ class _RestartButton extends StatelessWidget {
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
-          child: const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.refresh, size: 18, color: Colors.white),
-                SizedBox(width: 4),
-                Text(
-                  '重新开始',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    return TextButton.icon(
+      onPressed: onTap,
+      style: TextButton.styleFrom(
+        foregroundColor: Colors.white.withValues(alpha: 0.92),
+        minimumSize: const Size(0, 40),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        shape: const StadiumBorder(),
+        overlayColor: colorScheme.primary.withValues(alpha: 0.16),
+      ),
+      icon: const Icon(Icons.refresh_rounded, size: 18),
+      label: const Text(
+        '重新开始',
+        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
       ),
     );
   }
@@ -235,24 +223,14 @@ class _HeaderAction extends StatelessWidget {
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(24),
-          child: SizedBox(
-            width: 48,
-            height: 48,
-            child: Icon(
-              icon,
-              color: Colors.white,
-              size: icon == Icons.close ? 22 : 20,
-            ),
-          ),
-        ),
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onTap,
+      style: IconButton.styleFrom(
+        foregroundColor: Colors.white.withValues(alpha: 0.92),
+        minimumSize: const Size(48, 48),
       ),
+      icon: Icon(icon, size: icon == Icons.close_rounded ? 22 : 20),
     );
   }
 }
@@ -300,29 +278,31 @@ class _QuestionLayer extends StatelessWidget {
             ? countdownChipTop(controlsVisible: true) + safe.top
             : countdownChipTop(controlsVisible: false) +
                   (fullScreen ? safe.top : 0);
+        final bool panelOpen = coordinator.panel.value != null;
         return Stack(
           clipBehavior: Clip.hardEdge,
           children: [
             _FadeIn(duration: question?.fadeIn, child: body),
-            AnimatedPositioned(
-              duration: kOverlayFollowDuration,
-              curve: Curves.easeOut,
-              top: top,
-              right: 12 + safe.right,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (!controlsVisible)
-                    _ReplaySegmentButton(
-                      onTap: coordinator.replayCurrentSegment,
-                    ),
-                  if (hasCountdown) ...[
-                    if (!controlsVisible) const SizedBox(width: 8),
-                    _CountdownChip(coordinator: coordinator),
+            if (!panelOpen)
+              AnimatedPositioned(
+                duration: kOverlayFollowDuration,
+                curve: Curves.easeOut,
+                top: top,
+                right: 12 + safe.right,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (!controlsVisible)
+                      _ReplaySegmentButton(
+                        onTap: coordinator.replayCurrentSegment,
+                      ),
+                    if (hasCountdown) ...[
+                      if (!controlsVisible) const SizedBox(width: 8),
+                      _CountdownChip(coordinator: coordinator),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
           ],
         );
       },
@@ -337,37 +317,21 @@ class _ReplaySegmentButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Tooltip(
       message: '重播本段',
-      child: Material(
-        color: Colors.black.withValues(alpha: 0.35),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(22),
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+      child: FilledButton.tonalIcon(
+        onPressed: onTap,
+        style: FilledButton.styleFrom(
+          backgroundColor: Colors.black.withValues(alpha: 0.42),
+          foregroundColor: Colors.white,
+          minimumSize: const Size(68, 40),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          shape: const StadiumBorder(),
+          tapTargetSize: MaterialTapTargetSize.padded,
+          visualDensity: VisualDensity.compact,
         ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 68, minHeight: 44),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.replay, size: 17, color: Colors.white),
-                  const SizedBox(width: 4),
-                  const Text(
-                    '重播',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+        icon: const Icon(Icons.replay_rounded, size: 17),
+        label: const Text(
+          '重播',
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
         ),
       ),
     );
@@ -1001,6 +965,7 @@ class _VisibleVarsBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final bool narrow = MediaQuery.sizeOf(context).width < 480;
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 44),
@@ -1008,19 +973,24 @@ class _VisibleVarsBar extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(left: 12, right: 6),
-            child: const Icon(
+            child: Icon(
               Icons.stars_rounded,
               size: 16,
-              color: kSteinAccent,
+              color: colorScheme.primary,
             ),
           ),
           Expanded(
             child: vars.isEmpty
-                ? const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 6),
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
                     child: Text(
                       '暂无公开变量',
-                      style: TextStyle(color: Colors.white54, fontSize: 12),
+                      style: TextStyle(
+                        color: colorScheme.onSurfaceVariant.withValues(
+                          alpha: 0.8,
+                        ),
+                        fontSize: 12,
+                      ),
                     ),
                   )
                 : SingleChildScrollView(
@@ -1034,24 +1004,28 @@ class _VisibleVarsBar extends StatelessWidget {
                               height: 14,
                               margin: const EdgeInsets.symmetric(horizontal: 8),
                               color: vars[i].isHidden != vars[i - 1].isHidden
-                                  ? Colors.white38
-                                  : Colors.white24,
+                                  ? colorScheme.outlineVariant
+                                  : colorScheme.outlineVariant.withValues(
+                                      alpha: 0.6,
+                                    ),
                             ),
                           if (vars[i].isHidden)
                             Container(
                               margin: const EdgeInsets.only(right: 4),
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 3,
-                                vertical: 0.5,
+                                horizontal: 4,
+                                vertical: 1,
                               ),
                               decoration: BoxDecoration(
-                                color: Colors.amber.withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(3),
+                                color: colorScheme.tertiaryContainer.withValues(
+                                  alpha: 0.85,
+                                ),
+                                borderRadius: BorderRadius.circular(6),
                               ),
-                              child: const Text(
+                              child: Text(
                                 '隐',
                                 style: TextStyle(
-                                  color: Colors.amberAccent,
+                                  color: colorScheme.onTertiaryContainer,
                                   fontSize: 9,
                                 ),
                               ),
@@ -1060,7 +1034,7 @@ class _VisibleVarsBar extends StatelessWidget {
                             vars[i].name,
                             style: TextStyle(
                               color: vars[i].isHidden
-                                  ? Colors.amberAccent.withValues(alpha: 0.85)
+                                  ? colorScheme.primary
                                   : Colors.white70,
                               fontSize: 12,
                             ),
@@ -1070,7 +1044,7 @@ class _VisibleVarsBar extends StatelessWidget {
                             _fmt(vars[i].value),
                             style: TextStyle(
                               color: vars[i].isHidden
-                                  ? Colors.amberAccent
+                                  ? colorScheme.primary
                                   : Colors.white,
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
@@ -1082,40 +1056,47 @@ class _VisibleVarsBar extends StatelessWidget {
                   ),
           ),
           if (hasHiddenVars) ...[
-            Container(width: 1, height: 18, color: Colors.white12),
+            Container(
+              width: 1,
+              height: 18,
+              color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+            ),
             ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 44),
-              child: InkWell(
-                onTap: onToggleHidden,
-                borderRadius: BorderRadius.circular(8),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        showHiddenVars
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined,
-                        size: 16,
-                        color: showHiddenVars
-                            ? Colors.amberAccent
-                            : Colors.white60,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        showHiddenVars
-                            ? '已显示隐藏变量'
-                            : (narrow ? '隐藏变量' : '显示隐藏变量'),
-                        style: TextStyle(
-                          color: showHiddenVars
-                              ? Colors.amberAccent
-                              : Colors.white60,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
+              child: Center(
+                child: FilterChip(
+                  selected: showHiddenVars,
+                  onSelected: (_) => onToggleHidden(),
+                  showCheckmark: false,
+                  avatar: Icon(
+                    showHiddenVars
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    size: 16,
+                    color: showHiddenVars
+                        ? colorScheme.onPrimaryContainer
+                        : Colors.white60,
                   ),
+                  label: Text(
+                    showHiddenVars ? '已显示隐藏变量' : (narrow ? '隐藏变量' : '显示隐藏变量'),
+                    style: TextStyle(
+                      color: showHiddenVars
+                          ? colorScheme.onPrimaryContainer
+                          : Colors.white60,
+                      fontSize: 12,
+                    ),
+                  ),
+                  backgroundColor: Colors.transparent,
+                  selectedColor: colorScheme.primaryContainer,
+                  side: BorderSide(
+                    color: showHiddenVars
+                        ? colorScheme.primary.withValues(alpha: 0.6)
+                        : colorScheme.outlineVariant.withValues(alpha: 0.5),
+                  ),
+                  shape: const StadiumBorder(),
+                  materialTapTargetSize: MaterialTapTargetSize.padded,
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
                 ),
               ),
             ),
@@ -1145,26 +1126,29 @@ class _TimelineChapterSlot extends StatelessWidget {
   final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final String title =
         checkpoint.title ??
         ('第' + (checkpoint.edgeId?.toString() ?? '?') + '节');
-    final Color titleColor = isCurrent ? Colors.white : const Color(0xFF18191C);
+    final Color titleColor = isCurrent
+        ? colorScheme.onPrimary
+        : colorScheme.onSurface;
     final Widget card = Opacity(
       opacity: locked && !isCurrent ? 0.5 : 1,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(12),
           child: Container(
             width: cardWidth,
             decoration: BoxDecoration(
-              color: const Color(0xFF141922),
-              borderRadius: BorderRadius.circular(8),
+              color: colorScheme.surfaceContainerHigh.withValues(alpha: 0.92),
+              borderRadius: BorderRadius.circular(12),
               border: Border.all(
                 color: isCurrent
-                    ? kSteinAccent
-                    : Colors.white.withValues(alpha: 0.45),
+                    ? colorScheme.primary
+                    : colorScheme.outlineVariant.withValues(alpha: 0.6),
                 width: isCurrent ? 2 : 1,
               ),
             ),
@@ -1185,27 +1169,27 @@ class _TimelineChapterSlot extends StatelessWidget {
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   color: isCurrent
-                      ? kSteinAccent
-                      : Colors.white.withValues(alpha: 0.92),
+                      ? colorScheme.primary
+                      : colorScheme.surfaceContainerHigh,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (isCurrent)
-                        const Padding(
-                          padding: EdgeInsets.only(right: 3),
+                        Padding(
+                          padding: const EdgeInsets.only(right: 3),
                           child: Icon(
                             Icons.place,
                             size: 14,
-                            color: Colors.white,
+                            color: colorScheme.onPrimary,
                           ),
                         ),
                       if (locked && !isCurrent)
-                        const Padding(
-                          padding: EdgeInsets.only(right: 3),
+                        Padding(
+                          padding: const EdgeInsets.only(right: 3),
                           child: Icon(
                             Icons.lock_outline,
                             size: 13,
-                            color: Color(0x9918191C),
+                            color: colorScheme.onSurfaceVariant,
                           ),
                         ),
                       Expanded(
@@ -1243,8 +1227,8 @@ class _TimelineChapterSlot extends StatelessWidget {
                 width: 20,
                 height: 1.5,
                 color: isCurrent
-                    ? kSteinAccent.withValues(alpha: 0.85)
-                    : Colors.white.withValues(alpha: 0.55),
+                    ? colorScheme.primary.withValues(alpha: 0.85)
+                    : colorScheme.outlineVariant,
               ),
             ),
           ),
@@ -1263,12 +1247,20 @@ class _LeafLayer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool fullScreen = plPlayerController.isFullScreen.value;
-    final ButtonStyle base = OutlinedButton.styleFrom(
-      foregroundColor: Colors.white,
-      backgroundColor: Colors.white.withValues(alpha: 0.16),
-      minimumSize: const Size(0, 48),
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final ButtonStyle primaryStyle = FilledButton.styleFrom(
+      backgroundColor: colorScheme.primaryContainer,
+      foregroundColor: colorScheme.onPrimaryContainer,
+      minimumSize: const Size(0, 44),
       padding: const EdgeInsets.symmetric(horizontal: 20),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      shape: const StadiumBorder(),
+    );
+    final ButtonStyle secondaryStyle = OutlinedButton.styleFrom(
+      foregroundColor: Colors.white.withValues(alpha: 0.92),
+      side: BorderSide(color: colorScheme.outlineVariant),
+      minimumSize: const Size(0, 44),
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      shape: const StadiumBorder(),
     );
     return Container(
       color: Colors.black.withValues(alpha: 0.72),
@@ -1292,8 +1284,8 @@ class _LeafLayer extends StatelessWidget {
                 runSpacing: 10,
                 alignment: WrapAlignment.center,
                 children: [
-                  OutlinedButton.icon(
-                    style: base,
+                  FilledButton.tonalIcon(
+                    style: primaryStyle,
                     onPressed: () {
                       if (!fullScreen) {
                         plPlayerController.triggerFullScreen(status: true);
@@ -1304,9 +1296,9 @@ class _LeafLayer extends StatelessWidget {
                     label: Text(fullScreen ? '进度回溯' : '全屏回溯'),
                   ),
                   OutlinedButton.icon(
-                    style: base,
+                    style: secondaryStyle,
                     onPressed: coordinator.restart,
-                    icon: const Icon(Icons.refresh, size: 18),
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
                     label: const Text('重新开始'),
                   ),
                 ],

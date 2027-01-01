@@ -18,6 +18,14 @@ class Skin {
   /// 按钮按下态文字颜色
   String? choiceBtnStatePressColor;
 
+  /// 标题阴影偏移与模糊（@3x 像素）
+  double? titleShadowOffsetX;
+  double? titleShadowOffsetY;
+  double? titleShadowRadius;
+
+  /// 进度条阴影色
+  String? progressbarShadowColor;
+
   Skin({
     this.choiceImage,
     this.titleTextColor,
@@ -25,6 +33,10 @@ class Skin {
     this.progressbarColor,
     this.choiceBtnStateNormalColor,
     this.choiceBtnStatePressColor,
+    this.titleShadowOffsetX,
+    this.titleShadowOffsetY,
+    this.titleShadowRadius,
+    this.progressbarShadowColor,
   });
 
   factory Skin.fromJson(dynamic json) {
@@ -32,6 +44,12 @@ class Skin {
       return Skin();
     }
     String? str(String key) => json[key] is String ? json[key] as String : null;
+    double? num_(String key) {
+      final dynamic v = json[key];
+      if (v is num) return v.toDouble();
+      if (v is String) return double.tryParse(v);
+      return null;
+    }
     return Skin(
       choiceImage: str('choice_image'),
       titleTextColor: str('title_text_color'),
@@ -39,6 +57,10 @@ class Skin {
       progressbarColor: str('progressbar_color'),
       choiceBtnStateNormalColor: str('choice_btn_state_normal_color'),
       choiceBtnStatePressColor: str('choice_btn_state_press_color'),
+      titleShadowOffsetX: num_('title_shadow_offset_x'),
+      titleShadowOffsetY: num_('title_shadow_offset_y'),
+      titleShadowRadius: num_('title_shadow_radius'),
+      progressbarShadowColor: str('progressbar_shadow_color'),
     );
   }
 

@@ -9,6 +9,7 @@ import 'package:PiliPlus/pages/video/interactive/interactive_cover.dart';
 import 'package:PiliPlus/pages/video/interactive/interactive_coordinator.dart';
 import 'package:PiliPlus/pages/video/interactive/interactive_layout.dart';
 import 'package:PiliPlus/pages/video/interactive/interactive_session.dart' show NodePlan;
+import 'package:PiliPlus/pages/video/interactive/interactive_skin_atlas.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
@@ -56,7 +57,7 @@ class _SteinOverlayState extends State<SteinOverlay> {
       }
       final Widget? layer = switch (state) {
         SteinQuestion(:final NodePlan plan) when visible => _QuestionLayer(coordinator: coordinator, plan: plan, plPlayerController: widget.plPlayerController, controlsVisible: controlsVisible),
-        SteinLeaf() when visible => _LeafLayer(coordinator: coordinator),
+        SteinLeaf() when visible => _LeafLayer(coordinator: coordinator, plPlayerController: widget.plPlayerController),
         SteinError(:final String message) when visible => _ErrorLayer(coordinator: coordinator, message: message),
         _ => null,
       };
@@ -84,22 +85,29 @@ class _StoryPanelHost extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final EdgeInsets safe = MediaQuery.viewPaddingOf(context);
-    return Material(color: kSteinPanelBg, child: Obx(() {
-      final bool small = MediaQuery.sizeOf(context).height < 320;
+    final bool small = MediaQuery.sizeOf(context).height < 320;
+    return Material(color: Colors.transparent, child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: <Color>[Colors.black.withValues(alpha: 0.35), Colors.black.withValues(alpha: 0.92)], stops: const <double>[0, 0.55])), child: Obx(() {
       return Column(children: [
-        SafeArea(bottom: false, left: false, right: false, child: SizedBox(height: small ? 44 : kStoryHeaderHeight, child: Padding(padding: EdgeInsets.fromLTRB(12 + safe.left, 0, 4 + safe.right, 0), child: Row(children: [
-          const Icon(Icons.history, size: 19, color: kSteinAccent),
-          const SizedBox(width: 6),
-          const Text('进度回溯', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)),
+        SafeArea(bottom: false, left: false, right: false, child: SizedBox(height: small ? 44 : 48, child: Padding(padding: EdgeInsets.fromLTRB(20 + safe.left, 0, 8 + safe.right, 0), child: Row(children: [
+          const Text('进度回溯', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
           const Spacer(),
-          _HeaderAction(icon: Icons.replay, tooltip: '重新开始', onTap: coordinator.restart),
+          _RestartButton(onTap: coordinator.restart),
           const SizedBox(width: 4),
           _HeaderAction(icon: Icons.close, tooltip: '关闭', onTap: coordinator.closePanel),
         ])))),
         Container(height: 1, color: Colors.white12),
         Expanded(child: ClipRect(child: Listener(behavior: HitTestBehavior.opaque, child: _BacktrackPanel(coordinator: coordinator)))),
       ]);
-    }));
+    })));
+  }
+}
+
+class _RestartButton extends StatelessWidget {
+  const _RestartButton({required this.onTap});
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    return Material(color: Colors.transparent, child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(8), child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 44), child: const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.refresh, size: 18, color: Colors.white), SizedBox(width: 4), Text('重新开始', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500))])))));
   }
 }
 
@@ -180,30 +188,6 @@ class _CountdownChip extends StatelessWidget {
   }
 }
 
-class _ScoreboardHud extends StatelessWidget {
-  const _ScoreboardHud({required this.coordinator});
-  final InteractiveCoordinator coordinator;
-  @override
-  Widget build(BuildContext context) {
-    return Obx(() {
-      coordinator.varsRevision.value;
-      final List<({String label, String value, double raw})> vars = coordinator.visibleVars;
-      if (vars.isEmpty) return const SizedBox.shrink();
-      final List<({String label, String value, double raw})> shown = vars.take(3).toList();
-      final int rest = vars.length - shown.length;
-      return GestureDetector(onTap: () => coordinator.openPanel(SteinPanel.history), child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.56), borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.white12)), child: Row(mainAxisSize: MainAxisSize.min, children: [
-        for (int i = 0; i < shown.length; i++) ...[
-          if (i > 0) Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: Container(width: 1, height: 12, color: Colors.white24)),
-          Text(shown[i].label, style: TextStyle(color: Colors.white.withValues(alpha: 0.72), fontSize: 11)),
-          const SizedBox(width: 4),
-          Text(shown[i].value, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
-        ],
-        if (rest > 0) Padding(padding: const EdgeInsets.only(left: 8), child: Text('+' + rest.toString(), style: const TextStyle(color: kSteinAccent, fontSize: 11, fontWeight: FontWeight.w600))),
-      ])));
-    });
-  }
-}
-
 Color? _skinColor(String? hex) {
   final int? v = Skin.argbToValue(hex);
   if (v == null || ((v >> 24) & 0xFF) == 0) return null;
@@ -220,8 +204,8 @@ class _BottomChoices extends StatelessWidget {
   Widget build(BuildContext context) {
     final List<Choice> choices = plan.visibleChoices;
     final Skin? skin = plan.node.edges?.skin;
-    final Color normalColor = _skinColor(skin?.choiceBtnStateNormalColor) ?? Colors.white;
-    final Color pressColor = _skinColor(skin?.choiceBtnStatePressColor) ?? kSteinAccent;
+    final Color normalColor = _skinColor(skin?.titleTextColor) ?? _skinColor(skin?.choiceBtnStateNormalColor) ?? Colors.white;
+    final Color pressColor = _skinColor(skin?.choiceBtnStatePressColor) ?? normalColor;
     final Color progressColor = _skinColor(skin?.progressbarColor) ?? kSteinAccent;
     final EdgeInsets safe = _safeOf(context, plPlayerController);
     const double gutter = 8;
@@ -229,18 +213,67 @@ class _BottomChoices extends StatelessWidget {
       final Size area = Size(constraints.maxWidth, constraints.maxHeight);
       final Rect rect = _videoRect(plPlayerController, area);
       final double usable = rect.width * 0.94;
-      final bool shortLabels = choices.every((Choice c) => (c.option ?? c.title ?? '').length <= 12);
-      final bool compactThree = choices.length == 3 && rect.height < 260 && shortLabels;
+      final bool shortLabels = choices.every((Choice c) => (c.option ?? c.title ?? '').length <= 18);
+      final double colW3 = (usable - gutter * 2) / 3;
+      final bool compactThree = choices.length == 3 && rect.height < 280 && shortLabels && colW3 >= 92;
       final int columns = compactThree ? 3 : (choices.length >= 2 ? choiceColumns(usableWidth: usable, gutter: gutter) : 1);
       final double itemWidth = columns == 1 ? usable : (usable - gutter * (columns - 1)) / columns;
+      final int? dw = plan.node.edges?.dimension?.displayWidth;
+      final int? dh = plan.node.edges?.dimension?.displayHeight;
+      final Size sourceSize = Size(dw?.toDouble() ?? 0, dh?.toDouble() ?? 0);
+      final List<Shadow>? shadows = _titleShadows(skin, normalColor);
+      final Widget buttons = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (plan.question?.isTimed == true) Padding(padding: const EdgeInsets.only(bottom: 8), child: _CountdownBar(coordinator: coordinator, totalMs: plan.question!.duration!, color: progressColor)),
+        Wrap(spacing: gutter, runSpacing: gutter, children: [
+          for (int i = 0; i < choices.length; i++)
+            SizedBox(
+              width: (columns == 2 && choices.length.isOdd && i == choices.length - 1) ? usable : itemWidth,
+              child: _ChoiceButton(
+                choice: choices[i],
+                text: choices[i].option ?? choices[i].title ?? '选项',
+                skinUrl: skin?.choiceImage,
+                videoRect: rect,
+                sourceSize: sourceSize,
+                normalColor: normalColor,
+                pressColor: pressColor,
+                shadows: shadows,
+                fontSize: compactThree ? 12.5 : 14.5,
+                contentPadding: compactThree ? const EdgeInsets.symmetric(horizontal: 10, vertical: 6) : const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                onTap: () => coordinator.selectChoice(choices[i]),
+              ),
+            ),
+        ]),
+      ]);
       return Stack(clipBehavior: Clip.none, children: [
-        AnimatedPositioned(duration: kOverlayFollowDuration, curve: Curves.easeOut, left: rect.left + (rect.width - usable) / 2, bottom: bottomChoicesOffset(areaHeight: area.height, videoRect: rect, controlsVisible: controlsVisible, safeBottom: safe.bottom, controlsGap: 12), width: usable, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (plan.question?.isTimed == true) Padding(padding: const EdgeInsets.only(bottom: 8), child: _CountdownBar(coordinator: coordinator, totalMs: plan.question!.duration!, color: progressColor)),
-          Wrap(spacing: gutter, runSpacing: gutter, children: [for (int i = 0; i < choices.length; i++) SizedBox(width: (columns == 2 && choices.length.isOdd && i == choices.length - 1) ? usable : itemWidth, child: _ChoiceButton(text: choices[i].option ?? choices[i].title ?? '选项', normalColor: normalColor, pressColor: pressColor, onTap: () => coordinator.selectChoice(choices[i]))) ]),
-        ])),
+        Positioned(
+          left: rect.left,
+          width: rect.width,
+          bottom: area.height - rect.bottom,
+          height: math.min(rect.height * 0.38, 180),
+          child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: <Color>[Colors.black.withValues(alpha: 0.68), Colors.black.withValues(alpha: 0.25), Colors.transparent], stops: const <double>[0, 0.55, 1])))),
+        ),
+        AnimatedPositioned(
+          duration: kOverlayFollowDuration,
+          curve: Curves.easeOut,
+          left: rect.left + (rect.width - usable) / 2,
+          bottom: bottomChoicesOffset(areaHeight: area.height, videoRect: rect, controlsVisible: controlsVisible, safeBottom: safe.bottom, controlsGap: 12),
+          width: usable,
+          child: buttons,
+        ),
       ]);
     });
   }
+}
+
+List<Shadow>? _titleShadows(Skin? skin, Color textColor) {
+  final Color? sc = _skinColor(skin?.titleShadowColor);
+  if (sc != null) {
+    return <Shadow>[Shadow(color: sc, offset: Offset((skin?.titleShadowOffsetX ?? 0) / 3, (skin?.titleShadowOffsetY ?? 3) / 3), blurRadius: (skin?.titleShadowRadius ?? 4.5) / 3)];
+  }
+  if (textColor.computeLuminance() >= 0.5) {
+    return <Shadow>[Shadow(color: Colors.black.withValues(alpha: 0.55), offset: const Offset(0, 1), blurRadius: 2)];
+  }
+  return null;
 }
 
 class _CountdownBar extends StatelessWidget {
@@ -257,18 +290,65 @@ class _CountdownBar extends StatelessWidget {
   }
 }
 
-class _ChoiceButton extends StatelessWidget {
-  const _ChoiceButton({required this.text, required this.onTap, required this.normalColor, required this.pressColor});
+class _ChoiceButton extends StatefulWidget {
+  const _ChoiceButton({required this.choice, required this.text, required this.skinUrl, required this.videoRect, required this.sourceSize, required this.normalColor, required this.pressColor, required this.shadows, required this.fontSize, required this.contentPadding, required this.onTap});
+  final Choice choice;
   final String text;
-  final VoidCallback onTap;
+  final String? skinUrl;
+  final Rect videoRect;
+  final Size sourceSize;
   final Color normalColor;
   final Color pressColor;
+  final List<Shadow>? shadows;
+  final double fontSize;
+  final EdgeInsets contentPadding;
+  final VoidCallback onTap;
+  @override
+  State<_ChoiceButton> createState() => _ChoiceButtonState();
+}
+
+class _ChoiceButtonState extends State<_ChoiceButton> {
+  bool _pressed = false;
+  void _setPressed(bool v) { if (_pressed != v && mounted) setState(() => _pressed = v); }
   @override
   Widget build(BuildContext context) {
-    final bool darkText = normalColor.computeLuminance() < 0.5;
-    final Color bg = darkText ? Colors.white.withValues(alpha: 0.86) : Colors.black.withValues(alpha: 0.68);
-    final Color border = darkText ? Colors.white.withValues(alpha: 0.6) : Colors.white.withValues(alpha: 0.42);
-    return Material(color: bg, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: border, width: 1)), clipBehavior: Clip.antiAlias, child: InkWell(onTap: onTap, splashColor: pressColor.withValues(alpha: 0.35), highlightColor: pressColor.withValues(alpha: 0.22), child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 44), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10), child: Center(child: Text(text, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: normalColor, fontSize: 14.5, height: 1.25, fontWeight: FontWeight.w500)))))));
+    final TextStyle style = TextStyle(color: widget.normalColor, fontSize: widget.fontSize, height: 1.25, fontWeight: FontWeight.w500, shadows: widget.shadows);
+    final Widget label = Text(widget.text, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: style);
+    final String? customUrl = InteractiveSkinAtlasCache.normalizeSkinUrl(widget.choice.customImageUrl);
+    final bool hasCustom = customUrl != null && (widget.choice.customImageWidth ?? 0) > 0 && (widget.choice.customImageHeight ?? 0) > 0;
+    final bool darkText = widget.normalColor.computeLuminance() < 0.45;
+    Widget fallbackSurface() => Container(
+      constraints: const BoxConstraints(minHeight: 44),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: darkText ? Colors.white.withValues(alpha: 0.90) : Colors.black.withValues(alpha: _pressed ? 0.78 : 0.68), border: Border.all(color: darkText ? Colors.black87 : (_pressed ? widget.pressColor : Colors.white.withValues(alpha: 0.42)), width: darkText ? 1.5 : 1)),
+      child: Padding(padding: widget.contentPadding, child: Center(child: label)),
+    );
+    Widget content;
+    if (hasCustom) {
+      final double scale = widget.sourceSize.width > 0 ? widget.videoRect.width / widget.sourceSize.width : 1.0;
+      final double w = math.min((widget.choice.customImageWidth! * scale).clamp(44.0, widget.videoRect.width * 0.45), widget.videoRect.width);
+      final double h = math.min((widget.choice.customImageHeight! * scale).clamp(44.0, widget.videoRect.height * 0.45), widget.videoRect.height);
+      content = SizedBox(width: w, height: h, child: Transform.rotate(angle: (widget.choice.customImageRotate ?? 0) * math.pi / 180, child: Image.network(customUrl!, fit: BoxFit.contain, errorBuilder: (BuildContext context, Object error, StackTrace? stackTrace) => fallbackSurface())));
+    } else {
+      content = FutureBuilder<InteractiveSkinAtlas?>(
+        future: InteractiveSkinAtlasCache.load(widget.skinUrl),
+        builder: (BuildContext context, AsyncSnapshot<InteractiveSkinAtlas?> snapshot) {
+          final InteractiveSkinAtlas? atlas = snapshot.data;
+          if (atlas != null && atlas.hasVisibleSlice1) {
+            return CustomPaint(
+              painter: SkinNineSlicePainter(atlas: atlas, slice: atlas.slice1, center: atlas.center1, overlay: _pressed ? widget.pressColor.withValues(alpha: 0.18) : null),
+              child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 44), child: Padding(padding: widget.contentPadding, child: Center(child: label))),
+            );
+          }
+          return fallbackSurface();
+        },
+      );
+    }
+    return AnimatedScale(
+      scale: _pressed ? 0.96 : 1.0,
+      duration: Duration(milliseconds: _pressed ? 90 : 110),
+      curve: Curves.easeOutCubic,
+      child: Material(color: Colors.transparent, child: InkWell(onTapDown: (_) => _setPressed(true), onTapUp: (_) => _setPressed(false), onTapCancel: () => _setPressed(false), onTap: widget.onTap, borderRadius: BorderRadius.circular(8), child: content)),
+    );
   }
 }
 
@@ -312,9 +392,7 @@ class _BacktrackPanelState extends State<_BacktrackPanel> {
       if (!mounted || !_scroll.hasClients) return;
       final double contentWidth = count * slotWidth;
       double target = 0;
-      if (contentWidth >= viewWidth) {
-        target = (current * slotWidth - viewWidth * 0.55).clamp(0.0, _scroll.position.maxScrollExtent);
-      }
+      if (contentWidth > viewWidth) target = (current * slotWidth - viewWidth * 0.62).clamp(0.0, _scroll.position.maxScrollExtent);
       if ((_scroll.offset - target).abs() > 1) _scroll.jumpTo(target);
     });
   }
@@ -328,21 +406,18 @@ class _BacktrackPanelState extends State<_BacktrackPanel> {
       final bool locked = list.length > 1 && !coordinator.canBacktrack;
       final List<({String name, double value})> vars = coordinator.session.visibleVars;
       return Column(children: [
-        Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 4), child: Row(children: [const Spacer(), Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), decoration: BoxDecoration(color: const Color(0x2400AEEC), borderRadius: BorderRadius.circular(12)), child: Text(list.isEmpty ? '第 0 / 0 节' : '第 ' + (current + 1).toString() + ' / ' + list.length.toString() + ' 节', style: const TextStyle(color: kSteinAccent, fontSize: 12, fontWeight: FontWeight.w600)))])),
-        Expanded(child: list.isEmpty ? const Center(child: Text('暂无回溯记录', style: TextStyle(color: Colors.white70))) : LayoutBuilder(builder: (BuildContext context, BoxConstraints constraints) {
+        Expanded(child: list.isEmpty ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [const Text('暂无可回溯的剧情节点', style: TextStyle(color: Colors.white70)), const SizedBox(height: 10), OutlinedButton(onPressed: coordinator.retry, child: const Text('刷新'))])) : LayoutBuilder(builder: (BuildContext context, BoxConstraints constraints) {
           final double viewWidth = constraints.maxWidth;
-          final bool landscape = viewWidth > constraints.maxHeight;
-          final bool narrow = viewWidth < 340;
-          final double cardWidth = chapterCardWidth(viewWidth, portrait: !landscape, narrow: narrow);
-          final double slotWidth = chapterSlotWidth(cardWidth);
-          final double sidePad = math.max(12.0, (viewWidth - list.length * slotWidth) / 2);
+          final double cardWidth = (viewWidth * 0.22).clamp(132.0, 168.0);
+          const double connector = 20;
+          final double slotWidth = cardWidth + connector;
           _scheduleScroll(list.length, current, viewWidth, slotWidth);
-          return ListView.builder(controller: _scroll, scrollDirection: Axis.horizontal, padding: EdgeInsets.symmetric(horizontal: sidePad), itemExtent: slotWidth, itemCount: list.length, itemBuilder: (BuildContext context, int index) {
+          return ListView.builder(controller: _scroll, scrollDirection: Axis.horizontal, padding: EdgeInsets.only(left: 20 + safe.left, right: 20 + safe.right, top: 14, bottom: 10), itemExtent: slotWidth, itemCount: list.length, itemBuilder: (BuildContext context, int index) {
             final InteractiveCheckpoint cp = list[index];
-            return _TimelineChapterSlot(checkpoint: cp, index: index, isCurrent: index == current, reached: index <= current, count: list.length, cardWidth: cardWidth, locked: locked, onTap: (index == current || locked) ? null : () { coordinator.closePanel(resumePlay: false); coordinator.backtrackTo(index); });
+            return _TimelineChapterSlot(checkpoint: cp, index: index, isCurrent: index == current, count: list.length, cardWidth: cardWidth, locked: locked, onTap: (index == current || locked) ? null : () { coordinator.closePanel(resumePlay: false); coordinator.backtrackTo(index); });
           });
         })),
-        Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4), child: Text(locked ? '当前章节已锁定，暂不支持回溯' : '提示：点击任意历史章节可回溯至此节点并还原当时变量状态', style: TextStyle(color: locked ? Colors.orangeAccent : Colors.white54, fontSize: 11), textAlign: TextAlign.center)),
+        Padding(padding: EdgeInsets.symmetric(horizontal: 20 + safe.left, vertical: 4), child: Text(list.length <= 1 ? '继续观看并做出选择后可在此回溯进度' : (locked ? '当前剧情不支持进度回溯' : '点击历史节点可回溯并还原当时变量'), style: TextStyle(color: locked ? Colors.orangeAccent : Colors.white54, fontSize: 11), textAlign: TextAlign.left)),
         if (vars.isNotEmpty) _VisibleVarsBar(vars: vars),
         SizedBox(height: 8 + safe.bottom),
       ]);
@@ -368,52 +443,42 @@ class _VisibleVarsBar extends StatelessWidget {
 }
 
 class _TimelineChapterSlot extends StatelessWidget {
-  const _TimelineChapterSlot({required this.checkpoint, required this.index, required this.isCurrent, required this.reached, required this.count, required this.cardWidth, required this.locked, this.onTap});
+  const _TimelineChapterSlot({required this.checkpoint, required this.index, required this.isCurrent, required this.count, required this.cardWidth, required this.locked, this.onTap});
   final InteractiveCheckpoint checkpoint;
   final int index;
   final bool isCurrent;
-  final bool reached;
   final int count;
   final double cardWidth;
   final bool locked;
   final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) {
-    final Color lineColor = reached ? const Color(0x7300AEEC) : Colors.white24;
-    final Widget track = SizedBox(width: cardWidth, height: 28, child: Row(children: [
-      Expanded(child: Container(height: 2, color: index > 0 ? lineColor : Colors.transparent)),
-      Container(width: 22, height: 22, decoration: BoxDecoration(shape: BoxShape.circle, color: isCurrent ? kSteinAccent : const Color(0x3300AEEC), border: Border.all(color: kSteinAccent, width: 1.5), boxShadow: isCurrent ? <BoxShadow>[BoxShadow(color: const Color(0x4000AEEC), blurRadius: 0, spreadRadius: 3)] : null), child: Icon(isCurrent ? Icons.place : Icons.check, size: isCurrent ? 14 : 13, color: Colors.white)),
-      Expanded(child: Container(height: 2, color: index < count - 1 ? lineColor : Colors.transparent)),
-    ]));
     final String title = checkpoint.title ?? ('第' + (checkpoint.edgeId?.toString() ?? '?') + '节');
-    final Widget card = Container(width: cardWidth, decoration: BoxDecoration(color: const Color(0xFF141922), borderRadius: BorderRadius.circular(8), border: Border.all(color: isCurrent ? kSteinAccent : Colors.white24, width: isCurrent ? 2 : 1)), clipBehavior: Clip.antiAlias, child: Column(mainAxisSize: MainAxisSize.min, children: [
+    final Color titleColor = isCurrent ? Colors.white : const Color(0xFF18191C);
+    final Widget card = Opacity(opacity: locked && !isCurrent ? 0.5 : 1, child: Material(color: Colors.transparent, child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(8), child: Container(width: cardWidth, decoration: BoxDecoration(color: const Color(0xFF141922), borderRadius: BorderRadius.circular(8), border: Border.all(color: isCurrent ? kSteinAccent : Colors.white.withValues(alpha: 0.45), width: isCurrent ? 2 : 1)), clipBehavior: Clip.antiAlias, child: Column(mainAxisSize: MainAxisSize.min, children: [
       AspectRatio(aspectRatio: 16 / 9, child: SteinCover(src: checkpoint.cover, seed: checkpoint.edgeId ?? index, index: index)),
-      Container(width: double.infinity, constraints: const BoxConstraints(minHeight: 32), padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5), color: isCurrent ? kSteinAccent : Colors.white.withValues(alpha: 0.06), child: Row(mainAxisSize: MainAxisSize.min, children: [if (isCurrent) const Padding(padding: EdgeInsets.only(right: 3), child: Icon(Icons.place, size: 14, color: Colors.white)), if (locked && !isCurrent) const Padding(padding: EdgeInsets.only(right: 3), child: Icon(Icons.lock_outline, size: 13, color: Colors.white54)), Expanded(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: isCurrent ? Colors.white : (locked ? Colors.white54 : Colors.white70), fontSize: 12, fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500, height: 1.2)))])),
-    ]));
-    return Center(child: SizedBox(width: cardWidth, child: Column(mainAxisSize: MainAxisSize.min, children: [Opacity(opacity: locked && !isCurrent ? 0.55 : 1, child: Material(color: Colors.transparent, child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(8), child: card))), const SizedBox(height: 10), track])));
+      Container(height: 30, width: double.infinity, padding: const EdgeInsets.symmetric(horizontal: 6), color: isCurrent ? kSteinAccent : Colors.white.withValues(alpha: 0.92), child: Row(mainAxisSize: MainAxisSize.min, children: [if (isCurrent) const Padding(padding: EdgeInsets.only(right: 3), child: Icon(Icons.place, size: 14, color: Colors.white)), if (locked && !isCurrent) const Padding(padding: EdgeInsets.only(right: 3), child: Icon(Icons.lock_outline, size: 13, color: Color(0x9918191C))), Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: titleColor, fontSize: 12, fontWeight: isCurrent ? FontWeight.w600 : FontWeight.w500)))])),
+    ])))));
+    return Row(mainAxisSize: MainAxisSize.min, children: [card, if (index < count - 1) SizedBox(width: 20, child: Center(child: Container(width: 20, height: 1.5, color: isCurrent ? kSteinAccent.withValues(alpha: 0.85) : Colors.white.withValues(alpha: 0.55))))]);
   }
 }
 
 class _LeafLayer extends StatelessWidget {
-  const _LeafLayer({required this.coordinator});
+  const _LeafLayer({required this.coordinator, required this.plPlayerController});
   final InteractiveCoordinator coordinator;
+  final PlPlayerController plPlayerController;
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: Colors.black.withValues(alpha: 0.55),
-      child: Center(
-        child: _Card(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Text('互动视频已结束', style: TextStyle(fontWeight: FontWeight.w600)),
-            const SizedBox(height: 12),
-            Wrap(spacing: 10, alignment: WrapAlignment.center, children: [
-              FilledButton.tonal(onPressed: coordinator.restart, child: const Text('重新开始')),
-              OutlinedButton(onPressed: () => coordinator.openPanel(SteinPanel.history), child: const Text('进度回溯')),
-            ]),
-          ]),
-        ),
-      ),
-    );
+    final bool fullScreen = plPlayerController.isFullScreen.value;
+    final ButtonStyle base = OutlinedButton.styleFrom(foregroundColor: Colors.white, backgroundColor: Colors.white.withValues(alpha: 0.16), minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 20), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)));
+    return Container(color: Colors.black.withValues(alpha: 0.72), child: Center(child: Padding(padding: const EdgeInsets.all(20), child: Column(mainAxisSize: MainAxisSize.min, children: [
+      const Text('互动视频已结束', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),
+      const SizedBox(height: 18),
+      Wrap(spacing: 12, runSpacing: 10, alignment: WrapAlignment.center, children: [
+        OutlinedButton.icon(style: base, onPressed: () { if (!fullScreen) { plPlayerController.triggerFullScreen(status: true); } coordinator.openPanel(SteinPanel.history); }, icon: const Icon(Icons.history, size: 18), label: Text(fullScreen ? '进度回溯' : '全屏回溯')),
+        OutlinedButton.icon(style: base, onPressed: coordinator.restart, icon: const Icon(Icons.refresh, size: 18), label: const Text('重新开始')),
+      ]),
+    ]))));
   }
 }
 

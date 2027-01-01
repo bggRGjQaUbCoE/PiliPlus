@@ -46,6 +46,12 @@ class Choice extends BaseEpisodeItem {
   /// 原始 JSON（诊断用）
   Map<String, dynamic>? raw;
 
+  /// 逐选项自定义图片（CustomImageQuestion 独立管线）
+  String? customImageUrl;
+  double? customImageWidth;
+  double? customImageHeight;
+  double? customImageRotate;
+
   Choice({
     this.option,
     this.platformAction,
@@ -60,6 +66,10 @@ class Choice extends BaseEpisodeItem {
     this.posY,
     this.fuxianX,
     this.fuxianY,
+    this.customImageUrl,
+    this.customImageWidth,
+    this.customImageHeight,
+    this.customImageRotate,
     this.raw,
     super.id,
     super.cid,
@@ -122,6 +132,10 @@ class Choice extends BaseEpisodeItem {
       posY: _asDouble(json['pos_y']),
       fuxianX: _asDouble(json['fuxian_x']),
       fuxianY: _asDouble(json['fuxian_y']),
+      customImageUrl: json['custom_image_url'] is String ? json['custom_image_url'] as String : null,
+      customImageWidth: _asDouble(json['custom_image_width']),
+      customImageHeight: _asDouble(json['custom_image_height']),
+      customImageRotate: _asDouble(json['custom_image_rotate']),
       aid: _asInt(json['aid']),
       epId: _asInt(json['ep_id'] ?? json['epid']),
       bvid: json['bvid'] is String ? json['bvid'] as String : null,

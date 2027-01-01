@@ -903,7 +903,9 @@ class InteractiveCoordinator {
     _lastPanel = target;
   }
 
-  /// 底栏「剧情」按钮：开/关面板；默认回溯，无可回溯记录时默认分支图。
+  void toggleBacktrackPanel() => togglePanel();
+
+  /// 底栏「进度回溯」按钮：开/关回溯面板。
   void togglePanel() {
     if (panel.value != null) {
       closePanel();

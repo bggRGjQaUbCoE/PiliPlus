@@ -15,6 +15,9 @@ class StoryItem {
   /// 封面
   String? cover;
 
+  /// 回溯节点标题（story_list 服务端提供）
+  String? title;
+
   /// 是否为当前节点
   bool isCurrent;
 
@@ -27,6 +30,7 @@ class StoryItem {
     this.cid,
     this.startPosition,
     this.cover,
+    this.title,
     this.isCurrent = false,
     this.cursor,
   });
@@ -56,6 +60,9 @@ class StoryItem {
       cover:
           json['cover'] is String && (json['cover'] as String).trim().isNotEmpty
           ? (json['cover'] as String).trim()
+          : null,
+      title: json['title'] is String && (json['title'] as String).trim().isNotEmpty
+          ? (json['title'] as String).trim()
           : null,
       isCurrent: json['is_current'] is num
           ? (json['is_current'] as num) != 0

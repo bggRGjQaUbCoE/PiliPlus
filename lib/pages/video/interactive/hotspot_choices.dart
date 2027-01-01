@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:PiliPlus/models_new/video/video_stein_edgeinfo/choice.dart';
 import 'package:PiliPlus/models_new/video/video_stein_edgeinfo/skin.dart';
+import 'package:PiliPlus/pages/video/interactive/interactive_skin_atlas.dart';
 import 'package:flutter/material.dart';
 
-/// 坐标热点模式（question.type == 2）：无底板透明文字 + 可选方向图标。
+/// 坐标热点模式（question.type == 2）：Slice3 圆环 + Slice2 气泡，透明图集回退纯文字。
 class InteractiveHotspotChoices extends StatelessWidget {
   const InteractiveHotspotChoices({super.key, required this.choices, required this.videoRect, required this.sourceSize, required this.onSelected, required this.fallback, this.skin});
   final List<Choice> choices;
@@ -11,63 +14,106 @@ class InteractiveHotspotChoices extends StatelessWidget {
   final ValueChanged<Choice> onSelected;
   final Widget fallback;
   final Skin? skin;
-  static const double _minHitWidth = 44;
-  static const double _minHitHeight = 44;
-  static const EdgeInsets _hitPadding = EdgeInsets.symmetric(horizontal: 6, vertical: 4);
+  static const double _minHit = 44;
+
+  bool _validCoords() {
+    if (videoRect.isEmpty || sourceSize.isEmpty || !videoRect.isFinite || !sourceSize.width.isFinite || !sourceSize.height.isFinite) return false;
+    return choices.every((Choice c) => c.x != null && c.y != null && c.x!.isFinite && c.y!.isFinite && c.x! >= 0 && c.x! <= sourceSize.width && c.y! >= 0 && c.y! <= sourceSize.height);
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (videoRect.isEmpty || sourceSize.isEmpty || !videoRect.isFinite || !sourceSize.width.isFinite || !sourceSize.height.isFinite ||
-        choices.any((c) => c.x == null || c.y == null || !c.x!.isFinite || !c.y!.isFinite || c.x! < 0 || c.x! > sourceSize.width || c.y! < 0 || c.y! > sourceSize.height)) {
-      return fallback;
-    }
-    final Color textColor = _visibleColor(skin?.titleTextColor) ?? Colors.white;
-    final Color shadowColor = _visibleColor(skin?.titleShadowColor) ?? Colors.black87;
-    final String? iconUrl = skin?.choiceImage?.trim();
-    final bool hasIcon = iconUrl != null && iconUrl.isNotEmpty;
-    final TextStyle style = DefaultTextStyle.of(context).style.merge(TextStyle(color: textColor, fontSize: 15, height: 1.25, shadows: <Shadow>[Shadow(color: shadowColor, offset: const Offset(0, 1), blurRadius: 1.5)]));
+    if (!_validCoords()) return fallback;
+    return FutureBuilder<InteractiveSkinAtlas?>(
+      future: InteractiveSkinAtlasCache.load(skin?.choiceImage),
+      builder: (BuildContext context, AsyncSnapshot<InteractiveSkinAtlas?> snapshot) {
+        final InteractiveSkinAtlas? atlas = snapshot.data;
+        final bool textured = atlas != null && (atlas.hasVisibleSlice2 || atlas.hasVisibleSlice3);
+        return textured ? _buildTextured(context, atlas) : _buildTextOnly(context);
+      },
+    );
+  }
+
+  Color _textColor() => _visibleColor(skin?.titleTextColor) ?? Colors.white;
+  Color _shadowColor() => _visibleColor(skin?.titleShadowColor) ?? Colors.black87;
+
+  TextStyle _style(BuildContext context) => DefaultTextStyle.of(context).style.merge(TextStyle(color: _textColor(), fontSize: 15, height: 1.25, shadows: <Shadow>[Shadow(color: _shadowColor(), offset: const Offset(0, 1), blurRadius: 1.5)]));
+
+  Widget _buildTextOnly(BuildContext context) {
+    final TextStyle style = _style(context);
     final double maxTextWidth = (videoRect.width * 0.45).clamp(140.0, 420.0).clamp(0.0, videoRect.width);
-    final double minHitWidth = videoRect.width < _minHitWidth ? videoRect.width : _minHitWidth;
-    final double minHitHeight = videoRect.height < _minHitHeight ? videoRect.height : _minHitHeight;
-    final layouts = <({Choice choice, String text, Rect rect, TextAlign align, double iconWidth, double iconHeight})>[];
-    for (final choice in choices) {
+    final double minHit = math.min(_minHit, math.min(videoRect.width, videoRect.height));
+    final layouts = <({Choice choice, String text, Rect rect, TextAlign align})>[];
+    for (final Choice choice in choices) {
       final String text = choice.option ?? choice.title ?? '选项';
       final TextPainter painter = TextPainter(text: TextSpan(text: text, style: style), textDirection: Directionality.of(context), textScaler: MediaQuery.textScalerOf(context), maxLines: 2, ellipsis: '...')..layout(maxWidth: maxTextWidth);
-      double iconWidth = 0;
-      double iconHeight = 0;
-      if (hasIcon) {
-        iconWidth = 28;
-        iconHeight = 28;
-        final double fx = choice.fuxianX ?? 0;
-        final double fy = choice.fuxianY ?? 0;
-        if (fx.isFinite && fx > 0) iconWidth = (videoRect.width * fx / 100).clamp(24.0, 72.0);
-        if (fy.isFinite && fy > 0) iconHeight = (videoRect.height * fy / 100).clamp(24.0, 72.0);
-        iconWidth = iconWidth.clamp(0.0, videoRect.width);
-        iconHeight = iconHeight.clamp(0.0, videoRect.height);
-      }
-      final double contentWidth = iconWidth > painter.width ? iconWidth : painter.width;
-      final double contentHeight = painter.height + (hasIcon ? iconHeight + 4 : 0);
-      final double width = (contentWidth + _hitPadding.horizontal).clamp(minHitWidth, videoRect.width);
-      final double height = (contentHeight + _hitPadding.vertical).clamp(minHitHeight, videoRect.height);
+      final double width = (painter.width + 12).clamp(minHit, videoRect.width);
+      final double height = (painter.height + 8).clamp(minHit, videoRect.height);
       painter.dispose();
       final double anchorX = videoRect.left + choice.x! / sourceSize.width * videoRect.width;
       final double anchorY = videoRect.bottom - choice.y! / sourceSize.height * videoRect.height;
-      final int textAlign = choice.textAlign ?? 2;
-      final double anchorLeft = switch (textAlign) { 1 => anchorX, 3 => anchorX - width, _ => anchorX - width / 2 };
-      final double left = anchorLeft.clamp(videoRect.left, videoRect.right - width);
+      final int align = choice.textAlign ?? 2;
+      final double left = (switch (align) { 1 => anchorX, 3 => anchorX - width, _ => anchorX - width / 2 }).clamp(videoRect.left, videoRect.right - width);
       final double top = (anchorY - height / 2).clamp(videoRect.top, videoRect.bottom - height);
-      layouts.add((choice: choice, text: text, rect: Rect.fromLTWH(left, top, width, height), align: switch (textAlign) { 1 => TextAlign.left, 3 => TextAlign.right, _ => TextAlign.center }, iconWidth: iconWidth, iconHeight: iconHeight));
+      layouts.add((choice: choice, text: text, rect: Rect.fromLTWH(left, top, width, height), align: switch (align) { 1 => TextAlign.left, 3 => TextAlign.right, _ => TextAlign.center }));
     }
-    for (int i = 0; i < layouts.length; i++) {
-      for (int j = i + 1; j < layouts.length; j++) {
-        if (layouts[i].rect.overlaps(layouts[j].rect)) return fallback;
+    if (_overlap(layouts.map((e) => e.rect).toList())) return fallback;
+    return Stack(children: [for (final l in layouts) Positioned.fromRect(rect: l.rect, child: Material(type: MaterialType.transparency, child: InkWell(onTap: () => onSelected(l.choice), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4), child: Align(alignment: switch (l.align) { TextAlign.left => Alignment.centerLeft, TextAlign.right => Alignment.centerRight, _ => Alignment.center }, child: Text(l.text, textAlign: l.align, maxLines: 2, overflow: TextOverflow.ellipsis, style: style))))))]);
+  }
+
+  Widget _buildTextured(BuildContext context, InteractiveSkinAtlas atlas) {
+    final TextStyle style = _style(context);
+    final double maxTextWidth = (videoRect.width * 0.45).clamp(120.0, 360.0).clamp(0.0, videoRect.width);
+    final layouts = <({Choice choice, String text, Rect ring, Rect bubble, Rect hit, TextAlign align})>[];
+    for (final Choice choice in choices) {
+      final String text = choice.option ?? choice.title ?? '选项';
+      final TextPainter painter = TextPainter(text: TextSpan(text: text, style: style), textDirection: Directionality.of(context), textScaler: MediaQuery.textScalerOf(context), maxLines: 2, ellipsis: '...')..layout(maxWidth: maxTextWidth);
+      final double anchorX = videoRect.left + choice.x! / sourceSize.width * videoRect.width;
+      final double anchorY = videoRect.bottom - choice.y! / sourceSize.height * videoRect.height;
+      double ringSize = 32;
+      if (choice.fuxianX != null && choice.fuxianX! > 0) ringSize = (videoRect.width * choice.fuxianX! / 100).clamp(24.0, 48.0);
+      if (choice.fuxianY != null && choice.fuxianY! > 0) ringSize = math.max(ringSize, (videoRect.height * choice.fuxianY! / 100).clamp(24.0, 48.0));
+      ringSize = math.min(ringSize, math.min(videoRect.width, videoRect.height));
+      final double bw = (painter.width + 28).clamp(44.0, videoRect.width);
+      final double bh = (painter.height + 16).clamp(44.0, videoRect.height);
+      painter.dispose();
+      final int align = choice.textAlign ?? 2;
+      double bx;
+      double by;
+      if (align == 1) { bx = anchorX + ringSize / 2 + 4; by = anchorY - bh / 2; }
+      else if (align == 3) { bx = anchorX - ringSize / 2 - 4 - bw; by = anchorY - bh / 2; }
+      else { bx = anchorX - bw / 2; by = anchorY + ringSize / 2 + 4; if (by + bh > videoRect.bottom) by = anchorY - ringSize / 2 - 4 - bh; }
+      bx = bx.clamp(videoRect.left, math.max(videoRect.left, videoRect.right - bw));
+      by = by.clamp(videoRect.top, math.max(videoRect.top, videoRect.bottom - bh));
+      final Rect ring = Rect.fromCenter(center: Offset(anchorX, anchorY), width: ringSize, height: ringSize);
+      final Rect bubble = Rect.fromLTWH(bx, by, bw, bh);
+      Rect hit = ring.expandToInclude(bubble);
+      if (hit.width < _minHit) hit = Rect.fromCenter(center: hit.center, width: _minHit, height: hit.height);
+      if (hit.height < _minHit) hit = Rect.fromCenter(center: hit.center, width: hit.width, height: _minHit);
+      layouts.add((choice: choice, text: text, ring: ring, bubble: bubble, hit: hit, align: switch (align) { 1 => TextAlign.left, 3 => TextAlign.right, _ => TextAlign.center }));
+    }
+    if (_overlap(layouts.map((e) => e.hit).toList(), ratio: 0.25)) return fallback;
+    return Stack(clipBehavior: Clip.none, children: [for (final l in layouts) ...[
+      if (atlas.hasVisibleSlice3) Positioned.fromRect(rect: l.ring, child: IgnorePointer(child: CustomPaint(painter: SkinSlicePainter(atlas: atlas, slice: atlas.slice3)))),
+      if (atlas.hasVisibleSlice2) Positioned.fromRect(rect: l.bubble, child: IgnorePointer(child: CustomPaint(painter: SkinNineSlicePainter(atlas: atlas, slice: atlas.slice2, center: atlas.center2)))),
+      Positioned.fromRect(rect: l.hit, child: Material(type: MaterialType.transparency, child: InkWell(onTap: () => onSelected(l.choice), child: Align(alignment: switch (l.align) { TextAlign.left => Alignment.centerLeft, TextAlign.right => Alignment.centerRight, _ => Alignment.center }, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Text(l.text, textAlign: l.align, maxLines: 2, overflow: TextOverflow.ellipsis, style: style)))))),
+    ]]);
+  }
+
+  bool _overlap(List<Rect> rects, {double ratio = 0}) {
+    if (ratio <= 0) {
+      for (int i = 0; i < rects.length; i++) { for (int j = i + 1; j < rects.length; j++) { if (rects[i].overlaps(rects[j])) return true; } }
+      return false;
+    }
+    for (int i = 0; i < rects.length; i++) {
+      for (int j = i + 1; j < rects.length; j++) {
+        final Rect inter = rects[i].intersect(rects[j]);
+        if (inter.width <= 0 || inter.height <= 0) continue;
+        final double smaller = math.min(rects[i].width * rects[i].height, rects[j].width * rects[j].height);
+        if (smaller > 0 && inter.width * inter.height / smaller > ratio) return true;
       }
     }
-    return Stack(children: layouts.map((layout) {
-      final Alignment alignment = switch (layout.align) { TextAlign.left => Alignment.centerLeft, TextAlign.right => Alignment.centerRight, _ => Alignment.center };
-      final CrossAxisAlignment crossAxis = switch (layout.align) { TextAlign.left => CrossAxisAlignment.start, TextAlign.right => CrossAxisAlignment.end, _ => CrossAxisAlignment.center };
-      return Positioned.fromRect(rect: layout.rect, child: Tooltip(message: layout.text, child: Material(type: MaterialType.transparency, child: InkWell(onTap: () => onSelected(layout.choice), splashColor: Colors.white24, highlightColor: Colors.white10, child: Padding(padding: _hitPadding, child: Align(alignment: alignment, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: crossAxis, children: [if (hasIcon && layout.iconWidth > 0) Image.network(iconUrl!, width: layout.iconWidth, height: layout.iconHeight, fit: BoxFit.contain, cacheWidth: 160, errorBuilder: (BuildContext context, Object error, StackTrace? stackTrace) => const SizedBox.shrink()), if (hasIcon && layout.iconWidth > 0) const SizedBox(height: 4), Text(layout.text, textAlign: layout.align, maxLines: 2, overflow: TextOverflow.ellipsis, style: style)])))))));
-    }).toList());
+    return false;
   }
 
   static Color? _visibleColor(String? hex) {

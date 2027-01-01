@@ -12,6 +12,7 @@ class DualSliderDialog extends StatefulWidget {
   final int? divisions;
   final String suffix;
   final int precise;
+  final Widget Function(double, double)? preview;
 
   const DualSliderDialog({
     super.key,
@@ -25,6 +26,7 @@ class DualSliderDialog extends StatefulWidget {
     this.divisions,
     this.suffix = '',
     this.precise = 1,
+    this.preview,
   });
 
   @override
@@ -55,6 +57,8 @@ class _DualSliderDialogState extends State<DualSliderDialog> {
       content: Column(
         mainAxisSize: .min,
         children: [
+          if (widget.preview case final preview?)
+            preview(_tempValue1, _tempValue2),
           widget.description1,
           Builder(
             builder: (context) {
@@ -67,7 +71,7 @@ class _DualSliderDialogState extends State<DualSliderDialog> {
                     '${_tempValue1.toStringAsFixed(widget.precise)}${widget.suffix}',
                 onChanged: (double value) {
                   _tempValue1 = value.toPrecision(widget.precise);
-                  (context as Element).markNeedsBuild();
+                  setState(() {});
                 },
               );
             },
@@ -84,7 +88,7 @@ class _DualSliderDialogState extends State<DualSliderDialog> {
                     '${_tempValue2.toStringAsFixed(widget.precise)}${widget.suffix}',
                 onChanged: (double value) {
                   _tempValue2 = value.toPrecision(widget.precise);
-                  (context as Element).markNeedsBuild();
+                  setState(() {});
                 },
               );
             },

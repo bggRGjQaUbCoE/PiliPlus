@@ -6,8 +6,11 @@ import 'package:PiliPlus/pages/common/common_controller.dart'
 import 'package:PiliPlus/pages/common/common_list_controller.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:get/get.dart';
 
 class RcmdController extends CommonListController with RefreshImplMixin {
+  final spacing = (Pref.recommendMargin, Pref.recommendGap).obs;
+
   late bool enableSaveLastData = Pref.enableSaveLastData;
 
   /// 可在设置页切换后立即生效，无需重启

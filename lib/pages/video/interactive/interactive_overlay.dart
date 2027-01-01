@@ -1078,24 +1078,25 @@ class _VisibleVarsBar extends StatelessWidget {
                     size: 16,
                     color: showHiddenVars
                         ? colorScheme.onPrimaryContainer
-                        : Colors.white70,
+                        : Colors.white,
                   ),
                   label: Text(
                     showHiddenVars ? '已显示隐藏变量' : (narrow ? '隐藏变量' : '显示隐藏变量'),
                     style: TextStyle(
                       color: showHiddenVars
                           ? colorScheme.onPrimaryContainer
-                          : Colors.white70,
+                          : Colors.white,
                       fontSize: 12,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                  backgroundColor: Colors.white.withValues(alpha: 0.12),
+                  backgroundColor: Colors.black.withValues(alpha: 0.72),
                   selectedColor: colorScheme.primaryContainer,
                   surfaceTintColor: Colors.transparent,
                   side: BorderSide(
                     color: showHiddenVars
-                        ? colorScheme.primary.withValues(alpha: 0.6)
-                        : Colors.white24,
+                        ? colorScheme.primary.withValues(alpha: 0.8)
+                        : Colors.white54,
                   ),
                   shape: const StadiumBorder(),
                   materialTapTargetSize: MaterialTapTargetSize.padded,

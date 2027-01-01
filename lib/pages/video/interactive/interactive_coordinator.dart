@@ -1083,14 +1083,15 @@ class InteractiveCheckpoint {
     this.noBacktracking = false,
   });
 
-  InteractiveCheckpoint copyWith({String? cover}) => InteractiveCheckpoint(
-    edgeId: edgeId,
-    cid: cid,
-    title: title,
-    cover: cover ?? this.cover,
-    vars: vars,
-    noBacktracking: noBacktracking,
-  );
+  InteractiveCheckpoint copyWith({String? cover, Map<String, double>? vars}) =>
+      InteractiveCheckpoint(
+        edgeId: edgeId,
+        cid: cid,
+        title: title,
+        cover: cover ?? this.cover,
+        vars: vars ?? this.vars,
+        noBacktracking: noBacktracking,
+      );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     'edge_id': edgeId,

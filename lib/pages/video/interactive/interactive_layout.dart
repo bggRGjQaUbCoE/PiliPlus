@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'dart:ui' show Rect, Size;
+import 'dart:ui' show Color, Offset, Rect, Size;
 
 /// 互动浮层的布局参数。
 ///

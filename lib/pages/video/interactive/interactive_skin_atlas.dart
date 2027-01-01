@@ -110,7 +110,7 @@ class InteractiveSkinAtlasCache {
     final Uri? uri = Uri.tryParse(url);
     String name = uri == null || uri.pathSegments.isEmpty ? '' : uri.pathSegments.last;
     name = name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
-    if (name.length > 80 || name.isEmpty) name = math.abs(url.hashCode).toString() + '.png';
+    if (name.length > 80 || name.isEmpty) name = url.hashCode.abs().toString() + '.png';
     if (!name.contains('.')) name = name + '.png';
     return name;
   }

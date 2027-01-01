@@ -1109,6 +1109,12 @@ class VideoDetailController extends GetxController
       showSteinEdgeInfo.value = false;
     },
     onPausePlayer: plPlayerController.pause,
+    onResumePlayer: plPlayerController.play,
+    isPlaying: () => plPlayerController.playerStatus.isPlaying,
+    onReplaySegment: () {
+      plPlayerController.seekTo(Duration.zero);
+      plPlayerController.play();
+    },
     fetchNode: InteractiveHttp.edgeInfo,
     loadGraph: () => InteractiveGraphStore.load(bvid, graphVersion ?? 0),
     saveGraph: (graph) =>
@@ -1136,6 +1142,17 @@ class VideoDetailController extends GetxController
 
   /// 播放器开始/恢复播放：复位本段完成标记（回拖重看后能再次触发互动）。
   void onPlaybackStarted() => interactive.onPlaybackStarted();
+
+  /// 播放进度上报：驱动 start_time_r 提前展示 / 回拖收起。
+  void onPlaybackPosition(Duration position) {
+    final int total = plPlayerController.durationInMilliseconds > 0
+        ? plPlayerController.durationInMilliseconds
+        : (data.timeLength ?? 0);
+    interactive.onPlaybackPosition(
+      position,
+      totalDuration: Duration(milliseconds: total),
+    );
+  }
 
   Future<void> getSteinEdgeInfo([int? edgeId]) async {
     await interactive.enterNode(edgeId);

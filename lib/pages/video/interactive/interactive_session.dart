@@ -72,6 +72,20 @@ class InteractiveSession {
   /// 变量快照（用于回溯与循环保护签名）。
   Map<String, double> snapshot() => Map<String, double>.of(vars);
 
+  /// 面板/计分板展示用的可见变量（仅 is_show == 1 且名称非空）。
+  List<({String name, double value})> get visibleVars {
+    final List<({String name, double value})> list =
+        <({String name, double value})>[];
+    for (final HiddenVar hv in varMeta.values) {
+      final String? name = hv.name?.trim();
+      if (!hv.isShow || name == null || name.isEmpty) {
+        continue;
+      }
+      list.add((name: name, value: vars[hv.key] ?? 0));
+    }
+    return list;
+  }
+
   /// 恢复变量快照（回溯时还原）。
   void restoreSnapshot(Map<String, double> snap) {
     vars

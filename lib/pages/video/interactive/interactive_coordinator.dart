@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:PiliPlus/models_new/video/video_stein_edgeinfo/choice.dart';
 import 'package:PiliPlus/models_new/video/video_stein_edgeinfo/data.dart';
@@ -37,6 +38,9 @@ class InteractiveCoordinator {
     required this.onShowQuestion,
     required this.onHideQuestion,
     this.onPausePlayer,
+    this.onResumePlayer,
+    this.isPlaying,
+    this.onReplaySegment,
     required this.fetchNode,
     this.loadGraph,
     this.saveGraph,
@@ -61,6 +65,15 @@ class InteractiveCoordinator {
 
   /// 暂停播放器（pause_video=1 时）。
   final void Function()? onPausePlayer;
+
+  /// 关闭剧情面板后恢复播放（仅当打开面板前正在播放）。
+  final void Function()? onResumePlayer;
+
+  /// 当前播放器是否正在播放（可选）。
+  final bool Function()? isPlaying;
+
+  /// 重播当前片段（seek 到 0 并播放）。
+  final VoidCallback? onReplaySegment;
 
   /// 节点拉取实现（必填，便于测试注入与解耦网络层）。
   final SteinNodeFetch fetchNode;
@@ -98,6 +111,12 @@ class InteractiveCoordinator {
   /// **本段视频播放完成**（或失败需要重试）才允许出现，故另设此开关。
   final RxBool overlayVisible = false.obs;
 
+  /// 变量快照变化计数（驱动计分板 HUD 刷新）。
+  final RxInt varsRevision = 0.obs;
+
+  /// 分支图数据变化计数（驱动分支图重排与重新定位）。
+  final RxInt graphRevision = 0.obs;
+
   int _generation = 0;
   bool _switching = false;
 
@@ -114,8 +133,15 @@ class InteractiveCoordinator {
   /// 本段视频的播放完成事件是否已处理（防止播放器重复上报导致重复展示/重启倒计时）。
   bool _completionHandled = false;
 
+  /// 通过 start_time_r 提前展示选项后置位（拖回触发点前需自动收起）。
+  bool _earlyShown = false;
+
+  /// 同一视频会话内记住用户上次选择的剧情面板 Tab。
+  SteinPanel? _lastPanel;
+
   /// 倒计时暂挂（回溯面板打开等 UI 交互期间不计时）。
   bool _countdownHeld = false;
+  bool _resumeOnClose = false;
 
   Timer? _countdownTimer;
 
@@ -147,16 +173,21 @@ class InteractiveCoordinator {
     _switching = false;
     _segmentCompleted = false;
     _completionHandled = false;
+    _earlyShown = false;
+    _lastPanel = null;
     _pendingEdgeId = null;
     _visitedSigs.clear();
     _autoDepth = 0;
     _countdownHeld = false;
+    _resumeOnClose = false;
     panel.value = null;
     history.clear();
     loadFailed.value = false;
     lastError = null;
     _hide();
     uiState.value = const SteinUiState.idle();
+    varsRevision.value++;
+    graphRevision.value++;
   }
 
   void dispose() {
@@ -223,6 +254,7 @@ class InteractiveCoordinator {
     _pendingEdgeId = null;
     currentNode = data;
     session.mergeHiddenVars(data.hiddenVars);
+    varsRevision.value++;
     final NodePlan plan = planNode(data, session);
     currentPlan = plan;
     if (plan.isStalled) {
@@ -364,6 +396,7 @@ class InteractiveCoordinator {
       ]);
     }
     saveGraph?.call(graph);
+    graphRevision.value++;
   }
 
   /// 播放器上报「本段播放完成」。
@@ -403,17 +436,58 @@ class InteractiveCoordinator {
     }
   }
 
+  /// 播放进度上报：支持 question.start_time_r 提前展示 / 拖回触发点前自动收起。
+  void onPlaybackPosition(Duration position, {Duration? totalDuration}) {
+    final SteinUiState state = uiState.value;
+    if (state is! SteinQuestion || _switching) {
+      return;
+    }
+    final int startMs = state.plan.question?.startTimeR ?? 0;
+    final int totalMs = totalDuration?.inMilliseconds ?? 0;
+    if (startMs <= 0 || totalMs <= 0 || startMs >= totalMs) {
+      return;
+    }
+    final int triggerMs = math.max(0, totalMs - startMs);
+    final int posMs = position.inMilliseconds;
+    if (posMs >= triggerMs) {
+      if (!overlayVisible.value && !_completionHandled) {
+        _earlyShown = true;
+        showQuestion();
+      } else if (overlayVisible.value) {
+        _earlyShown = true;
+      }
+    } else if (_earlyShown && overlayVisible.value && !_completionHandled) {
+      _earlyShown = false;
+      _stopCountdown();
+      _hide();
+      _segmentCompleted = false;
+      _completionHandled = false;
+    }
+  }
+
   /// 展示当前问题的选项层。
   void showQuestion() {
     final SteinUiState state = uiState.value;
     if (state is SteinQuestion) {
       uiState.refresh();
-      if (state.plan.question?.pauseVideo ?? true) {
-        onPausePlayer?.call();
+      if (!overlayVisible.value) {
+        if (state.plan.question?.pauseVideo ?? true) {
+          onPausePlayer?.call();
+        }
+        _startCountdownIfNeeded(state.plan);
       }
-      _startCountdownIfNeeded(state.plan);
     }
     _show();
+  }
+
+  /// 重播本段（选项层右上角「重播」，区别于回到根节点的 restart）。
+  void replayCurrentSegment() {
+    _stopCountdown();
+    _hide();
+    _segmentCompleted = false;
+    _completionHandled = false;
+    _earlyShown = false;
+    onReplaySegment?.call();
   }
 
   /// 自动节点单步推进（仅由播放完成驱动，避免连跳吞掉节点视频）。
@@ -477,6 +551,7 @@ class InteractiveCoordinator {
       graph.markTaken(autoParent, auto.id!);
     }
     session.commitVars(nextVars, action: auto.nativeAction);
+    varsRevision.value++;
     _autoDepth++;
     _resetSegment();
     await enterNode(auto.id, cid: cid);
@@ -540,6 +615,7 @@ class InteractiveCoordinator {
       graph.markTaken(parentEdgeId, choice.id!);
     }
     session.commitVars(nextVars, action: choice.nativeAction);
+    varsRevision.value++;
     // 用户主动选择后开启新的路径：清空自动跳转的环图记录。
     _visitedSigs.clear();
     _autoDepth = 0;
@@ -565,7 +641,6 @@ class InteractiveCoordinator {
         index >= history.length - 1) {
       return;
     }
-    closePanel();
     final InteractiveCheckpoint cp = history[index];
     _switching = true;
     final int gen = _generation;
@@ -591,7 +666,9 @@ class InteractiveCoordinator {
       _fail('回溯切换分P失败(cid $cid)');
       return;
     }
+    closePanel(resumePlay: false);
     session.restoreSnapshot(cp.vars);
+    varsRevision.value++;
     history.removeRange(index + 1, history.length);
     _visitedSigs.clear();
     _autoDepth = 0;
@@ -640,7 +717,6 @@ class InteractiveCoordinator {
     if (_switching) {
       return false;
     }
-    closePanel();
     final GraphNode? node = graph.nodes[edgeId];
     if (node == null) {
       return false;
@@ -668,7 +744,9 @@ class InteractiveCoordinator {
       _fail('分支图切换分P失败(cid $cid)');
       return false;
     }
+    closePanel(resumePlay: false);
     session.restoreSnapshot(<String, double>{...node.vars});
+    varsRevision.value++;
     history.clear();
     _visitedSigs.clear();
     _autoDepth = 0;
@@ -684,7 +762,6 @@ class InteractiveCoordinator {
     if (_switching) {
       return false;
     }
-    closePanel();
     final GraphNode? parent = graph.nodes[parentEdgeId];
     if (parent == null) {
       return false;
@@ -725,7 +802,9 @@ class InteractiveCoordinator {
       _fail('分支图切换分P失败(cid $cid)');
       return false;
     }
+    closePanel(resumePlay: false);
     session.commitVars(nextVars, action: choice.nativeAction);
+    varsRevision.value++;
     graph.markTaken(parentEdgeId, choice.id);
     history.clear();
     _visitedSigs.clear();
@@ -799,6 +878,7 @@ class InteractiveCoordinator {
   void _resetSegment() {
     _segmentCompleted = false;
     _completionHandled = false;
+    _earlyShown = false;
   }
 
   /// 打开/切换剧情面板（底栏「剧情」按钮调用）。
@@ -807,9 +887,20 @@ class InteractiveCoordinator {
       closePanel();
       return;
     }
+    _resumeOnClose = isPlaying?.call() ?? false;
     panel.value = target;
+    _lastPanel = target;
     holdCountdown();
     onPausePlayer?.call();
+  }
+
+  /// 面板 Tab 切换（进度回溯 / 分支图），并记忆上次 Tab。
+  void selectPanel(SteinPanel target) {
+    if (panel.value == target) {
+      return;
+    }
+    panel.value = target;
+    _lastPanel = target;
   }
 
   /// 底栏「剧情」按钮：开/关面板；默认回溯，无可回溯记录时默认分支图。
@@ -817,16 +908,21 @@ class InteractiveCoordinator {
     if (panel.value != null) {
       closePanel();
     } else {
-      openPanel(canBacktrack ? SteinPanel.history : SteinPanel.graph);
+      openPanel(SteinPanel.history);
     }
   }
 
-  void closePanel() {
+  void closePanel({bool resumePlay = true}) {
     if (panel.value == null) {
       return;
     }
     panel.value = null;
+    final bool resume = resumePlay && _resumeOnClose;
+    _resumeOnClose = false;
     resumeCountdown();
+    if (resume) {
+      onResumePlayer?.call();
+    }
   }
 
   /// 暂挂倒计时（回溯面板打开等 UI 操作期间调用）。
@@ -837,6 +933,39 @@ class InteractiveCoordinator {
   /// 恢复倒计时。
   void resumeCountdown() {
     _countdownHeld = false;
+  }
+
+  /// 计分板 HUD 数据：仅 is_show == 1 的变量。
+  List<({String label, String value, double raw})> get visibleVars {
+    final List<({String label, String value, double raw})> list =
+        <({String label, String value, double raw})>[];
+    for (final meta in session.varMeta.values) {
+      if (!meta.isShow) {
+        continue;
+      }
+      final String key = meta.key;
+      final double raw = session.vars[key] ?? 0;
+      final String? name = meta.name?.trim();
+      list.add((
+        label: name != null && name.isNotEmpty ? name : key,
+        value: _formatVar(raw),
+        raw: raw,
+      ));
+    }
+    return list;
+  }
+
+  static String _formatVar(double v) {
+    if (!v.isFinite) {
+      return '--';
+    }
+    if (v == v.roundToDouble()) {
+      return v.round().toString();
+    }
+    return v
+        .toStringAsFixed(2)
+        .replaceAll(RegExp(r'0+$'), '')
+        .replaceAll(RegExp(r'.$'), '');
   }
 
   /// 变量签名（有序），用于环图检测。

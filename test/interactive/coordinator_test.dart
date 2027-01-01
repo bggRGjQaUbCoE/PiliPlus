@@ -15,6 +15,7 @@ Map<String, dynamic> _nodeJson({
   bool isLeaf = false,
   bool noBacktracking = false,
   int duration = -1,
+  int startTimeR = 0,
   String? cover,
   List<Map<String, dynamic>> choices = const <Map<String, dynamic>>[],
   List<Map<String, dynamic>> hiddenVars = const <Map<String, dynamic>>[],
@@ -33,6 +34,7 @@ Map<String, dynamic> _nodeJson({
         'id': 0,
         'type': type,
         'duration': duration,
+        'start_time_r': startTimeR,
         'pause_video': 1,
         'choices': choices,
       },
@@ -47,6 +49,7 @@ EdgeInfoData _node({
   bool isLeaf = false,
   bool noBacktracking = false,
   int duration = -1,
+  int startTimeR = 0,
   String? cover,
   List<Map<String, dynamic>> choices = const <Map<String, dynamic>>[],
   List<Map<String, dynamic>> hiddenVars = const <Map<String, dynamic>>[],
@@ -58,6 +61,7 @@ EdgeInfoData _node({
     isLeaf: isLeaf,
     noBacktracking: noBacktracking,
     duration: duration,
+    startTimeR: startTimeR,
     cover: cover,
     choices: choices,
     hiddenVars: hiddenVars,
@@ -84,6 +88,9 @@ class _Harness {
   int showCount = 0;
   int hideCount = 0;
   int pauseCount = 0;
+  int resumeCount = 0;
+  int replayCount = 0;
+  bool playing = false;
   Duration? fetchDelay;
 
   late final InteractiveCoordinator coordinator = InteractiveCoordinator(
@@ -96,6 +103,9 @@ class _Harness {
     onShowQuestion: () => showCount++,
     onHideQuestion: () => hideCount++,
     onPausePlayer: () => pauseCount++,
+    onResumePlayer: () => resumeCount++,
+    isPlaying: () => playing,
+    onReplaySegment: () => replayCount++,
     fetchNode: (String bvid, _, {int? edgeId}) async {
       if (fetchDelay != null) {
         await Future<void>.delayed(fetchDelay!);
@@ -1104,6 +1114,122 @@ void main() {
       await _settle();
       expect(ok, isTrue);
       expect(h.coordinator.currentNode!.edgeId, 1);
+    });
+  });
+
+  group('coordinator: start_time_r 与重播本段', () {
+    test('start_time_r 命中提前展示，拖回触发点前收起，再播到重新展示', () async {
+      final _Harness h = _Harness(
+        nodes: <int?, EdgeInfoData>{
+          null: _node(
+            edgeId: 1,
+            cid: 111,
+            startTimeR: 1000,
+            choices: <Map<String, dynamic>>[
+              <String, dynamic>{'id': 2, 'cid': 222, 'option': 'A'},
+            ],
+          ),
+        },
+      );
+      await h.coordinator.enterNode(null);
+      expect(h.coordinator.overlayVisible.value, isFalse);
+      h.coordinator.onPlaybackPosition(const Duration(milliseconds: 8000), totalDuration: const Duration(milliseconds: 10000));
+      expect(h.coordinator.overlayVisible.value, isFalse);
+      h.coordinator.onPlaybackPosition(const Duration(milliseconds: 9500), totalDuration: const Duration(milliseconds: 10000));
+      expect(h.coordinator.overlayVisible.value, isTrue);
+      expect(h.pauseCount, 1);
+      h.coordinator.onPlaybackPosition(const Duration(milliseconds: 7000), totalDuration: const Duration(milliseconds: 10000));
+      expect(h.coordinator.overlayVisible.value, isFalse);
+      h.coordinator.onPlaybackPosition(const Duration(milliseconds: 9600), totalDuration: const Duration(milliseconds: 10000));
+      expect(h.coordinator.overlayVisible.value, isTrue);
+    });
+
+    test('start_time_r 缺失时维持播完展示', () async {
+      final _Harness h = _Harness(
+        nodes: <int?, EdgeInfoData>{
+          null: _node(
+            edgeId: 1,
+            cid: 111,
+            choices: <Map<String, dynamic>>[
+              <String, dynamic>{'id': 2, 'cid': 222, 'option': 'A'},
+            ],
+          ),
+        },
+      );
+      await h.coordinator.enterNode(null);
+      h.coordinator.onPlaybackPosition(const Duration(milliseconds: 9999), totalDuration: const Duration(milliseconds: 10000));
+      expect(h.coordinator.overlayVisible.value, isFalse);
+      h.coordinator.onPlaybackCompleted();
+      expect(h.coordinator.overlayVisible.value, isTrue);
+    });
+
+    test('重播本段：隐藏选项并重置完成标记，触发回调', () async {
+      final _Harness h = _Harness(
+        nodes: <int?, EdgeInfoData>{
+          null: _node(
+            edgeId: 1,
+            cid: 111,
+            choices: <Map<String, dynamic>>[
+              <String, dynamic>{'id': 2, 'cid': 222, 'option': 'A'},
+            ],
+          ),
+        },
+      );
+      await h.coordinator.enterNode(null);
+      h.coordinator.onPlaybackCompleted();
+      expect(h.coordinator.overlayVisible.value, isTrue);
+      h.coordinator.replayCurrentSegment();
+      expect(h.coordinator.overlayVisible.value, isFalse);
+      expect(h.replayCount, 1);
+      h.coordinator.onPlaybackCompleted();
+      expect(h.coordinator.overlayVisible.value, isTrue);
+    });
+  });
+
+  group('coordinator: 剧情面板状态', () {
+    test('记忆上次 Tab 并在关闭时恢复原播放态', () async {
+      final _Harness h = _Harness(nodes: <int?, EdgeInfoData>{});
+      h.playing = true;
+      h.coordinator.togglePanel();
+      expect(h.coordinator.panel.value, SteinPanel.history);
+      expect(h.pauseCount, 1);
+      h.coordinator.closePanel();
+      expect(h.coordinator.panel.value, isNull);
+      expect(h.resumeCount, 1);
+      h.coordinator.togglePanel();
+      expect(h.coordinator.panel.value, SteinPanel.history);
+    });
+
+    test('打开面板时未在播放则关闭不自动播放', () async {
+      final _Harness h = _Harness(nodes: <int?, EdgeInfoData>{});
+      h.coordinator.openPanel(SteinPanel.graph);
+      h.coordinator.closePanel();
+      expect(h.resumeCount, 0);
+    });
+
+    test('跳转失败时保留面板原位', () async {
+      final _Harness h = _Harness(
+        nodes: <int?, EdgeInfoData>{
+          null: _node(
+            edgeId: 1,
+            cid: 111,
+            choices: <Map<String, dynamic>>[
+              <String, dynamic>{'id': 2, 'cid': 222, 'option': 'A'},
+            ],
+          ),
+          2: _node(edgeId: 2, cid: 222, isLeaf: true),
+        },
+      );
+      await h.coordinator.enterNode(null);
+      h.coordinator.onPlaybackCompleted();
+      await _settle();
+      await h.coordinator.selectChoice((h.coordinator.uiState.value as SteinQuestion).plan.visibleChoices.single);
+      await _settle();
+      h.coordinator.openPanel(SteinPanel.graph);
+      h.switchResult = false;
+      final bool ok = await h.coordinator.jumpToNode(1);
+      expect(ok, isFalse);
+      expect(h.coordinator.panel.value, SteinPanel.graph);
     });
   });
 }

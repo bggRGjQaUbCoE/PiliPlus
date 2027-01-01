@@ -360,4 +360,21 @@ void main() {
       expect(noChoice.isStalled, isFalse);
     });
   });
+
+  group('session: visibleVars', () {
+    test('仅返回 is_show=1 且有名称的变量并读取当前值', () {
+      final InteractiveSession session = InteractiveSession();
+      session.mergeHiddenVars(<HiddenVar>[
+        HiddenVar(idV2: r'$a', name: '循环次数', value: 1, isShow: true),
+        HiddenVar(idV2: r'$b', name: '隐藏变量', value: 2, isShow: false),
+        HiddenVar(idV2: r'$c', name: '   ', value: 3, isShow: true),
+        HiddenVar(idV2: r'$d', name: '循环编号', value: 2, isShow: true),
+      ]);
+      session.vars[r'$a'] = 11;
+      final List<({String name, double value})> vars = session.visibleVars;
+      expect(vars.map((v) => v.name).toList(), <String>['循环次数', '循环编号']);
+      expect(vars.first.value, 11);
+      expect(vars.last.value, 2);
+    });
+   });
 }

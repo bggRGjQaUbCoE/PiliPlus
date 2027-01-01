@@ -825,20 +825,46 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       ),
 
       /// 全屏
-      /// 互动剧情面板（进度回溯 / 分支图）
+      /// 互动进度回溯面板（仅全屏底栏展示）
       BottomControlType.story => Obx(() {
         final interactive = videoDetailController.interactive;
         final bool open = interactive.panel.value != null;
-        return ComBtn(
-          width: widgetWidth,
-          height: 30,
-          tooltip: '剧情',
-          icon: Icon(
-            Icons.account_tree_outlined,
-            size: 20,
-            color: open ? colorScheme.primary : Colors.white,
+        final bool wide = maxWidth >= 520;
+        final Color fg = open ? colorScheme.primary : Colors.white;
+        return Tooltip(
+          message: '进度回溯',
+          child: InkWell(
+            onTap: interactive.togglePanel,
+            borderRadius: BorderRadius.circular(15),
+            child: SizedBox(
+              width: wide ? 96 : 84,
+              height: 44,
+              child: Center(
+                child: Container(
+                  height: 30,
+                  padding: EdgeInsets.symmetric(horizontal: wide ? 9 : 7),
+                  decoration: BoxDecoration(
+                    color: const Color(0x2600AEEC),
+                    borderRadius: BorderRadius.circular(15),
+                    border: Border.all(color: const Color(0x6600AEEC)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Icon(Icons.history, size: 16, color: fg),
+                        ],
+                      ),
+                      const SizedBox(width: 4),
+                      Text('进度回溯', style: TextStyle(color: fg, fontSize: wide ? 13 : 12, fontWeight: FontWeight.w600)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
-          onTap: interactive.togglePanel,
         );
       }),
 
@@ -875,7 +901,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       if (plPlayerController.isFileSource || anySeason) .episode,
       if (flag) .fit,
       if (isNotFileSource) .aiTranslate,
-      if (videoDetailController.graphVersion != null) .story,
+      if (videoDetailController.graphVersion != null && isFullScreen) .story,
       .subtitle,
       .speed,
       if (isNotFileSource && flag) .qa,

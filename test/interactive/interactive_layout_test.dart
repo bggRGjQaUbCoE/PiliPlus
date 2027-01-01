@@ -1,4 +1,4 @@
-import 'dart:ui' show Rect, Size;
+import 'dart:ui' show Offset, Rect, Size;
 
 import 'package:PiliPlus/pages/video/interactive/interactive_layout.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -79,10 +79,38 @@ void main() {
       expect(choiceColumns(usableWidth: 200), 1);
     });
 
-    test('章节卡宽度随面板自适应', () {
-      expect(chapterCardWidth(800), 148);
-      expect(chapterCardWidth(300), closeTo(126, 0.01));
-      expect(chapterCardWidth(200), 110);
+    test('章节卡宽度按横屏/竖屏/窄窗自适应', () {
+      expect(chapterCardWidth(800), 192);
+      expect(chapterCardWidth(300, portrait: true), 136);
+      expect(chapterCardWidth(200, portrait: true), 136);
+      expect(chapterCardWidth(300), 156);
+      expect(chapterCardWidth(800, narrow: true), 148);
+      expect(chapterCardWidth(200, narrow: true), 116);
+    });
+
+    test('时间轴槽宽与当前节点焦点', () {
+      expect(chapterSlotWidth(148), 160);
+      expect(graphFocusFraction(hasRightBranches: true), 0.38);
+      expect(graphFocusFraction(hasRightBranches: false), 0.5);
+      final Offset focus = graphFocusPoint(const Size(400, 300), hasRightBranches: true);
+      expect(focus.dx, closeTo(152, 0.01));
+      expect(focus.dy, 150);
+    });
+
+    test('分支图 1:1 聚焦与适应全图缩放', () {
+      expect(graphFocusScale(800), 1.0);
+      expect(graphFocusScale(200), closeTo(200 * 0.75 / 148, 0.01));
+      expect(graphFitScale(const Size(400, 300), const Size(800, 600)), closeTo(0.45, 0.01));
+      expect(graphFitScale(const Size(800, 600), const Size(400, 300)), 1.0);
+    });
+
+    test('底部选项计入安全区与控件缓冲', () {
+      const Rect videoRect = Rect.fromLTWH(0, 0, 800, 450);
+      final double base = bottomChoicesOffset(areaHeight: 450, videoRect: videoRect, controlsVisible: false);
+      final double padded = bottomChoicesOffset(areaHeight: 450, videoRect: videoRect, controlsVisible: false, safeBottom: 20, controlsGap: 12);
+      expect(padded - base, 20);
+      final double shown = bottomChoicesOffset(areaHeight: 450, videoRect: videoRect, controlsVisible: true, safeBottom: 20, controlsGap: 12);
+      expect(shown - padded, kControlsBarHeight + 12);
     });
   });
 }

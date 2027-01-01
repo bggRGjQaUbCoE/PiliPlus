@@ -41,6 +41,7 @@ import 'package:PiliPlus/pages/audio/view.dart';
 import 'package:PiliPlus/pages/video/interactive/interactive_coordinator.dart';
 import 'package:PiliPlus/pages/video/interactive/interactive_graph_store.dart';
 import 'package:PiliPlus/pages/video/interactive/interactive_http.dart';
+import 'package:PiliPlus/pages/video/interactive/interactive_progress_store.dart';
 import 'package:PiliPlus/pages/common/publish/publish_route.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
 import 'package:PiliPlus/pages/sponsor_block/block_mixin.dart';
@@ -859,6 +860,9 @@ class VideoDetailController extends GetxController
         final progress = args.remove('progress');
         if (progress != null) {
           defaultST = Duration(milliseconds: progress);
+        } else if (graphVersion != null) {
+          defaultST = _steinRestoreST ?? Duration.zero;
+          _steinRestoreST = null;
         } else {
           defaultST = Duration(milliseconds: data.lastPlayTime);
         }
@@ -1094,6 +1098,9 @@ class VideoDetailController extends GetxController
   // interactive video
   int? graphVersion;
   EdgeInfoData? steinEdgeInfo;
+
+  /// 恢复存档进度时，下一个分P初始化要用的起播位置。
+  Duration? _steinRestoreST;
   late final RxBool showSteinEdgeInfo = false.obs;
   late final InteractiveCoordinator interactive = InteractiveCoordinator(
     onSwitchPart: _onSteinSwitchPart,
@@ -1116,6 +1123,18 @@ class VideoDetailController extends GetxController
     loadGraph: () => InteractiveGraphStore.load(bvid, graphVersion ?? 0),
     saveGraph: (graph) =>
         InteractiveGraphStore.save(bvid, graphVersion ?? 0, graph),
+    loadProgress: () {
+      final int? gv = graphVersion;
+      return gv == null ? null : InteractiveProgressStore.load(bvid, gv);
+    },
+    saveProgress: (data) {
+      final int? gv = graphVersion;
+      if (gv != null) InteractiveProgressStore.save(bvid, gv, data);
+    },
+    clearProgress: () {
+      final int? gv = graphVersion;
+      if (gv != null) InteractiveProgressStore.clear(bvid, gv);
+    },
   );
 
   /// 互动节点切换分P：复用 UGC 切集（isStein: true 保留 graphVersion）。
@@ -1156,6 +1175,54 @@ class VideoDetailController extends GetxController
     steinEdgeInfo = interactive.currentNode;
   }
 
+  /// 从本地自动存档恢复上次的节点、分P、变量与播放位置。
+  Future<void> _restoreSteinProgress(InteractiveProgressData saved) async {
+    try {
+      final int? edgeId = saved.edgeId;
+      if (edgeId == null) {
+        getSteinEdgeInfo();
+        return;
+      }
+      final List<InteractiveCheckpoint> hist = saved.history
+          .map(InteractiveCheckpoint.fromJson)
+          .toList();
+      final bool ok = await interactive.restoreNode(
+        edgeId: edgeId,
+        cid: saved.cid,
+        savedHistory: hist,
+        savedVars: saved.vars,
+        positionMs: saved.positionMs,
+      );
+      if (!ok) {
+        InteractiveProgressStore.clear(bvid, graphVersion ?? 0);
+        getSteinEdgeInfo();
+        return;
+      }
+      steinEdgeInfo = interactive.currentNode;
+      final Duration pos = Duration(milliseconds: saved.positionMs);
+      if (saved.cid != null && saved.cid != cid.value) {
+        _steinRestoreST = pos;
+        try {
+          await ugcIntroCtr.onChangeEpisode(
+            stein.Choice(cid: saved.cid),
+            isStein: true,
+          );
+        } catch (e) {
+          _steinRestoreST = null;
+          if (kDebugMode) debugPrint('restore stein switch part: $e');
+        }
+      } else {
+        playedTime = pos;
+        if (plPlayerController.videoPlayerController != null) {
+          plPlayerController.seekTo(pos);
+        }
+      }
+    } catch (e) {
+      if (kDebugMode) debugPrint('restore stein progress: $e');
+      getSteinEdgeInfo();
+    }
+  }
+
   /// 互动视频进度回溯（issue #2419）：回到上一个节点。
   Future<void> steinBacktrack() async {
     await interactive.backtrack();
@@ -1188,13 +1255,18 @@ class VideoDetailController extends GetxController
             if (gv != null) {
               graphVersion = gv;
               interactive.initSession();
-              // issue #1969：互动视频从起始节点开始播放，避免「历史进度在
-              // 后段、互动选项却是开头节点」的不一致状态。
-              playedTime = Duration.zero;
-              if (plPlayerController.videoPlayerController != null) {
-                plPlayerController.seekTo(Duration.zero);
+              final InteractiveProgressData? saved =
+                  InteractiveProgressStore.load(bvid, gv);
+              if (saved?.edgeId != null) {
+                _restoreSteinProgress(saved!);
+              } else {
+                // issue #1969：没有本地存档时从起始节点开始播放。
+                playedTime = Duration.zero;
+                if (plPlayerController.videoPlayerController != null) {
+                  plPlayerController.seekTo(Duration.zero);
+                }
+                getSteinEdgeInfo();
               }
-              getSteinEdgeInfo();
             }
           }
         } catch (e) {
@@ -1281,7 +1353,7 @@ class VideoDetailController extends GetxController
         playedTime != null) {
       try {
         final int time = graphVersion != null
-            ? 0 // 互动视频：进度记到起点，历史记录与互动选项保持一致
+            ? playedTime!.inSeconds
             : data.timeLength != null
             ? (data.timeLength! - playedTime!.inMilliseconds).abs() <= 1000
                   ? -1

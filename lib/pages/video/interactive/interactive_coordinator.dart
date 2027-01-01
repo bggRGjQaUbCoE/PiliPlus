@@ -5,6 +5,7 @@ import 'package:PiliPlus/models_new/video/video_stein_edgeinfo/choice.dart';
 import 'package:PiliPlus/models_new/video/video_stein_edgeinfo/data.dart';
 import 'package:PiliPlus/models_new/video/video_stein_edgeinfo/story_item.dart';
 import 'package:PiliPlus/pages/video/interactive/interactive_graph.dart';
+import 'package:PiliPlus/pages/video/interactive/interactive_progress_store.dart';
 import 'package:PiliPlus/pages/video/interactive/interactive_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
@@ -44,6 +45,9 @@ class InteractiveCoordinator {
     required this.fetchNode,
     this.loadGraph,
     this.saveGraph,
+    this.loadProgress,
+    this.saveProgress,
+    this.clearProgress,
   }) {
     onCountdownEnd = _submitDefault;
   }
@@ -83,6 +87,11 @@ class InteractiveCoordinator {
 
   /// 已探索分支图保存（可选）。
   final void Function(InteractiveGraph graph)? saveGraph;
+
+  /// 本地互动进度存档（可选）。
+  final InteractiveProgressData? Function()? loadProgress;
+  final void Function(InteractiveProgressData data)? saveProgress;
+  final void Function()? clearProgress;
 
   /// 变量会话。
   InteractiveSession session = InteractiveSession();
@@ -128,6 +137,10 @@ class InteractiveCoordinator {
 
   /// 正在进入但尚未成功的 edge_id（失败重试用）。
   int? _pendingEdgeId;
+
+  /// 当前分P播放位置（毫秒），用于自动存档与恢复。
+  int _lastPositionMs = 0;
+  int _lastSavedPosMs = 0;
 
   /// 自动跳转的「选项 + 变量签名」集合，用于环图保护。
   final Set<String> _visitedSigs = <String>{};
@@ -186,6 +199,8 @@ class InteractiveCoordinator {
     panel.value = null;
     history.clear();
     showHiddenVars.value = false;
+    _lastPositionMs = 0;
+    _lastSavedPosMs = 0;
     loadFailed.value = false;
     lastError = null;
     _hide();
@@ -201,8 +216,34 @@ class InteractiveCoordinator {
     _completionHandled = false;
     _hide();
     panel.value = null;
-    // 离开互动视频/关闭页面：清空回溯历史，避免浮层入口残留到普通视频。
+    // 离开互动视频/关闭页面：保存进度并清空回溯历史，避免浮层入口残留到普通视频。
+    _saveProgress();
     history.clear();
+  }
+
+  void _saveProgress() {
+    final int? gv = getGraphVersion();
+    final int? edgeId = currentNode?.edgeId;
+    if (gv == null || edgeId == null || saveProgress == null) {
+      return;
+    }
+    final InteractiveProgressData data = InteractiveProgressData(
+      edgeId: edgeId,
+      cid: history.lastOrNull?.cid,
+      positionMs: _lastPositionMs,
+      history: history
+          .map((InteractiveCheckpoint cp) => cp.toJson())
+          .toList(growable: false),
+      vars: session.snapshot(),
+    );
+    _lastSavedPosMs = _lastPositionMs;
+    saveProgress!(data);
+  }
+
+  void _clearSavedProgress() {
+    _lastPositionMs = 0;
+    _lastSavedPosMs = 0;
+    clearProgress?.call();
   }
 
   /// 展示互动层（选项 / 失败重试 / 结束态）。
@@ -267,6 +308,9 @@ class InteractiveCoordinator {
     }
     _pushCheckpoint(data, cid ?? data.currentCid);
     _recordGraph(data, cid ?? data.currentCid);
+    _lastPositionMs = 0;
+    _lastSavedPosMs = 0;
+    _saveProgress();
     _applyPlan(data, plan);
     return true;
   }
@@ -420,6 +464,8 @@ class InteractiveCoordinator {
       case SteinAutoWaiting():
         unawaited(_advanceAuto());
       case SteinLeaf():
+        _clearSavedProgress();
+        _show();
       case SteinError():
         _show();
       case SteinIdle():
@@ -441,6 +487,10 @@ class InteractiveCoordinator {
 
   /// 播放进度上报：支持 question.start_time_r 提前展示 / 拖回触发点前自动收起。
   void onPlaybackPosition(Duration position, {Duration? totalDuration}) {
+    _lastPositionMs = position.inMilliseconds;
+    if ((_lastPositionMs - _lastSavedPosMs).abs() >= 2000) {
+      _saveProgress();
+    }
     final SteinUiState state = uiState.value;
     if (state is! SteinQuestion || _switching) {
       return;
@@ -711,8 +761,33 @@ class InteractiveCoordinator {
       return;
     }
     // 切换成功后再重建会话。
+    _clearSavedProgress();
     initSession();
     await enterNode(startEdgeId, cid: startCid);
+  }
+
+  /// 恢复本地存档的节点/历史/变量/播放位置。
+  Future<bool> restoreNode({
+    required int edgeId,
+    int? cid,
+    required List<InteractiveCheckpoint> savedHistory,
+    required Map<String, double> savedVars,
+    required int positionMs,
+  }) async {
+    history.assignAll(savedHistory);
+    final bool ok = await enterNode(edgeId, cid: cid);
+    if (!ok) {
+      return false;
+    }
+    session.restoreSnapshot(savedVars);
+    if (history.isNotEmpty) {
+      history[history.length - 1] = history.last.copyWith(vars: savedVars);
+    }
+    varsRevision.value++;
+    _lastPositionMs = positionMs;
+    _lastSavedPosMs = positionMs;
+    _saveProgress();
+    return true;
   }
 
   /// 分支图：跳转到已访问节点（恢复该节点变量快照）。
@@ -1016,6 +1091,51 @@ class InteractiveCheckpoint {
     vars: vars,
     noBacktracking: noBacktracking,
   );
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'edge_id': edgeId,
+    'cid': cid,
+    'title': title,
+    'cover': cover,
+    'vars': vars,
+    'no_backtracking': noBacktracking,
+  };
+
+  factory InteractiveCheckpoint.fromJson(dynamic json) {
+    final Map<String, dynamic> m = json is Map
+        ? <String, dynamic>{
+            for (final MapEntry e in json.entries) e.key.toString(): e.value,
+          }
+        : <String, dynamic>{};
+    final Map<String, double> vars = <String, double>{};
+    final dynamic rawVars = m['vars'];
+    if (rawVars is Map) {
+      for (final MapEntry e in rawVars.entries) {
+        final dynamic v = e.value;
+        if (v is num) {
+          vars[e.key.toString()] = v.toDouble();
+        } else if (v is String) {
+          final double? d = double.tryParse(v);
+          if (d != null) vars[e.key.toString()] = d;
+        }
+      }
+    }
+    return InteractiveCheckpoint(
+      edgeId: _asInt(m['edge_id']),
+      cid: _asInt(m['cid']),
+      title: m['title'] is String ? m['title'] as String : null,
+      cover: m['cover'] is String ? m['cover'] as String : null,
+      vars: vars,
+      noBacktracking: m['no_backtracking'] == true,
+    );
+  }
+
+  static int? _asInt(dynamic v) {
+    if (v is int) return v;
+    if (v is num) return v.toInt();
+    if (v is String) return int.tryParse(v);
+    return null;
+  }
 }
 
 /// 互动层的 UI 状态。

@@ -822,15 +822,20 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
               onTap: interactive.toggleBacktrackPanel,
               borderRadius: BorderRadius.circular(8),
               child: SizedBox(
-                width: 68,
+                width: 84,
                 height: 30,
                 child: Center(
-                  child: Text(
-                    '进度回溯',
-                    style: TextStyle(
-                      color: fg,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '进度回溯',
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(
+                        color: fg,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
                 ),

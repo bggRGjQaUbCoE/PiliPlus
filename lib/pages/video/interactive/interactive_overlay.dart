@@ -66,23 +66,26 @@ class _SteinOverlayState extends State<SteinOverlay> {
           }
         });
       }
-      final Widget? layer = switch (state) {
-        SteinQuestion(:final NodePlan plan) when visible => _QuestionLayer(
-          coordinator: coordinator,
-          plan: plan,
-          plPlayerController: widget.plPlayerController,
-          controlsVisible: controlsVisible,
-        ),
-        SteinLeaf() when visible => _LeafLayer(
-          coordinator: coordinator,
-          plPlayerController: widget.plPlayerController,
-        ),
-        SteinError(:final String message) when visible => _ErrorLayer(
-          coordinator: coordinator,
-          message: message,
-        ),
-        _ => null,
-      };
+      final Widget? layer = coordinator.panel.value != null
+          ? null
+          : switch (state) {
+              SteinQuestion(:final NodePlan plan) when visible =>
+                _QuestionLayer(
+                  coordinator: coordinator,
+                  plan: plan,
+                  plPlayerController: widget.plPlayerController,
+                  controlsVisible: controlsVisible,
+                ),
+              SteinLeaf() when visible => _LeafLayer(
+                coordinator: coordinator,
+                plPlayerController: widget.plPlayerController,
+              ),
+              SteinError(:final String message) when visible => _ErrorLayer(
+                coordinator: coordinator,
+                message: message,
+              ),
+              _ => null,
+            };
       // 互动层必须被播放器矩形裁切，避免选项/重播按钮溢出覆盖下方简介与弹幕栏。
       return ClipRect(
         child: Stack(clipBehavior: Clip.hardEdge, children: [?layer]),
@@ -128,8 +131,8 @@ class _StoryPanelHost extends StatelessWidget {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: <Color>[
-              Colors.black.withValues(alpha: 0.35),
-              Colors.black.withValues(alpha: 0.92),
+              Colors.black.withValues(alpha: 0.78),
+              Colors.black.withValues(alpha: 0.94),
             ],
             stops: const <double>[0, 0.55],
           ),
@@ -1075,23 +1078,24 @@ class _VisibleVarsBar extends StatelessWidget {
                     size: 16,
                     color: showHiddenVars
                         ? colorScheme.onPrimaryContainer
-                        : Colors.white60,
+                        : Colors.white70,
                   ),
                   label: Text(
                     showHiddenVars ? '已显示隐藏变量' : (narrow ? '隐藏变量' : '显示隐藏变量'),
                     style: TextStyle(
                       color: showHiddenVars
                           ? colorScheme.onPrimaryContainer
-                          : Colors.white60,
+                          : Colors.white70,
                       fontSize: 12,
                     ),
                   ),
-                  backgroundColor: Colors.transparent,
+                  backgroundColor: Colors.white.withValues(alpha: 0.12),
                   selectedColor: colorScheme.primaryContainer,
+                  surfaceTintColor: Colors.transparent,
                   side: BorderSide(
                     color: showHiddenVars
                         ? colorScheme.primary.withValues(alpha: 0.6)
-                        : colorScheme.outlineVariant.withValues(alpha: 0.5),
+                        : Colors.white24,
                   ),
                   shape: const StadiumBorder(),
                   materialTapTargetSize: MaterialTapTargetSize.padded,
@@ -1130,9 +1134,7 @@ class _TimelineChapterSlot extends StatelessWidget {
     final String title =
         checkpoint.title ??
         ('第' + (checkpoint.edgeId?.toString() ?? '?') + '节');
-    final Color titleColor = isCurrent
-        ? colorScheme.onPrimary
-        : colorScheme.onSurface;
+    final Color titleColor = isCurrent ? colorScheme.onPrimary : Colors.white;
     final Widget card = Opacity(
       opacity: locked && !isCurrent ? 0.5 : 1,
       child: Material(
@@ -1143,7 +1145,7 @@ class _TimelineChapterSlot extends StatelessWidget {
           child: Container(
             width: cardWidth,
             decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerHigh.withValues(alpha: 0.92),
+              color: const Color(0xFF141922),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
                 color: isCurrent
@@ -1170,7 +1172,7 @@ class _TimelineChapterSlot extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   color: isCurrent
                       ? colorScheme.primary
-                      : colorScheme.surfaceContainerHigh,
+                      : const Color(0xE6222328),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -1189,7 +1191,7 @@ class _TimelineChapterSlot extends StatelessWidget {
                           child: Icon(
                             Icons.lock_outline,
                             size: 13,
-                            color: colorScheme.onSurfaceVariant,
+                            color: Colors.white70,
                           ),
                         ),
                       Expanded(

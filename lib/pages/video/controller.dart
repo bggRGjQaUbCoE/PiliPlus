@@ -1125,6 +1125,7 @@ class VideoDetailController extends GetxController
       plPlayerController.seekTo(Duration.zero);
       plPlayerController.play();
     },
+    onHideControls: () => plPlayerController.controls = false,
     fetchNode: InteractiveHttp.edgeInfo,
     loadGraph: () => InteractiveGraphStore.load(bvid, graphVersion ?? 0),
     saveGraph: (graph) =>

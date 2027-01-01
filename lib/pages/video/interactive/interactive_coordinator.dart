@@ -42,6 +42,7 @@ class InteractiveCoordinator {
     this.onResumePlayer,
     this.isPlaying,
     this.onReplaySegment,
+    this.onHideControls,
     required this.fetchNode,
     this.loadGraph,
     this.saveGraph,
@@ -78,6 +79,9 @@ class InteractiveCoordinator {
 
   /// 重播当前片段（seek 到 0 并播放）。
   final VoidCallback? onReplaySegment;
+
+  /// 打开剧情面板时隐藏播放器控制栏。
+  final VoidCallback? onHideControls;
 
   /// 节点拉取实现（必填，便于测试注入与解耦网络层）。
   final SteinNodeFetch fetchNode;
@@ -970,6 +974,7 @@ class InteractiveCoordinator {
     _lastPanel = target;
     holdCountdown();
     onPausePlayer?.call();
+    onHideControls?.call();
   }
 
   /// 面板 Tab 切换（进度回溯 / 分支图），并记忆上次 Tab。

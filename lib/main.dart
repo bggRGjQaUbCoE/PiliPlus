@@ -18,6 +18,7 @@ import 'package:PiliPlus/services/logger.dart';
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/utils/cache_manager.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
+import 'package:PiliPlus/utils/desktop/auto_start.dart';
 import 'package:PiliPlus/utils/desktop/calc_window_position.dart';
 import 'package:PiliPlus/utils/desktop/window_controller.dart';
 import 'package:PiliPlus/utils/device_utils.dart';
@@ -94,7 +95,7 @@ Future<void> _initAppPath() async {
   appSupportDirPath = (await getApplicationSupportDirectory()).path;
 }
 
-void main() async {
+void main(List<String> args) async {
   ScaledWidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
   await _initAppPath();
@@ -132,6 +133,8 @@ void main() async {
         ),
       );
     }
+    // 开机自启的真实状态在系统里，启动时同步回设置项。
+    await AutoStart.sync();
   } else if (Platform.isMacOS || Platform.isLinux) {
     await setupServiceLocator();
   }
@@ -218,14 +221,24 @@ void main() async {
         ..title = Constants.appName;
       if (useContentUnderTitleBar) window.setContentUnderTitleBar(true);
       if (Pref.isWindowMaximized) window.maximize();
-      void show([_]) => window
-        ..show()
-        ..focus();
-      switch (WidgetsBinding.instance.schedulerPhase) {
-        case .idle || .postFrameCallbacks:
-          WidgetsBinding.instance.scheduleFrameCallback(show);
-        case .transientCallbacks || .midFrameMicrotasks || .persistentCallbacks:
-          WidgetsBinding.instance.addPostFrameCallback(show);
+      // 开机自启时静默进入托盘，不弹主窗口。
+      // 没有托盘图标时不能隐藏，否则窗口唤不回来。
+      if (_isAutoStartLaunch(args) && Pref.showTrayIcon) {
+        // 复用 WindowController 的隐藏逻辑，保证与「退出时最小化」
+        // 的行为一致（Windows 上还需要把窗口透明度设为 0）。
+        WindowController.instance.hideToTray();
+      } else {
+        void show([_]) => window
+          ..show()
+          ..focus();
+        switch (WidgetsBinding.instance.schedulerPhase) {
+          case .idle || .postFrameCallbacks:
+            WidgetsBinding.instance.scheduleFrameCallback(show);
+          case .transientCallbacks ||
+              .midFrameMicrotasks ||
+              .persistentCallbacks:
+            WidgetsBinding.instance.addPostFrameCallback(show);
+        }
       }
     }
   }
@@ -238,6 +251,13 @@ KeyEventResult _onKeyEvent(KeyEvent event) {
   }
   return .ignored;
 }
+
+/// 本次启动是否由开机自启触发。
+///
+/// 开机自启时带上 [AutoStart.startupArgument]，此时静默进入托盘，
+/// 不弹出主窗口打扰用户。
+bool _isAutoStartLaunch(List<String> args) =>
+    args.contains(AutoStart.startupArgument);
 
 void _onBack() {
   if (SmartDialog.checkExist()) {

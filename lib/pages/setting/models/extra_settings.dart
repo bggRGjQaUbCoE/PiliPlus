@@ -19,6 +19,7 @@ import 'package:PiliPlus/pages/setting/widgets/slider_dialog.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
+import 'package:PiliPlus/utils/desktop/auto_start.dart';
 import 'package:PiliPlus/utils/desktop/window_controller.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
@@ -48,6 +49,15 @@ List<SettingsModel> get extraSettings => [
       defaultVal: true,
       onChanged: (value) => WindowController.instance.minimizeOnExit = value,
     ),
+    if (Platform.isWindows)
+      SwitchModel(
+        title: '开机自启',
+        subtitle: '开机后自动启动并最小化到托盘',
+        leading: const Icon(Icons.power_settings_new),
+        setKey: SettingBoxKey.autoStart,
+        defaultVal: false,
+        onChanged: AutoStart.setEnabled,
+      ),
     NormalModel(
       title: '缓存路径',
       getSubtitle: () => downloadPath,

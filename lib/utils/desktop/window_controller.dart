@@ -166,10 +166,30 @@ class WindowController {
   }
 
   void show() {
+    // Windows 上隐藏窗口时把透明度设成了 0，这里显式恢复。
+    // 原本依赖 focus 事件恢复，但窗口从隐藏状态直接 focus 时
+    // 该事件不一定触发，会留下一个看不见的窗口。
+    _setOpacityOnWindows(1.0);
     _window
       ?..show()
       ..focus();
     _playIfNeeded();
+  }
+
+  /// 隐藏窗口，只留在托盘。
+  ///
+  /// 与「退出时最小化」走同一条路径，Windows 上同样会把窗口透明度
+  /// 设为 0，避免残留一个看不见但仍占用任务栏的窗口。
+  void hideToTray() {
+    if (_window == null) {
+      // 尚未 init（例如启动阶段）时直接取当前窗口。
+      final window = WindowManager.instance.getCurrent();
+      if (window == null) return;
+      if (Platform.isWindows) window.opacity = 0.0;
+      window.hide();
+      return;
+    }
+    _hide();
   }
 
   void toggleVisibility() {

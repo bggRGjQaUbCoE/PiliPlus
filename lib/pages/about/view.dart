@@ -5,6 +5,7 @@ import 'package:PiliPlus/build_config.dart';
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/widgets/dialog/data_archive_wizard.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/dialog/export_import.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
@@ -263,7 +264,7 @@ Commit Hash: ${BuildConfig.commitHash}''',
                   title: const Text('导入/导出所有数据'),
                   dense: false,
                   leading: const Icon(Icons.archive_outlined),
-                  onTap: () => showDataImportExportDialog(context),
+                  onTap: () => showDataArchiveWizard(context),
                 ),
                 ListTile(
                   title: const Text('重置所有设置'),

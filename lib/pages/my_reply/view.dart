@@ -32,8 +32,9 @@ class MyReply extends StatefulWidget {
 
   static Map<String, Uint8List> json2ReplyProto(List<dynamic> list) => {
     for (var e in list)
-      e['id'].toString(): (ReplyInfo.create()..mergeFromProto3Json(e))
-          .writeToBuffer(),
+      if (e['id'] != null)
+        e['id'].toString(): (ReplyInfo.create()..mergeFromProto3Json(e))
+            .writeToBuffer(),
   };
 }
 

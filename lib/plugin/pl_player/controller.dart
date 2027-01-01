@@ -55,7 +55,6 @@ import 'package:PiliPlus/utils/utils.dart';
 import 'package:PiliPlus/utils/video_utils.dart';
 import 'package:archive/archive.dart' show getCrc32;
 import 'package:canvas_danmaku/canvas_danmaku.dart';
-import 'package:easy_debounce/easy_throttle.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/services.dart'
     show DeviceOrientation, HapticFeedback, KeyDownEvent;
@@ -905,6 +904,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     Volume? volume,
     int? rotate,
   ) async {
+    _cancelNetworkRetry();
     isBuffering.value = false;
     _heartDuration = 0;
     danmakuController?.clear();
@@ -1011,6 +1011,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   final Set<ValueChanged<PlayerStatus>> _statusListeners = {};
 
   Timer? _wakeLockTimer;
+  static const _maxNetworkRetries = 3;
+  int _networkRetryCount = 0;
+  Timer? _networkRetryTimer;
 
   void _startWakeLockTimer() {
     _wakeLockTimer?.cancel();
@@ -1051,6 +1054,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       stream.playing.listen((bool playing) {
         if (playing) {
           playerStatus = .playing;
+          _cancelNetworkRetry();
           _stopWakeLockTimer();
           _updatePlaybackState();
           WakelockPlus.enable();
@@ -1129,7 +1133,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
         stream.log.listen(((PlayerLog log) {
           if (log.level == 'error' || log.level == 'fatal') {
             Utils.reportError(
-              '${log.level}: ${log.prefix}: ${log.text}\n${player.state.playlist}',
+              '${log.level}: ${log.prefix}: ${log.text}',
               null,
             );
           } else {
@@ -1149,30 +1153,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
           }
           return;
         }
-        if (event.startsWith("Failed to open https://") ||
-            event.startsWith("Can not open external file https://") ||
-            //tcp: ffurl_read returned 0xdfb9b0bb
-            //tcp: ffurl_read returned 0xffffff99
-            event.startsWith('tcp: ffurl_read returned ')) {
-          EasyThrottle.throttle(
-            'controllerStream.error.listen',
-            const Duration(milliseconds: 10000),
-            () => Timer(const Duration(milliseconds: 3000), () {
-              // if (kDebugMode) {
-              //   debugPrint("isBuffering.value: ${isBuffering.value}");
-              // }
-              // if (kDebugMode) {
-              //   debugPrint("_buffered.value: ${_buffered.value}");
-              // }
-              if (isBuffering.value && buffered.value == 0) {
-                SmartDialog.showToast(
-                  '视频链接打开失败，重试中',
-                  displayTime: const Duration(milliseconds: 500),
-                );
-                refreshPlayer();
-              }
-            }),
-          );
+        if (_isNetworkError(event)) {
+          _retryOnNetworkError();
         } else if (event.startsWith('Could not open codec')) {
           SmartDialog.showToast('无法加载解码器, $event，可能会切换至软解');
         } else if (!onlyPlayAudio.value) {
@@ -1183,7 +1165,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
             return;
           }
           if (!kDebugMode) {
-            Utils.reportError('$event\n${player.state.playlist}');
+            Utils.reportError(event);
           }
           // SmartDialog.showToast('视频加载错误, $event');
         }
@@ -1191,8 +1173,59 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     ];
   }
 
+  /// 拉流失败类错误：TLS 连接被重置、数据流提前结束等。
+  ///
+  /// 这些错误在 CDN 节点异常时会反复出现，需要进入重试分支，
+  /// 而不是当作普通错误逐条上报。
+  static bool _isNetworkError(String event) =>
+      event.startsWith('Failed to open https://') ||
+      event.startsWith('Can not open external file https://') ||
+      //tcp: ffurl_read returned 0xdfb9b0bb
+      //tcp: ffurl_read returned 0xffffff99
+      event.startsWith('tcp: ffurl_read returned ') ||
+      event.startsWith('tls: IO error') ||
+      event.startsWith('https: Stream ends prematurely') ||
+      event.startsWith('http: Stream ends prematurely');
+
+  /// 拉流失败后的有限重试。
+  ///
+  /// 原逻辑只做节流、不限制次数；CDN 持续失败时会不断重开媒体，
+  /// 每次重开都会重新生成播放列表并再次触发错误。这里最多连续重试
+  /// 3 次，间隔 3s / 6s / 9s，播放成功或切换视频后重置。
+  void _retryOnNetworkError() {
+    if (_networkRetryTimer != null) return;
+    if (_networkRetryCount >= _maxNetworkRetries) {
+      if (_networkRetryCount == _maxNetworkRetries) {
+        _networkRetryCount++;
+        SmartDialog.showToast('视频链接打开失败，请尝试切换 CDN 或稍后重试');
+      }
+      return;
+    }
+    _networkRetryCount++;
+    _networkRetryTimer = Timer(
+      Duration(seconds: 3 * _networkRetryCount),
+      () {
+        _networkRetryTimer = null;
+        if (isBuffering.value && buffered.value == 0) {
+          SmartDialog.showToast(
+            '视频链接打开失败，重试中',
+            displayTime: const Duration(milliseconds: 500),
+          );
+          refreshPlayer();
+        }
+      },
+    );
+  }
+
+  void _cancelNetworkRetry() {
+    _networkRetryTimer?.cancel();
+    _networkRetryTimer = null;
+    _networkRetryCount = 0;
+  }
+
   /// 移除事件监听
   void _removeListeners() {
+    _cancelNetworkRetry();
     _subscriptions?.forEach((e) => e.cancel());
     _subscriptions?.clear();
     _subscriptions = null;

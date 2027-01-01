@@ -1934,6 +1934,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.2.1"
+  wayland_native_view:
+    dependency: transitive
+    description:
+      name: wayland_native_view
+      sha256: df500b912a2db71e60f9dce23da5efb9869ecd2ee12dae5942938aedcd57bba8
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.0.6"
   web:
     dependency: transitive
     description:
@@ -1967,22 +1975,22 @@ packages:
       url: "https://github.com/wgh136/webdav_client.git"
     source: git
     version: "1.2.2"
-  webview_all_linux:
+  webkit_webview:
     dependency: "direct main"
     description:
-      name: webview_all_linux
-      sha256: f1d7056daff5d925dd1d19ba3b908b34f2cfcdd5ea2092a27a2311a17800fca3
+      name: webkit_webview
+      sha256: d21bf951417f2611d9cf0ba323a7fdc9c84f4caacdae4a75ea8a709eba47f389
       url: "https://pub.dev"
     source: hosted
-    version: "1.5.7"
-  webview_platform_interface:
+    version: "0.2.0"
+  webkit_webview_wayland_view:
     dependency: "direct main"
     description:
-      name: webview_platform_interface
-      sha256: e1961ad5aaf2240966270dc0ab583051261744a9ec209a1ae4f607d7eaeb4526
+      name: webkit_webview_wayland_view
+      sha256: bdb4847db1732853ebbc473de8406d4f58be15412321c12839b72d70a304f9bf
       url: "https://pub.dev"
     source: hosted
-    version: "1.5.7"
+    version: "0.2.0"
   win32:
     dependency: "direct main"
     description:
@@ -2040,5 +2048,5 @@ packages:
     source: hosted
     version: "3.1.4"
 sdks:
-  dart: ">=3.14.0 <4.0.0"
+  dart: ">=3.14.2 <4.0.0"
   flutter: "3.50.4"

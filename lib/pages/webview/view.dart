@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:PiliPlus/common/widgets/route_aware_mixin.dart'
@@ -16,15 +15,11 @@ import 'package:PiliPlus/utils/login_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
-import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:webview_all_linux/webview_all_linux.dart';
-import 'package:webview_platform_interface/webview_platform_interface.dart'
-    hide WebResourceResponse;
+import 'package:webkit_webview/webkit_webview.dart';
 
 final _prefixRegex = RegExp(r'^(?!(https?://))\S+://', caseSensitive: false);
 
@@ -54,7 +49,7 @@ class _WebviewPageState extends State<WebviewPage> with RouteAware {
   bool _off = false;
 
   InAppWebViewController? _webViewController;
-  LinuxWebViewController? _linuxController;
+  WebkitEmbeddedWebview? _linuxController;
 
   @override
   void initState() {
@@ -125,10 +120,6 @@ class _WebviewPageState extends State<WebviewPage> with RouteAware {
     ];
   }
 
-  List<Widget> get _linuxActions => [
-    _LinuxContextMenuButton(onSelected: _handleMenuItem),
-  ];
-
   Future<void> _handleMenuItem(WebviewMenuItem item) async {
     switch (item) {
       case WebviewMenuItem.refresh:
@@ -161,7 +152,7 @@ class _WebviewPageState extends State<WebviewPage> with RouteAware {
       case WebviewMenuItem.clearCache:
         try {
           if (Platform.isLinux) {
-            await LinuxCookieManager.clearAllWebsiteData();
+            await LinuxCookieManager.clearAllWebsiteData(_linuxController);
             _linuxController?.reload();
             SmartDialog.showToast('已清理缓存并刷新', alignment: Alignment.topCenter);
           } else {
@@ -175,7 +166,7 @@ class _WebviewPageState extends State<WebviewPage> with RouteAware {
         break;
       case WebviewMenuItem.goBack:
         if (Platform.isLinux) {
-          _linuxController?.goBack();
+          _linuxController?.back();
         } else {
           if (await _webViewController?.canGoBack() == true) {
             _webViewController?.goBack();
@@ -190,7 +181,7 @@ class _WebviewPageState extends State<WebviewPage> with RouteAware {
           if (LinuxCookieManager.isBiliDomain(currentUrl)) {
             final js = LinuxCookieManager.generateCookieInjectionJs();
             if (js.isNotEmpty) {
-              await _linuxController?.runJavaScript(js);
+              await _linuxController?.evaluateJavaScript(js);
             }
           }
           _linuxController?.reload();
@@ -203,7 +194,7 @@ class _WebviewPageState extends State<WebviewPage> with RouteAware {
     }
   }
 
-  List<WebViewUserScript> _getLinuxUserScripts() {
+  List<WebkitUserScript> _getLinuxUserScripts() {
     final shouldInjectCookie = LinuxCookieManager.isBiliDomain(_currentUrl);
     final cookieJs = shouldInjectCookie
         ? LinuxCookieManager.generateCookieInjectionJs()
@@ -211,27 +202,32 @@ class _WebviewPageState extends State<WebviewPage> with RouteAware {
 
     return [
       if (cookieJs.isNotEmpty)
-        WebViewUserScript(source: cookieJs, forMainFrameOnly: false),
+        WebkitUserScript(
+          source: cookieJs,
+          injectionTime: WebkitUserScriptInjectionTime.documentStart,
+          forAllFrames: true,
+        ),
       if (_currentUrl.startsWith('https://www.bilibili.com/h5/note-app'))
-        const WebViewUserScript(
+        const WebkitUserScript(
           source: """
 document.addEventListener('click', function(e) {
   var finishBtn = e.target && e.target.closest ? e.target.closest('.finish-btn') : null;
   if (finishBtn) {
-    window.PiliPlus.postMessage('finishButtonClicked');
+    window.webkit.messageHandlers.msgToNative.postMessage('finishButtonClicked');
     return;
   }
   var infoBar = e.target && e.target.closest ? e.target.closest('.info-bar') : null;
   if (infoBar) {
-    window.PiliPlus.postMessage('infoBarClicked');
+    window.webkit.messageHandlers.msgToNative.postMessage('infoBarClicked');
     return;
   }
 }, true);
 """,
-          forMainFrameOnly: false,
+          injectionTime: WebkitUserScriptInjectionTime.documentStart,
+          forAllFrames: true,
         ),
       if (_currentUrl.startsWith('https://live.bilibili.com'))
-        const WebViewUserScript(
+        const WebkitUserScript(
           source: """
 (function() {
   function injectStyle() {
@@ -248,7 +244,8 @@ document.addEventListener('click', function(e) {
   }
 })();
 """,
-          forMainFrameOnly: false,
+          injectionTime: WebkitUserScriptInjectionTime.documentStart,
+          forAllFrames: true,
         ),
     ];
   }
@@ -273,7 +270,7 @@ document.addEventListener('click', function(e) {
                       : const SizedBox.shrink(),
                 ),
               ),
-              actions: _linuxActions,
+              actions: _actions,
             ),
       body: LinuxWebview(
         initialUrl: _currentUrl,
@@ -311,8 +308,7 @@ document.addEventListener('click', function(e) {
         onNavigationRequest: (request) async {
           final url = request.url;
           final uri = Uri.tryParse(url);
-          if (!request.isMainFrame ||
-              uri == null ||
+          if (uri == null ||
               const {
                 'http',
                 'https',
@@ -320,7 +316,7 @@ document.addEventListener('click', function(e) {
                 'data',
                 'blob',
               }.contains(uri.scheme)) {
-            return NavigationDecision.navigate;
+            return true;
           }
           if (!_inApp) {
             final handled = await PiliScheme.routePush(
@@ -328,10 +324,10 @@ document.addEventListener('click', function(e) {
               selfHandle: true,
               off: _off,
             );
-            if (handled) return NavigationDecision.prevent;
+            if (handled) return false;
           }
           if (mounted) PageUtils.launchURL(url);
-          return NavigationDecision.prevent;
+          return false;
         },
       ),
     );
@@ -550,94 +546,4 @@ document.styleSheets[0].insertRule('#app__display-area > div.control-panel {disp
             ),
     );
   }
-}
-
-/// Opens a GTK menu above the native WebView.
-class _LinuxContextMenuButton extends StatefulWidget {
-  const _LinuxContextMenuButton({required this.onSelected});
-
-  final ValueChanged<WebviewMenuItem> onSelected;
-
-  @override
-  State<_LinuxContextMenuButton> createState() =>
-      _LinuxContextMenuButtonState();
-}
-
-class _LinuxContextMenuButtonState extends State<_LinuxContextMenuButton> {
-  static const _channel = MethodChannel(
-    'com.example.piliplus/linux_context_menu',
-  );
-  static int _nextRequestId = 0;
-  int? _requestId;
-
-  Future<void> _show() async {
-    if (_requestId != null) return;
-    final box = context.findRenderObject();
-    if (box is! RenderBox || !box.hasSize) return;
-    RenderObject? ancestor = box;
-    while (ancestor != null && ancestor is! RenderView) {
-      ancestor = ancestor.parent;
-    }
-    if (ancestor is! RenderView || ancestor.child == null) return;
-
-    // Include the app's UI scaling, excluding the display's device pixel ratio.
-    final rect = MatrixUtils.transformRect(
-      box.getTransformTo(ancestor.child),
-      Offset.zero & box.size,
-    );
-    final scale =
-        ancestor.configuration.devicePixelRatio /
-        ancestor.flutterView.devicePixelRatio;
-    final entries = <WebviewMenuItem?>[
-      ...WebviewMenuItem.values.take(WebviewMenuItem.values.length - 1),
-      null,
-      WebviewMenuItem.goBack,
-    ];
-    final requestId = ++_nextRequestId;
-    _requestId = requestId;
-    final int? index;
-    try {
-      index = await _channel.invokeMethod<int>('show', {
-        'requestId': requestId,
-        'items': entries.map((entry) => entry?.title).toList(),
-        'x': rect.left * scale,
-        'y': rect.top * scale,
-        'width': rect.width * scale,
-        'height': rect.height * scale,
-      });
-    } catch (error) {
-      debugPrint('LinuxContextMenu.show failed: $error');
-      return;
-    } finally {
-      _requestId = null;
-    }
-    if (!mounted) return;
-    final value = index != null && index >= 0 && index < entries.length
-        ? entries[index]
-        : null;
-    if (value != null) widget.onSelected(value);
-  }
-
-  @override
-  void dispose() {
-    if (_requestId case final requestId?) {
-      unawaited(
-        _channel
-            .invokeMethod<void>('dismiss', {
-              'requestId': requestId,
-            })
-            .catchError((Object error) {
-              debugPrint('LinuxContextMenu dismiss failed: $error');
-            }),
-      );
-    }
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => IconButton(
-    icon: const Icon(Icons.more_vert),
-    tooltip: MaterialLocalizations.of(context).showMenuTooltip,
-    onPressed: _show,
-  );
 }

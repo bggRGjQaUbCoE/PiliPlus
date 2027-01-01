@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert' show utf8, jsonDecode;
 import 'dart:io' show Platform, File;
 
+import 'package:PiliPlus/pages/rcmd/claw/feed.dart';
+import 'package:PiliPlus/pages/rcmd/claw/service.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/modal_bottom_sheet_layout.dart';
 import 'package:PiliPlus/common/widgets/pair.dart';
@@ -349,6 +351,20 @@ class VideoDetailController extends GetxController
     _setVideoHeight();
   }
 
+  ClawCard? _clawCard;
+  Duration _clawWatched = Duration.zero;
+  Duration? _lastClawPosition;
+  void _trackClaw(Duration current) {
+    if (_clawCard?.bvid != bvid || plPlayerController.bvid != bvid) return;
+    final previous = _lastClawPosition;
+    _lastClawPosition = current;
+    if (previous == null) return;
+    final delta = current - previous;
+    if (delta > Duration.zero && delta <= const Duration(seconds: 2)) {
+      _clawWatched += delta;
+    }
+  }
+
   @override
   void onInit() {
     super.onInit();
@@ -361,6 +377,10 @@ class VideoDetailController extends GetxController
     }
 
     bvid = args['bvid'];
+    if (args['clawCard'] case final ClawCard card) {
+      _clawCard = card;
+      plPlayerController.addPositionListener(_trackClaw);
+    }
     aid = args['aid'];
     cid = RxInt(args['cid']);
     epId = args['epId'];
@@ -1245,6 +1265,10 @@ class VideoDetailController extends GetxController
 
   @override
   void onClose() {
+    if (_clawCard case final card?) {
+      plPlayerController.removePositionListener(_trackClaw);
+      Claw.instance.feedback(card, seconds: _clawWatched.inSeconds);
+    }
     cid.close();
     if (isFileSource) {
       cacheLocalProgress();

@@ -114,6 +114,9 @@ class InteractiveCoordinator {
   /// 变量快照变化计数（驱动计分板 HUD 刷新）。
   final RxInt varsRevision = 0.obs;
 
+  /// 是否强制显示创作者隐藏的变量（is_show == 0），默认关闭，仅当前会话记忆。
+  final RxBool showHiddenVars = false.obs;
+
   /// 分支图数据变化计数（驱动分支图重排与重新定位）。
   final RxInt graphRevision = 0.obs;
 
@@ -182,6 +185,7 @@ class InteractiveCoordinator {
     _resumeOnClose = false;
     panel.value = null;
     history.clear();
+    showHiddenVars.value = false;
     loadFailed.value = false;
     lastError = null;
     _hide();
@@ -312,8 +316,7 @@ class InteractiveCoordinator {
       edgeId: node.edgeId,
       cid: cid,
       title: node.title,
-      cover:
-          _coverOf(storyList, cid, node.edgeId) ?? _screenshotCover(cid),
+      cover: _coverOf(storyList, cid, node.edgeId) ?? _screenshotCover(cid),
       vars: session.snapshot(),
       noBacktracking: node.noBacktracking,
     );
@@ -956,6 +959,12 @@ class InteractiveCoordinator {
     }
     return list;
   }
+
+  /// 是否存在创作者隐藏的变量。
+  bool get hasHiddenVars => session.hasHiddenVars;
+
+  /// 切换「显示隐藏变量」开关。
+  void toggleShowHiddenVars() => showHiddenVars.value = !showHiddenVars.value;
 
   static String _formatVar(double v) {
     if (!v.isFinite) {

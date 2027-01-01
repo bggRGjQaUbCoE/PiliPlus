@@ -134,57 +134,55 @@ class _StoryPanelHost extends StatelessWidget {
             stops: const <double>[0, 0.55],
           ),
         ),
-        child: Obx(() {
-          return Column(
-            children: [
-              SafeArea(
-                bottom: false,
-                left: false,
-                right: false,
-                child: SizedBox(
-                  height: small ? 44 : 48,
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      20 + safe.left,
-                      0,
-                      8 + safe.right,
-                      0,
-                    ),
-                    child: Row(
-                      children: [
-                        const Text(
-                          '进度回溯',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                          ),
+        child: Column(
+          children: [
+            SafeArea(
+              bottom: false,
+              left: false,
+              right: false,
+              child: SizedBox(
+                height: small ? 44 : 48,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    20 + safe.left,
+                    0,
+                    8 + safe.right,
+                    0,
+                  ),
+                  child: Row(
+                    children: [
+                      const Text(
+                        '进度回溯',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
                         ),
-                        const Spacer(),
-                        _RestartButton(onTap: coordinator.restart),
-                        const SizedBox(width: 4),
-                        _HeaderAction(
-                          icon: Icons.close,
-                          tooltip: '关闭',
-                          onTap: coordinator.closePanel,
-                        ),
-                      ],
-                    ),
+                      ),
+                      const Spacer(),
+                      _RestartButton(onTap: coordinator.restart),
+                      const SizedBox(width: 4),
+                      _HeaderAction(
+                        icon: Icons.close,
+                        tooltip: '关闭',
+                        onTap: coordinator.closePanel,
+                      ),
+                    ],
                   ),
                 ),
               ),
-              Container(height: 1, color: Colors.white12),
-              Expanded(
-                child: ClipRect(
-                  child: Listener(
-                    behavior: HitTestBehavior.opaque,
-                    child: _BacktrackPanel(coordinator: coordinator),
-                  ),
+            ),
+            Container(height: 1, color: Colors.white12),
+            Expanded(
+              child: ClipRect(
+                child: Listener(
+                  behavior: HitTestBehavior.opaque,
+                  child: _BacktrackPanel(coordinator: coordinator),
                 ),
               ),
-            ],
-          );
-        }),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -877,8 +875,10 @@ class _BacktrackPanelState extends State<_BacktrackPanel> {
       final List<InteractiveCheckpoint> list = coordinator.history.toList();
       final int current = list.length - 1;
       final bool locked = list.length > 1 && !coordinator.canBacktrack;
-      final List<({String name, double value})> vars =
-          coordinator.session.visibleVars;
+      final bool showHidden = coordinator.showHiddenVars.value;
+      final bool hasHidden = coordinator.hasHiddenVars;
+      final List<({String name, double value, bool isHidden})> vars =
+          coordinator.session.varsForDisplay(includeHidden: showHidden);
       return Column(
         children: [
           Expanded(
@@ -965,7 +965,13 @@ class _BacktrackPanelState extends State<_BacktrackPanel> {
               textAlign: TextAlign.left,
             ),
           ),
-          if (vars.isNotEmpty) _VisibleVarsBar(vars: vars),
+          if (vars.isNotEmpty || hasHidden)
+            _VisibleVarsBar(
+              vars: vars,
+              hasHiddenVars: hasHidden,
+              showHiddenVars: showHidden,
+              onToggleHidden: coordinator.toggleShowHiddenVars,
+            ),
           SizedBox(height: 8 + safe.bottom),
         ],
       );
@@ -974,8 +980,16 @@ class _BacktrackPanelState extends State<_BacktrackPanel> {
 }
 
 class _VisibleVarsBar extends StatelessWidget {
-  const _VisibleVarsBar({required this.vars});
-  final List<({String name, double value})> vars;
+  const _VisibleVarsBar({
+    required this.vars,
+    required this.hasHiddenVars,
+    required this.showHiddenVars,
+    required this.onToggleHidden,
+  });
+  final List<({String name, double value, bool isHidden})> vars;
+  final bool hasHiddenVars;
+  final bool showHiddenVars;
+  final VoidCallback onToggleHidden;
   static String _fmt(double v) {
     if (!v.isFinite) return '--';
     if (v == v.roundToDouble()) return v.round().toString();
@@ -987,8 +1001,9 @@ class _VisibleVarsBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 36,
+    final bool narrow = MediaQuery.sizeOf(context).width < 480;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 44),
       child: Row(
         children: [
           Padding(
@@ -1000,39 +1015,111 @@ class _VisibleVarsBar extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (int i = 0; i < vars.length; i++) ...[
-                    if (i > 0)
-                      Container(
-                        width: 1,
-                        height: 14,
-                        margin: const EdgeInsets.symmetric(horizontal: 8),
-                        color: Colors.white24,
-                      ),
-                    Text(
-                      vars[i].name,
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 12,
-                      ),
+            child: vars.isEmpty
+                ? const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 6),
+                    child: Text(
+                      '暂无公开变量',
+                      style: TextStyle(color: Colors.white54, fontSize: 12),
                     ),
-                    const SizedBox(width: 4),
-                    Text(
-                      _fmt(vars[i].value),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
+                  )
+                : SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (int i = 0; i < vars.length; i++) ...[
+                          if (i > 0)
+                            Container(
+                              width: 1,
+                              height: 14,
+                              margin: const EdgeInsets.symmetric(horizontal: 8),
+                              color: vars[i].isHidden != vars[i - 1].isHidden
+                                  ? Colors.white38
+                                  : Colors.white24,
+                            ),
+                          if (vars[i].isHidden)
+                            Container(
+                              margin: const EdgeInsets.only(right: 4),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 3,
+                                vertical: 0.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.amber.withValues(alpha: 0.2),
+                                borderRadius: BorderRadius.circular(3),
+                              ),
+                              child: const Text(
+                                '隐',
+                                style: TextStyle(
+                                  color: Colors.amberAccent,
+                                  fontSize: 9,
+                                ),
+                              ),
+                            ),
+                          Text(
+                            vars[i].name,
+                            style: TextStyle(
+                              color: vars[i].isHidden
+                                  ? Colors.amberAccent.withValues(alpha: 0.85)
+                                  : Colors.white70,
+                              fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            _fmt(vars[i].value),
+                            style: TextStyle(
+                              color: vars[i].isHidden
+                                  ? Colors.amberAccent
+                                  : Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                  ],
-                ],
+                  ),
+          ),
+          if (hasHiddenVars) ...[
+            Container(width: 1, height: 18, color: Colors.white12),
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: InkWell(
+                onTap: onToggleHidden,
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        showHiddenVars
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                        size: 16,
+                        color: showHiddenVars
+                            ? Colors.amberAccent
+                            : Colors.white60,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        showHiddenVars
+                            ? '已显示隐藏变量'
+                            : (narrow ? '隐藏变量' : '显示隐藏变量'),
+                        style: TextStyle(
+                          color: showHiddenVars
+                              ? Colors.amberAccent
+                              : Colors.white60,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );

@@ -351,10 +351,7 @@ void main() {
 
     test('无问题/无选项 → 非交互计划（叶子）', () {
       final InteractiveSession session = InteractiveSession();
-      final NodePlan noChoice = planNode(
-        _node(choices: <Choice>[]),
-        session,
-      );
+      final NodePlan noChoice = planNode(_node(choices: <Choice>[]), session);
       expect(noChoice.needUserChoice, isFalse);
       expect(noChoice.autoChoice, isNull);
       expect(noChoice.isStalled, isFalse);
@@ -376,5 +373,31 @@ void main() {
       expect(vars.first.value, 11);
       expect(vars.last.value, 2);
     });
-   });
+  });
+  group('session: varsForDisplay', () {
+    test('默认仅公开项；includeHidden 追加隐藏项并回退 key', () {
+      final InteractiveSession session = InteractiveSession();
+      session.mergeHiddenVars(<HiddenVar>[
+        HiddenVar(idV2: r'$a', name: '循环次数', value: 1, isShow: true),
+        HiddenVar(idV2: r'$b', name: '隐藏变量', value: 2, isShow: false),
+        HiddenVar(idV2: r'$c', name: '  ', value: 3, isShow: false),
+      ]);
+      expect(session.hasHiddenVars, isTrue);
+      final List<({String name, double value, bool isHidden})> pub = session
+          .varsForDisplay();
+      expect(pub.map((v) => v.name).toList(), <String>['循环次数']);
+      final List<({String name, double value, bool isHidden})> all = session
+          .varsForDisplay(includeHidden: true);
+      expect(all.map((v) => v.name).toList(), <String>['循环次数', '隐藏变量', r'$c']);
+      expect(all[1].isHidden, isTrue);
+      expect(all[2].isHidden, isTrue);
+    });
+    test('没有隐藏变量时 hasHiddenVars 为 false', () {
+      final InteractiveSession session = InteractiveSession();
+      session.mergeHiddenVars(<HiddenVar>[
+        HiddenVar(idV2: r'$a', name: 'A', value: 1, isShow: true),
+      ]);
+      expect(session.hasHiddenVars, isFalse);
+    });
+  });
 }

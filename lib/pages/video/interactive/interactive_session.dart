@@ -86,6 +86,40 @@ class InteractiveSession {
     return list;
   }
 
+  /// 是否存在创作者隐藏（is_show == 0）的变量。
+  bool get hasHiddenVars => varMeta.values.any((HiddenVar hv) => !hv.isShow);
+
+  /// 展示用变量列表：公开项在前；[includeHidden] 为 true 时追加隐藏项
+  /// （隐藏项名称可为空时回退到变量 key）。
+  List<({String name, double value, bool isHidden})> varsForDisplay({
+    bool includeHidden = false,
+  }) {
+    final List<({String name, double value, bool isHidden})> publicList =
+        <({String name, double value, bool isHidden})>[];
+    final List<({String name, double value, bool isHidden})> hiddenList =
+        <({String name, double value, bool isHidden})>[];
+    for (final HiddenVar hv in varMeta.values) {
+      final String? name = hv.name?.trim();
+      final double value = vars[hv.key] ?? 0;
+      if (hv.isShow) {
+        if (name == null || name.isEmpty) {
+          continue;
+        }
+        publicList.add((name: name, value: value, isHidden: false));
+      } else if (includeHidden) {
+        final String label = (name != null && name.isNotEmpty) ? name : hv.key;
+        if (label.isEmpty) {
+          continue;
+        }
+        hiddenList.add((name: label, value: value, isHidden: true));
+      }
+    }
+    return <({String name, double value, bool isHidden})>[
+      ...publicList,
+      ...hiddenList,
+    ];
+  }
+
   /// 恢复变量快照（回溯时还原）。
   void restoreSnapshot(Map<String, double> snap) {
     vars

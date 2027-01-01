@@ -10,7 +10,12 @@ import 'package:path_provider/path_provider.dart';
 
 /// 官方 619x372 五合一皮肤雪碧图（@3x）。
 class InteractiveSkinAtlas {
-  InteractiveSkinAtlas._({required this.image, required this.hasVisibleSlice1, required this.hasVisibleSlice2, required this.hasVisibleSlice3});
+  InteractiveSkinAtlas._({
+    required this.image,
+    required this.hasVisibleSlice1,
+    required this.hasVisibleSlice2,
+    required this.hasVisibleSlice3,
+  });
   final ui.Image image;
   final bool hasVisibleSlice1;
   final bool hasVisibleSlice2;
@@ -21,30 +26,63 @@ class InteractiveSkinAtlas {
   static const Rect baseSlice2 = Rect.fromLTWH(0, 216, 241, 156);
   static const Rect baseSlice3 = Rect.fromLTWH(241, 216, 108, 108);
   static const Rect baseCenter1 = Rect.fromLTWH(295, 96, 29, 24);
-  static const Rect baseCenter2 = Rect.fromLTWH(112, 68, 17, 20);
+
+  /// 图集绝对坐标：Slice 2 位于 (0, 216)，center 相对 Slice 2 的 (112, 68)。
+  static const Rect baseCenter2 = Rect.fromLTWH(112, 284, 17, 20);
   Rect get slice1 => _scale(baseSlice1);
   Rect get slice2 => _scale(baseSlice2);
   Rect get slice3 => _scale(baseSlice3);
   Rect get center1 => _scale(baseCenter1);
   Rect get center2 => _scale(baseCenter2);
-  Rect _scale(Rect r) => Rect.fromLTWH(r.left * image.width / baseWidth, r.top * image.height / baseHeight, r.width * image.width / baseWidth, r.height * image.height / baseHeight);
+  Rect _scale(Rect r) => Rect.fromLTWH(
+    r.left * image.width / baseWidth,
+    r.top * image.height / baseHeight,
+    r.width * image.width / baseWidth,
+    r.height * image.height / baseHeight,
+  );
+
+  /// 9-patch 边角换算到逻辑像素的缩放系数：Slice 坐标按 619x372 基线映射。
+  /// 标准 1857x1116 图集下为 3.0（@3x）；其它尺寸按比例跟随。
+  double get srcScale => image.width / baseWidth;
 
   static Future<InteractiveSkinAtlas?> decode(Uint8List bytes) async {
     try {
       final ui.Codec codec = await ui.instantiateImageCodec(bytes);
       final ui.FrameInfo frame = await codec.getNextFrame();
       final ui.Image image = frame.image;
-      if (image.width < baseWidth || image.height < baseHeight) { image.dispose(); return null; }
+      if (image.width < baseWidth || image.height < baseHeight) {
+        image.dispose();
+        return null;
+      }
       final double ratio = image.width / image.height;
       final double baseRatio = baseWidth / baseHeight;
-      if ((ratio - baseRatio).abs() / baseRatio > 0.05) { image.dispose(); return null; }
-      final ByteData? data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
-      if (data == null) { image.dispose(); return null; }
+      if ((ratio - baseRatio).abs() / baseRatio > 0.05) {
+        image.dispose();
+        return null;
+      }
+      final ByteData? data = await image.toByteData(
+        format: ui.ImageByteFormat.rawRgba,
+      );
+      if (data == null) {
+        image.dispose();
+        return null;
+      }
       bool visible(Rect slice) {
-        final int x0 = (slice.left * image.width / baseWidth).floor().clamp(0, image.width - 1);
-        final int y0 = (slice.top * image.height / baseHeight).floor().clamp(0, image.height - 1);
-        final int x1 = ((slice.right) * image.width / baseWidth).ceil().clamp(1, image.width);
-        final int y1 = ((slice.bottom) * image.height / baseHeight).ceil().clamp(1, image.height);
+        final int x0 = (slice.left * image.width / baseWidth).floor().clamp(
+          0,
+          image.width - 1,
+        );
+        final int y0 = (slice.top * image.height / baseHeight).floor().clamp(
+          0,
+          image.height - 1,
+        );
+        final int x1 = ((slice.right) * image.width / baseWidth).ceil().clamp(
+          1,
+          image.width,
+        );
+        final int y1 = ((slice.bottom) * image.height / baseHeight)
+            .ceil()
+            .clamp(1, image.height);
         for (int y = y0; y < y1; y += 8) {
           for (int x = x0; x < x1; x += 8) {
             final int a = data.getUint8((y * image.width + x) * 4 + 3);
@@ -53,7 +91,13 @@ class InteractiveSkinAtlas {
         }
         return false;
       }
-      return InteractiveSkinAtlas._(image: image, hasVisibleSlice1: visible(baseSlice1), hasVisibleSlice2: visible(baseSlice2), hasVisibleSlice3: visible(baseSlice3));
+
+      return InteractiveSkinAtlas._(
+        image: image,
+        hasVisibleSlice1: visible(baseSlice1),
+        hasVisibleSlice2: visible(baseSlice2),
+        hasVisibleSlice3: visible(baseSlice3),
+      );
     } catch (_) {
       return null;
     }
@@ -66,9 +110,12 @@ class InteractiveSkinAtlasCache {
   static const int maxRemoteEntries = 6;
   static const int maxBytes = 2 * 1024 * 1024;
   static const Duration timeout = Duration(seconds: 5);
-  static const String defaultAsset = 'assets/images/player_interact_default_skin.png';
-  static final Map<String, Future<InteractiveSkinAtlas?>> _pending = <String, Future<InteractiveSkinAtlas?>>{};
-  static final Map<String, InteractiveSkinAtlas> _lru = <String, InteractiveSkinAtlas>{};
+  static const String defaultAsset =
+      'assets/images/player_interact_default_skin.png';
+  static final Map<String, Future<InteractiveSkinAtlas?>> _pending =
+      <String, Future<InteractiveSkinAtlas?>>{};
+  static final Map<String, InteractiveSkinAtlas> _lru =
+      <String, InteractiveSkinAtlas>{};
   static final Map<String, DateTime> _badUntil = <String, DateTime>{};
   static Future<InteractiveSkinAtlas?>? _defaultFuture;
 
@@ -87,7 +134,10 @@ class InteractiveSkinAtlasCache {
 
   static String? normalizeSkinUrl(String? raw) {
     final String s = (raw ?? '').trim();
-    if (s.isEmpty || s.toLowerCase().endsWith('/default.png') || s.toLowerCase() == 'default.png') return null;
+    if (s.isEmpty ||
+        s.toLowerCase().endsWith('/default.png') ||
+        s.toLowerCase() == 'default.png')
+      return null;
     Uri? uri = Uri.tryParse(s);
     if (uri == null || uri.host.isEmpty) return null;
     if (uri.scheme == 'http') {
@@ -100,7 +150,11 @@ class InteractiveSkinAtlasCache {
 
   static bool _allowedHost(String host) {
     final String h = host.toLowerCase();
-    for (final String domain in <String>['hdslb.com', 'bilivideo.com', 'biliimg.com']) {
+    for (final String domain in <String>[
+      'hdslb.com',
+      'bilivideo.com',
+      'biliimg.com',
+    ]) {
       if (h == domain || h.endsWith('.' + domain)) return true;
     }
     return false;
@@ -108,9 +162,12 @@ class InteractiveSkinAtlasCache {
 
   static String fileNameForUrl(String url) {
     final Uri? uri = Uri.tryParse(url);
-    String name = uri == null || uri.pathSegments.isEmpty ? '' : uri.pathSegments.last;
+    String name = uri == null || uri.pathSegments.isEmpty
+        ? ''
+        : uri.pathSegments.last;
     name = name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
-    if (name.length > 80 || name.isEmpty) name = url.hashCode.abs().toString() + '.png';
+    if (name.length > 80 || name.isEmpty)
+      name = url.hashCode.abs().toString() + '.png';
     if (!name.contains('.')) name = name + '.png';
     return name;
   }
@@ -119,10 +176,15 @@ class InteractiveSkinAtlasCache {
     final String? url = normalizeSkinUrl(rawUrl);
     if (url == null) return defaultAtlas();
     final InteractiveSkinAtlas? cached = _lru[url];
-    if (cached != null) { _lru.remove(url); _lru[url] = cached; return Future<InteractiveSkinAtlas?>.value(cached); }
+    if (cached != null) {
+      _lru.remove(url);
+      _lru[url] = cached;
+      return Future<InteractiveSkinAtlas?>.value(cached);
+    }
     final Future<InteractiveSkinAtlas?>? inflight = _pending[url];
     if (inflight != null) return inflight;
-    final Future<InteractiveSkinAtlas?> future = _loadRemote(url).whenComplete(() => _pending.remove(url));
+    final Future<InteractiveSkinAtlas?> future = _loadRemote(url)
+        .whenComplete(() => _pending.remove(url));
     _pending[url] = future;
     return future;
   }
@@ -134,17 +196,33 @@ class InteractiveSkinAtlasCache {
     final File? file = await _cacheFile(url);
     if (file != null && await file.exists()) {
       try {
-        final InteractiveSkinAtlas? local = await InteractiveSkinAtlas.decode(await file.readAsBytes());
-        if (local != null) { _remember(url, local); return local; }
+        final InteractiveSkinAtlas? local = await InteractiveSkinAtlas.decode(
+          await file.readAsBytes(),
+        );
+        if (local != null) {
+          _remember(url, local);
+          return local;
+        }
       } catch (_) {}
-      try { await file.delete(); } catch (_) {}
+      try {
+        await file.delete();
+      } catch (_) {}
     }
     final Uint8List? bytes = await _download(url);
     if (bytes != null) {
-      final InteractiveSkinAtlas? atlas = await InteractiveSkinAtlas.decode(bytes);
+      final InteractiveSkinAtlas? atlas = await InteractiveSkinAtlas.decode(
+        bytes,
+      );
       if (atlas != null) {
         _remember(url, atlas);
-        if (file != null) { try { await file.parent.create(recursive: true); final File tmp = File(file.path + '.tmp'); await tmp.writeAsBytes(bytes, flush: true); await tmp.rename(file.path); } catch (_) {} }
+        if (file != null) {
+          try {
+            await file.parent.create(recursive: true);
+            final File tmp = File(file.path + '.tmp');
+            await tmp.writeAsBytes(bytes, flush: true);
+            await tmp.rename(file.path);
+          } catch (_) {}
+        }
         return atlas;
       }
     }
@@ -156,13 +234,17 @@ class InteractiveSkinAtlasCache {
     try {
       final Directory dir = await getTemporaryDirectory();
       return File(dir.path + '/interactive_skin/' + fileNameForUrl(url));
-    } catch (_) { return null; }
+    } catch (_) {
+      return null;
+    }
   }
 
   static Future<Uint8List?> _download(String url) async {
     final HttpClient client = HttpClient()..connectionTimeout = timeout;
     try {
-      final HttpClientRequest req = await client.getUrl(Uri.parse(url)).timeout(timeout);
+      final HttpClientRequest req = await client
+          .getUrl(Uri.parse(url))
+          .timeout(timeout);
       final HttpClientResponse resp = await req.close().timeout(timeout);
       if (resp.statusCode != 200) return null;
       if (resp.contentLength > maxBytes) return null;
@@ -191,28 +273,109 @@ class InteractiveSkinAtlasCache {
   }
 
   static void clear({bool disposeDefault = false}) {
-    for (final InteractiveSkinAtlas a in _lru.values) { a.image.dispose(); }
+    for (final InteractiveSkinAtlas a in _lru.values) {
+      a.image.dispose();
+    }
     _lru.clear();
     _badUntil.clear();
     _pending.clear();
-    if (disposeDefault) { _defaultFuture = null; }
+    if (disposeDefault) {
+      _defaultFuture = null;
+    }
   }
 }
 
-/// 将 619x372 图集里的任意切片按 9-patch 拉伸绘制。
-void drawNineSlice(Canvas canvas, ui.Image image, Rect src, Rect center, Rect dst, {Color? overlay}) {
-  final List<double> sx = <double>[src.left, center.left, center.right, src.right];
-  final List<double> sy = <double>[src.top, center.top, center.bottom, src.bottom];
-  final double fx = (center.left - src.left) / src.width;
-  final double fy = (center.top - src.top) / src.height;
-  final List<double> dx = <double>[dst.left, dst.left + dst.width * fx, dst.left + dst.width * (1 - fx), dst.right];
-  final List<double> dy = <double>[dst.top, dst.top + dst.height * fy, dst.top + dst.height * (1 - fy), dst.bottom];
+/// 9-patch 边角逻辑宽度：由切片像素坐标按 [srcScale]（@3x）换算为固定 dp，
+/// center 必须位于 src 内。边角保持原始逻辑尺寸不拉伸，只拉伸中间安全区；
+/// 边角之和超过目标尺寸时按最小比例等比缩小，保证切片区间单调不反转。
+List<double> nineSliceEdges({
+  required double start,
+  required double centerStart,
+  required double centerEnd,
+  required double end,
+  required double dstSize,
+  required double srcScale,
+}) {
+  final double scale = srcScale <= 0 ? 1.0 : srcScale;
+  double capA = math.max(0.0, (centerStart - start) / scale);
+  double capB = math.max(0.0, (end - centerEnd) / scale);
+  if (capA + capB > dstSize && dstSize > 0) {
+    final double k = dstSize / (capA + capB);
+    capA *= k;
+    capB *= k;
+  }
+  return <double>[capA, capB];
+}
+
+/// 将 619x372 图集里的任意切片按真 9-patch 拉伸绘制。
+///
+/// [src] 为图集中的切片矩形，[center] 为**图集绝对坐标**的中间安全区，
+/// 必须严格位于 [src] 内部；[dst] 为目标绘制矩形。
+void drawNineSlice(
+  Canvas canvas,
+  ui.Image image,
+  Rect src,
+  Rect center,
+  Rect dst, {
+  Color? overlay,
+  double srcScale = 3.0,
+}) {
+  assert(
+    center.left >= src.left &&
+        center.top >= src.top &&
+        center.right <= src.right &&
+        center.bottom <= src.bottom,
+    'nine-slice center $center 必须位于 src $src 内',
+  );
+  if (dst.width <= 0 || dst.height <= 0 || src.width <= 0 || src.height <= 0) {
+    if (overlay != null) {
+      canvas.drawRect(dst, Paint()..color = overlay);
+    }
+    return;
+  }
+  final Rect c = Rect.fromLTRB(
+    center.left.clamp(src.left, src.right).toDouble(),
+    center.top.clamp(src.top, src.bottom).toDouble(),
+    center.right.clamp(src.left, src.right).toDouble(),
+    center.bottom.clamp(src.top, src.bottom).toDouble(),
+  );
+  final List<double> hCaps = nineSliceEdges(
+    start: src.left,
+    centerStart: c.left,
+    centerEnd: c.right,
+    end: src.right,
+    dstSize: dst.width,
+    srcScale: srcScale,
+  );
+  final List<double> vCaps = nineSliceEdges(
+    start: src.top,
+    centerStart: c.top,
+    centerEnd: c.bottom,
+    end: src.bottom,
+    dstSize: dst.height,
+    srcScale: srcScale,
+  );
+  final List<double> sx = <double>[src.left, c.left, c.right, src.right];
+  final List<double> sy = <double>[src.top, c.top, c.bottom, src.bottom];
+  final List<double> dx = <double>[
+    dst.left,
+    dst.left + hCaps[0],
+    dst.right - hCaps[1],
+    dst.right,
+  ];
+  final List<double> dy = <double>[
+    dst.top,
+    dst.top + vCaps[0],
+    dst.bottom - vCaps[1],
+    dst.bottom,
+  ];
   final Paint paint = Paint()..filterQuality = FilterQuality.medium;
   for (int i = 0; i < 3; i++) {
     for (int j = 0; j < 3; j++) {
       final Rect s = Rect.fromLTRB(sx[i], sy[j], sx[i + 1], sy[j + 1]);
       final Rect d = Rect.fromLTRB(dx[i], dy[j], dx[i + 1], dy[j + 1]);
-      if (s.width <= 0 || s.height <= 0 || d.width <= 0 || d.height <= 0) continue;
+      if (s.width <= 0 || s.height <= 0 || d.width <= 0 || d.height <= 0)
+        continue;
       canvas.drawImageRect(image, s, d, paint);
     }
   }
@@ -223,17 +386,32 @@ void drawNineSlice(Canvas canvas, ui.Image image, Rect src, Rect center, Rect ds
 }
 
 class SkinNineSlicePainter extends CustomPainter {
-  const SkinNineSlicePainter({required this.atlas, required this.slice, required this.center, this.overlay});
+  const SkinNineSlicePainter({
+    required this.atlas,
+    required this.slice,
+    required this.center,
+    this.overlay,
+  });
   final InteractiveSkinAtlas atlas;
   final Rect slice;
   final Rect center;
   final Color? overlay;
   @override
   void paint(Canvas canvas, Size size) {
-    drawNineSlice(canvas, atlas.image, slice, center, Offset.zero & size, overlay: overlay);
+    drawNineSlice(
+      canvas,
+      atlas.image,
+      slice,
+      center,
+      Offset.zero & size,
+      overlay: overlay,
+      srcScale: atlas.srcScale,
+    );
   }
+
   @override
-  bool shouldRepaint(covariant SkinNineSlicePainter old) => old.atlas != atlas || old.slice != slice || old.overlay != overlay;
+  bool shouldRepaint(covariant SkinNineSlicePainter old) =>
+      old.atlas != atlas || old.slice != slice || old.overlay != overlay;
 }
 
 class SkinSlicePainter extends CustomPainter {
@@ -242,8 +420,15 @@ class SkinSlicePainter extends CustomPainter {
   final Rect slice;
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawImageRect(atlas.image, slice, Offset.zero & size, Paint()..filterQuality = FilterQuality.medium);
+    canvas.drawImageRect(
+      atlas.image,
+      slice,
+      Offset.zero & size,
+      Paint()..filterQuality = FilterQuality.medium,
+    );
   }
+
   @override
-  bool shouldRepaint(covariant SkinSlicePainter old) => old.atlas != atlas || old.slice != slice;
+  bool shouldRepaint(covariant SkinSlicePainter old) =>
+      old.atlas != atlas || old.slice != slice;
 }

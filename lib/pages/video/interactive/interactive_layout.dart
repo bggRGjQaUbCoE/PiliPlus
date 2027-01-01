@@ -89,11 +89,16 @@ const double kGraphMaxScale = 2.0;
 double countdownChipTop({required bool controlsVisible}) =>
     controlsVisible ? kHeaderBarHeight : 12;
 
+/// 竖屏折叠态阈值：可用高度低于此值时不绘制选项与重播按钮。
+const double kOverlayMinHeight = 120;
+
 /// 底部选项的 bottom 偏移。
 ///
 /// 基准位置是视频画面底边之上 [fraction] 比例处；播放控件可见时再上移
 /// [kControlsBarHeight]（以及缓冲 [controlsGap]），让选项停在进度条上方
 /// （官方行为：选项随控件显隐移动）。[safeBottom] 为底部安全区。
+/// [maxOffset] 顶边钳制：选项顶边不得高于 [videoRect.top] + [topInset]，
+/// 小窗/折叠态下控件展开也不会把选项顶进顶栏或画面之外。
 double bottomChoicesOffset({
   required double areaHeight,
   required Rect videoRect,
@@ -101,14 +106,32 @@ double bottomChoicesOffset({
   double fraction = 0.045,
   double safeBottom = 0,
   double controlsGap = 0,
+  double? maxOffset,
 }) {
   final double base =
       areaHeight - videoRect.bottom + videoRect.height * fraction;
   final double controlsOffset = controlsVisible
       ? kControlsBarHeight + controlsGap
       : 0;
-  return base + controlsOffset + safeBottom;
+  final double total = base + controlsOffset + safeBottom;
+  if (maxOffset == null) return total;
+  // bottom 越大选项越靠上：顶边限制即 bottom 上限。
+  final double ceiling = math.max(0.0, maxOffset);
+  return math.min(total, ceiling);
 }
+
+/// 单选项最大宽度：竖屏 ≤280dp、横屏 ≤360dp（v1.1 §5 居中限宽）。
+double singleChoiceMaxWidth({required bool landscape}) =>
+    landscape ? 360.0 : 280.0;
+
+/// 多选项总宽上限：横屏宽屏不超过 640dp，避免按钮被拉成细长条。
+double choicesBlockMaxWidth({required bool landscape}) =>
+    landscape ? 640.0 : double.infinity;
+
+/// 重播按钮顶部偏移：只在控件隐藏时常驻右上角（对齐官方），
+/// 控件展开时隐藏，避免与第二排操作图标重叠。
+double replayButtonTop({required double videoRectTop, double safeTop = 0}) =>
+    videoRectTop + 10 + safeTop;
 
 /// 回溯时间轴内容总宽度（含左右 12dp 内边距）。
 double chapterTimelineWidth(double cardWidth, int count) =>

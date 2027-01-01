@@ -195,6 +195,8 @@ abstract class ReplyController<R> extends CommonListController<R, ReplyInfo> {
 
   @override
   Future<void> onRefresh() {
+    // queryData ignores concurrent requests. Keep the cursor for a retry.
+    if (isLoading) return Future.syncValue(null);
     nextOffset = null;
     subjectControl = null;
     return super.onRefresh();

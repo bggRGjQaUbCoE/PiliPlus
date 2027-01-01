@@ -936,6 +936,11 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     showRestoreScaleBtn.value = scale != 1.0;
   }
 
+  void _onTouchPinch(bool expand) {
+    if (plPlayerController.controlsLock.value || expand == isFullScreen) return;
+    plPlayerController.triggerFullScreen(status: expand);
+  }
+
   late num _seekLevel;
   void _onHorizontalDragStart() {
     _seekLevel = plPlayerController.sliderScale / maxWidth;
@@ -2035,6 +2040,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         onPanUpdate: _onPanUpdate,
         onPanEnd: _onPanEnd,
         onScaleUpdate: _onScaleUpdate,
+        onTouchPinch: plPlayerController.isLive ? null : _onTouchPinch,
         scaleGestureRecognizer: _scaleGestureRecognizer,
         panEnabled: false,
         minScale: plPlayerController.enableShrinkVideoSize ? 0.75 : 1,

@@ -99,7 +99,8 @@ void main() {
 
     test('分支图 1:1 聚焦与适应全图缩放', () {
       expect(graphFocusScale(800), 1.0);
-      expect(graphFocusScale(200), closeTo(200 * 0.75 / 148, 0.01));
+      expect(graphFocusScale(200), 1.0);
+      expect(graphFocusScale(120), closeTo(120 * 0.75 / 148, 0.01));
       expect(graphFitScale(const Size(400, 300), const Size(800, 600)), closeTo(0.45, 0.01));
       expect(graphFitScale(const Size(800, 600), const Size(400, 300)), 1.0);
     });

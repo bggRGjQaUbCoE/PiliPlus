@@ -35,9 +35,17 @@ class InteractiveHotspotChoices extends StatelessWidget {
   }
 
   Color _textColor() => _visibleColor(skin?.titleTextColor) ?? Colors.white;
-  Color _shadowColor() => _visibleColor(skin?.titleShadowColor) ?? Colors.black87;
+  Color? _shadowColor() {
+    final Color? parsed = _visibleColor(skin?.titleShadowColor);
+    if (parsed != null) return parsed;
+    if (skin?.titleShadowColor != null) return null;
+    return Colors.black87;
+  }
 
-  TextStyle _style(BuildContext context) => DefaultTextStyle.of(context).style.merge(TextStyle(color: _textColor(), fontSize: 15, height: 1.25, shadows: <Shadow>[Shadow(color: _shadowColor(), offset: const Offset(0, 1), blurRadius: 1.5)]));
+  TextStyle _style(BuildContext context) {
+    final Color? shadow = _shadowColor();
+    return DefaultTextStyle.of(context).style.merge(TextStyle(color: _textColor(), fontSize: 15, height: 1.25, shadows: shadow == null ? null : <Shadow>[Shadow(color: shadow, offset: const Offset(0, 1), blurRadius: 1.5)]));
+  }
 
   Widget _buildTextOnly(BuildContext context) {
     final TextStyle style = _style(context);

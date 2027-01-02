@@ -185,20 +185,20 @@ class _RenderReplyLayout extends RenderBox
 
     final actions = this.actions;
     if (actions != null) {
-      final double actionDx;
-      final Size actionsSize;
-      if (needsPad) {
-        actionsSize = Size(childWidth - _kActionPaddingH, _kActionHeight);
-        actionDx = _kActionDx;
-      } else {
-        actionsSize = Size(maxWidth - 12.0, _kActionHeight);
-        actionDx = 4.0;
-      }
-
-      actions.layout(BoxConstraints.tight(actionsSize));
+      final actionWidth = needsPad
+          ? childWidth - _kActionPaddingH
+          : maxWidth - 12.0;
+      actions.layout(
+        BoxConstraints(
+          minWidth: actionWidth,
+          maxWidth: actionWidth,
+          minHeight: _kActionHeight,
+        ),
+        parentUsesSize: true,
+      );
       dy += _kActionTopSpacing;
-      setOffset(actions, Offset(actionDx, dy));
-      dy += actionsSize.height;
+      setOffset(actions, Offset(needsPad ? _kActionDx : 4.0, dy));
+      dy += actions.size.height;
     }
 
     final replies = this.replies;

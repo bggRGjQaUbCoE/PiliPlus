@@ -614,8 +614,9 @@ class ReplyItemGrpc extends StatelessWidget {
       );
     }
 
-    return Row(
+    final actions = Wrap(
       spacing: 2,
+      crossAxisAlignment: .center,
       children: [
         if (onReply != null)
           _replyTextButton(
@@ -647,7 +648,14 @@ class ReplyItemGrpc extends StatelessWidget {
             style: textStyle.copyWith(color: colorScheme.secondary),
           ),
         ?dialogBtn,
-        const Spacer(),
+      ],
+    );
+    return OverflowBar(
+      alignment: .spaceBetween,
+      overflowAlignment: .end,
+      spacing: 4,
+      children: [
+        actions,
         ZanButtonGrpc(replyItem: replyItem),
       ],
     );

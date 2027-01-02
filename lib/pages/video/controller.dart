@@ -47,6 +47,8 @@ import 'package:PiliPlus/pages/video/medialist/view.dart';
 import 'package:PiliPlus/pages/video/note/view.dart';
 import 'package:PiliPlus/pages/video/post_panel/view.dart';
 import 'package:PiliPlus/pages/video/send_danmaku/view.dart';
+import 'package:PiliPlus/pages/video/widgets/video_layout.dart'
+    show kMinVideoSplitRatio, kMaxVideoSplitRatio;
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/models/data_source.dart';
 import 'package:PiliPlus/plugin/pl_player/models/heart_beat_type.dart';
@@ -55,11 +57,13 @@ import 'package:PiliPlus/services/download/download_service.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/connectivity_utils.dart';
 import 'package:PiliPlus/utils/extension/nested_scroll_ext.dart';
+import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/path_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/reply_scheme_helper.dart';
 import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/subtitle_utils.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
@@ -69,7 +73,7 @@ import 'package:collection/collection.dart';
 import 'package:dio/dio.dart' show Options;
 import 'package:extended_nested_scroll_view/extended_nested_scroll_view.dart'
     show ExtendedNestedScrollViewState, NestedScrollPosition;
-import 'package:flutter/foundation.dart' show kDebugMode, compute;
+import 'package:flutter/foundation.dart' show clampDouble, kDebugMode, compute;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:flutter_volume_controller/flutter_volume_controller.dart';
 import 'package:get/get.dart';
@@ -171,6 +175,32 @@ class VideoDetailController extends GetxController
       );
 
   Box setting = GStorage.setting;
+
+  late final bool enableVideoSplitRatio = Pref.enableVideoSplitRatio;
+  late final ValueNotifier<double?> videoSplitRatio = ValueNotifier<double?>(
+    Pref.videoSplitRatio == null
+        ? null
+        : clampDouble(
+            Pref.videoSplitRatio!,
+            kMinVideoSplitRatio,
+            kMaxVideoSplitRatio,
+          ),
+  );
+
+  void updateVideoSplitRatio(double ratio) {
+    final clamped = clampDouble(
+      ratio,
+      kMinVideoSplitRatio,
+      kMaxVideoSplitRatio,
+    ).toPrecision(3);
+    videoSplitRatio.value = clamped;
+    GStorage.setting.put(SettingBoxKey.videoSplitRatio, clamped);
+  }
+
+  void resetVideoSplitRatio() {
+    videoSplitRatio.value = null;
+    GStorage.setting.delete(SettingBoxKey.videoSplitRatio);
+  }
 
   // 预设的解码格式
   late List<VideoDecodeFormatType> preferCodecs = Pref.preferCodecs;
@@ -1257,6 +1287,7 @@ class VideoDetailController extends GetxController
     vttSubtitles.clear();
     _toolbarAnimCtr?.dispose();
     _toolbarAnimCtr = null;
+    videoSplitRatio.dispose();
     onShowSettingSheet = null;
     super.onClose();
   }

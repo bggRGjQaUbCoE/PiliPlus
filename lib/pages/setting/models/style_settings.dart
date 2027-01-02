@@ -6,6 +6,7 @@ import 'package:PiliPlus/common/widgets/custom_toast.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/emote_tooltip_builder.dart'
     show enableEmoteTooltip;
+import 'package:PiliPlus/common/widgets/icon/custom_icons.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/pendant_avatar.dart';
 import 'package:PiliPlus/common/widgets/scale_app.dart';
@@ -75,6 +76,13 @@ List<SettingsModel> get styleSettings => [
     setKey: SettingBoxKey.horizontalScreen,
     defaultVal: GlobalData().horizontalScreen,
     onChanged: _onHorizontalScreenChanged,
+  ),
+  const SwitchModel(
+    title: '允许拖动调整横屏分栏比例',
+    subtitle: '需开启横屏适配；横屏左右分栏时，拖动评论区左侧中央手柄调整宽度比例，双击手柄恢复默认',
+    leading: Icon(CustomIcons.splitscreen_rotate_90),
+    setKey: SettingBoxKey.enableVideoSplitRatio,
+    defaultVal: false,
   ),
   const SwitchModel(
     title: '改用侧边栏',

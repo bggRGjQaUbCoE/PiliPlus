@@ -87,6 +87,9 @@ class ActionItem extends StatelessWidget {
     final child = Text(
       hasText ? text! : '-',
       key: hasText ? ValueKey(text!) : null,
+      maxLines: 1,
+      softWrap: false,
+      overflow: .ellipsis,
       style: TextStyle(
         color: selectStatus
             ? theme.colorScheme.primary

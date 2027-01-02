@@ -56,6 +56,7 @@ import 'package:PiliPlus/pages/video/widgets/video_layout.dart';
 import 'package:PiliPlus/pages/video/widgets/video_layout_builder.dart';
 import 'package:PiliPlus/pages/video/widgets/video_layout_constraints.dart';
 import 'package:PiliPlus/pages/video/widgets/video_layout_v.dart';
+import 'package:PiliPlus/pages/video/widgets/video_split_handle.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_repeat.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_status.dart';
@@ -70,6 +71,7 @@ import 'package:PiliPlus/utils/extension/context_ext.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
+import 'package:PiliPlus/utils/feed_back.dart' show enableFeedback;
 import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:PiliPlus/utils/max_screen_size.dart';
 import 'package:PiliPlus/utils/mobile_observer.dart';
@@ -154,6 +156,8 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   final videoReplyPanelKey = GlobalKey(debugLabel: 'videoReplyPanelKey');
   final videoRelatedKey = GlobalKey(debugLabel: 'videoRelatedKey');
   final videoIntroKey = GlobalKey(debugLabel: 'videoIntroKey');
+  final _isDraggingSplit = ValueNotifier<bool>(false);
+  final _splitMetrics = VideoSplitMetricsHolder();
 
   @override
   void initState() {
@@ -344,6 +348,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   @override
   void dispose() {
     _clearOverlay();
+    _isDraggingSplit.dispose();
 
     plPlayerController
       ?..removeStatusLister(playerListener)
@@ -888,6 +893,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     final isPipMode = Platform.isAndroid && AndroidHelper.isPipMode;
 
     if (isPortrait) {
+      _isDraggingSplit.value = false;
       return Obx(() => _layoutV(isPipMode));
     }
 
@@ -900,6 +906,14 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
     return Obx(
       () {
+        final fullScreen = isFullScreen || isPipMode;
+        final enableSplit =
+            videoDetailController.enableVideoSplitRatio &&
+            layoutType == .HLH &&
+            !videoDetailController.plPlayerController.isDesktopPip;
+        if ((!enableSplit || fullScreen) && _isDraggingSplit.value) {
+          _isDraggingSplit.value = false;
+        }
         final shouldShowSeasonPanel = _shouldShowSeasonPanel;
         return VideoLayout(
           layoutType: layoutType,
@@ -967,9 +981,41 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                     ),
             ),
           ),
+          handle: enableSplit
+              ? Obx(
+                  () => VideoSplitHandle(
+                    controlsVisible: videoDetailController
+                        .plPlayerController
+                        .showControls
+                        .value,
+                    hideOnControls: !PlatformUtils.isDesktop,
+                    enableHaptic: !PlatformUtils.isDesktop && enableFeedback,
+                    metricsHolder: _splitMetrics,
+                    splitRatio: videoDetailController.videoSplitRatio,
+                    isDraggingNotifier: _isDraggingSplit,
+                    onCommitRatio: videoDetailController.updateVideoSplitRatio,
+                    onResetRatio: () {
+                      videoDetailController.resetVideoSplitRatio();
+                      SmartDialog.showToast('已恢复默认分栏比例');
+                    },
+                  ),
+                )
+              : null,
+          overlay: enableSplit
+              ? VideoSplitPreviewOverlay(
+                  isDragging: _isDraggingSplit,
+                  splitRatio: videoDetailController.videoSplitRatio,
+                  metricsHolder: _splitMetrics,
+                  colorScheme: colorScheme,
+                )
+              : null,
+          splitRatioListenable: enableSplit
+              ? videoDetailController.videoSplitRatio
+              : null,
+          metricsHolder: enableSplit ? _splitMetrics : null,
           padding: padding,
           isPortrait: isPortrait,
-          isFullScreen: isFullScreen || isPipMode,
+          isFullScreen: fullScreen,
           intro: switch (layoutType) {
             .HLH when !videoDetailController.isFileSource => videoIntro(
               needRelated: false,
@@ -1086,56 +1132,87 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
               return Tab(
                 child: Text(
                   '评论${count == -1 ? '' : ' ${NumUtils.numFormat(count)}'}',
+                  maxLines: 1,
                   softWrap: false,
-                  overflow: .visible,
+                  overflow: .ellipsis,
                 ),
               );
             });
           } else {
             return Tab(
-              child: Text(text, softWrap: false, overflow: .visible),
+              child: Text(
+                text,
+                maxLines: 1,
+                softWrap: false,
+                overflow: .ellipsis,
+              ),
             );
           }
         }).toList(),
       );
     }
 
-    return PlayerTabBarLayout(
-      tabsLength: tabs.length,
-      dividerColor: theme.dividerColor.withValues(alpha: 0.1),
-      tabbar: tabs.isNotEmpty ? tabBar() : null,
-      sendBtn: TextButton(
-        style: const ButtonStyle(padding: WidgetStatePropertyAll(.zero)),
-        onPressed: videoDetailController.showShootDanmakuSheet,
-        child: Text(
-          '发弹幕',
-          softWrap: false,
-          overflow: .visible,
-          style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
-        ),
-      ),
-      dmBtn: Obx(
-        () {
-          final ctr = videoDetailController.plPlayerController;
-          final enableShowDanmaku = ctr.enableShowDanmaku.value;
-          return IconButton(
-            onPressed: () {
-              final newVal = !enableShowDanmaku;
-              ctr.enableShowDanmaku.value = newVal;
-              if (!ctr.tempPlayerConf) {
-                GStorage.setting.put(SettingBoxKey.enableShowDanmaku, newVal);
-              }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isCompact = constraints.maxWidth < 260.0;
+        return PlayerTabBarLayout(
+          tabsLength: tabs.length,
+          dividerColor: theme.dividerColor.withValues(alpha: 0.1),
+          tabbar: tabs.isNotEmpty ? tabBar() : null,
+          sendBtn: isCompact
+              ? IconButton(
+                  tooltip: '发弹幕',
+                  padding: .zero,
+                  onPressed: videoDetailController.showShootDanmakuSheet,
+                  icon: Icon(
+                    Icons.edit_outlined,
+                    size: 18,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                )
+              : TextButton(
+                  style: const ButtonStyle(
+                    padding: WidgetStatePropertyAll(.zero),
+                  ),
+                  onPressed: videoDetailController.showShootDanmakuSheet,
+                  child: Text(
+                    '发弹幕',
+                    softWrap: false,
+                    overflow: .visible,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+          dmBtn: Obx(
+            () {
+              final ctr = videoDetailController.plPlayerController;
+              final enableShowDanmaku = ctr.enableShowDanmaku.value;
+              return IconButton(
+                padding: isCompact ? .zero : null,
+                onPressed: () {
+                  final newVal = !enableShowDanmaku;
+                  ctr.enableShowDanmaku.value = newVal;
+                  if (!ctr.tempPlayerConf) {
+                    GStorage.setting.put(
+                      SettingBoxKey.enableShowDanmaku,
+                      newVal,
+                    );
+                  }
+                },
+                icon: Icon(
+                  size: 22,
+                  enableShowDanmaku ? CustomIcons.dm_on : CustomIcons.dm_off,
+                  color: enableShowDanmaku
+                      ? colorScheme.secondary
+                      : colorScheme.outline,
+                ),
+              );
             },
-            icon: Icon(
-              size: 22,
-              enableShowDanmaku ? CustomIcons.dm_on : CustomIcons.dm_off,
-              color: enableShowDanmaku
-                  ? colorScheme.secondary
-                  : colorScheme.outline,
-            ),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 

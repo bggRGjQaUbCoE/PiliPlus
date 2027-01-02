@@ -410,6 +410,12 @@ abstract final class Pref {
     defaultValue: horizontalScreen,
   );
 
+  static bool get enableVideoSplitRatio =>
+      _setting.get(SettingBoxKey.enableVideoSplitRatio, defaultValue: false);
+
+  static double? get videoSplitRatio =>
+      (_setting.get(SettingBoxKey.videoSplitRatio) as num?)?.toDouble();
+
   static int? get replyLengthLimit {
     int length = _setting.get(SettingBoxKey.replyLengthLimit, defaultValue: 6);
     if (length <= 0) {

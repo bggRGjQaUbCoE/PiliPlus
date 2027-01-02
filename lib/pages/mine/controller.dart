@@ -136,6 +136,11 @@ class MineController extends GetxController with AccountMixin {
         if (response != Pref.userInfoCache) {
           GStorage.userInfo.put('userInfoCache', response);
         }
+        await Accounts.cacheAccountProfile(
+          response.mid ?? Accounts.main.mid,
+          face: response.face,
+          uname: response.uname,
+        );
         accountService
           ..face.value = response.face!
           ..isLogin.value = true;

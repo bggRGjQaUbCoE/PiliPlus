@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:PiliPlus/common/dial_prefix.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
+import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/radio_widget.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -991,10 +992,47 @@ class LoginPageController extends GetxController
       ),
     };
     bool quickSelect = selectAccount.every((e) => e == selectAccount.first);
+    final fetchingProfiles = <int>{};
     return showDialog(
       context: parentContext,
       builder: (context) {
         final colorScheme = ColorScheme.of(context);
+        // 账号前显示缓存的头像；缺失的头像/昵称在后台拉取并刷新弹窗
+        Widget buildLeading(Account account) {
+          if (account is LoginAccount) {
+            final face = Accounts.getAccountProfile(account.mid).face;
+            return NetworkImgLayer(
+              type: .avatar,
+              width: 26,
+              height: 26,
+              src: face,
+            );
+          }
+          return Container(
+            width: 26,
+            height: 26,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: colorScheme.onInverseSurface.withValues(alpha: 0.4),
+            ),
+            child: Icon(
+              Icons.person_outline,
+              size: 16,
+              color: colorScheme.onSurfaceVariant,
+            ),
+          );
+        }
+
+        for (final account in options.keys) {
+          if (account is LoginAccount && fetchingProfiles.add(account.mid)) {
+            final cached = Accounts.getAccountProfile(account.mid);
+            if (cached.face == null || cached.uname == null) {
+              Accounts.fetchAccountProfile(account).whenComplete(() {
+                if (context.mounted) (context as Element).markNeedsBuild();
+              });
+            }
+          }
+        }
         return AlertDialog(
           title: Row(
             crossAxisAlignment: .start,
@@ -1060,7 +1098,13 @@ class LoginPageController extends GetxController
                         child: Column(
                           crossAxisAlignment: .start,
                           children: options.entries
-                              .map((entry) => _buildAccount(entry, colorScheme))
+                              .map(
+                                (entry) => _buildAccount(
+                                  entry,
+                                  colorScheme,
+                                  buildLeading(entry.key),
+                                ),
+                              )
                               .toList(),
                         ),
                       ),
@@ -1079,6 +1123,7 @@ class LoginPageController extends GetxController
                                 child: WrapRadioOptionsGroup<Account>(
                                   groupTitle: e.title,
                                   options: options,
+                                  leadingBuilder: buildLeading,
                                 ),
                               ),
                             ),
@@ -1116,6 +1161,7 @@ class LoginPageController extends GetxController
   static Widget _buildAccount(
     MapEntry<Account, String> entry,
     ColorScheme colorScheme,
+    Widget? leading,
   ) {
     List<InlineSpan>? spans;
     final expiresIn = entry.key.expiresIn;
@@ -1138,6 +1184,7 @@ class LoginPageController extends GetxController
     return RadioWidget<Account>(
       value: entry.key,
       title: Text.rich(TextSpan(text: entry.value, children: spans)),
+      leading: leading,
       mainAxisSize: .max,
       padding: PlatformUtils.isDesktop
           ? const .only(left: 12)

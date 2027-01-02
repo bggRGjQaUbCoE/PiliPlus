@@ -6,6 +6,8 @@ abstract final class SettingBoxKey {
       defaultVideoQaCellular = 'defaultVideoQaCellular',
       defaultAudioQa = 'defaultAudioQa',
       defaultAudioQaCellular = 'defaultAudioQaCellular',
+      downloadVideoQa = 'downloadVideoQa',
+      downloadAudioQa = 'downloadAudioQa',
       autoPlayEnable = 'autoPlayEnable',
       fullScreenMode = 'fullScreenMode',
       preferCodecs = 'preferCodecs',

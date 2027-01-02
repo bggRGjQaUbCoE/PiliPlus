@@ -243,6 +243,22 @@ abstract final class Pref {
     defaultValue: AudioQuality.k192.code,
   );
 
+  static int get downloadVideoQa => _setting.get(
+    SettingBoxKey.downloadVideoQa,
+    defaultValue: defaultVideoQa,
+  );
+
+  static set downloadVideoQa(VideoQuality quality) =>
+      _setting.put(SettingBoxKey.downloadVideoQa, quality.code);
+
+  static int get downloadAudioQa => _setting.get(
+    SettingBoxKey.downloadAudioQa,
+    defaultValue: defaultAudioQa,
+  );
+
+  static set downloadAudioQa(AudioQuality quality) =>
+      _setting.put(SettingBoxKey.downloadAudioQa, quality.code);
+
   static List<VideoDecodeFormatType> get preferCodecs {
     final codecs = _setting.get(SettingBoxKey.preferCodecs);
     if (codecs is List) {

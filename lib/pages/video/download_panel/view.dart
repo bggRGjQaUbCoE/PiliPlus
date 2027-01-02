@@ -69,8 +69,8 @@ class _DownloadPanelState extends State<DownloadPanel> {
 
   late final cidSet = widget.cidSet;
   bool _audioOnly = false;
-  VideoQuality _quality = VideoQuality.fromCode(Pref.defaultVideoQa);
-  AudioQuality _audioQuality = AudioQuality.fromCode(Pref.defaultAudioQa);
+  VideoQuality _quality = VideoQuality.fromCode(Pref.downloadVideoQa);
+  AudioQuality _audioQuality = AudioQuality.fromCode(Pref.downloadAudioQa);
 
   late ThemeData theme;
   ColorScheme get colorScheme => theme.colorScheme;
@@ -129,7 +129,7 @@ class _DownloadPanelState extends State<DownloadPanel> {
                   builder: (context) => PopupMenuButton<VideoQuality>(
                     initialValue: _quality,
                     onSelected: (value) {
-                      _quality = value;
+                      Pref.downloadVideoQa = _quality = value;
                       (context as Element).markNeedsBuild();
                     },
                     itemBuilder: (context) => VideoQuality.values
@@ -145,7 +145,7 @@ class _DownloadPanelState extends State<DownloadPanel> {
                   builder: (context) => PopupMenuButton<AudioQuality>(
                     initialValue: _audioQuality,
                     onSelected: (value) {
-                      _audioQuality = value;
+                      Pref.downloadAudioQa = _audioQuality = value;
                       (context as Element).markNeedsBuild();
                     },
                     itemBuilder: (context) => AudioQuality.values

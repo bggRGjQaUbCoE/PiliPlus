@@ -73,7 +73,7 @@ abstract final class DownloadHttp {
         final List<AudioItem>? audioList = dash.audio;
         if (audioList != null && audioList.isNotEmpty) {
           final preferAudioQa =
-              entry.preferedAudioQuality ?? Pref.defaultAudioQa;
+              entry.preferedAudioQuality ?? Pref.downloadAudioQa;
           final audioDash = VideoUtils.findTargetAudio(
             audioList,
             preferAudioQa,

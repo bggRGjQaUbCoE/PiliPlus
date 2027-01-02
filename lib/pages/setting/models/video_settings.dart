@@ -110,28 +110,6 @@ List<SettingsModel> get videoSettings => [
     onTap: _showAudioCellularQaDialog,
   ),
   NormalModel(
-    title: '下载默认画质',
-    leading: const Icon(Icons.download_outlined),
-    getSubtitle: () {
-      final code = Pref.downloadVideoQa;
-      return code == Pref.followPlaybackQa
-          ? '跟随默认画质：${VideoQuality.fromCode(Pref.defaultVideoQa).desc}'
-          : '当前画质：${VideoQuality.fromCode(code).desc}';
-    },
-    onTap: _showDownloadVideoQaDialog,
-  ),
-  NormalModel(
-    title: '下载默认音质',
-    leading: const Icon(Icons.download_outlined),
-    getSubtitle: () {
-      final code = Pref.downloadAudioQa;
-      return code == Pref.followPlaybackQa
-          ? '跟随默认音质：${AudioQuality.fromCode(Pref.defaultAudioQa).desc}'
-          : '当前音质：${AudioQuality.fromCode(code).desc}';
-    },
-    onTap: _showDownloadAudioQaDialog,
-  ),
-  NormalModel(
     title: '直播默认画质',
     leading: const Icon(Icons.video_settings_outlined),
     getSubtitle: () => '当前画质：${LiveQuality.fromCode(Pref.liveQuality).desc}',
@@ -343,48 +321,6 @@ Future<void> _showAudioCellularQaDialog(
       SettingBoxKey.defaultAudioQaCellular,
       res,
     );
-    setState();
-  }
-}
-
-Future<void> _showDownloadVideoQaDialog(
-  BuildContext context,
-  VoidCallback setState,
-) async {
-  final res = await showDialog<int>(
-    context: context,
-    builder: (context) => SelectDialog<int>(
-      title: '下载默认画质',
-      value: Pref.downloadVideoQa,
-      values: [
-        (Pref.followPlaybackQa, '跟随默认画质'),
-        ...VideoQuality.values.map((e) => (e.code, e.desc)),
-      ],
-    ),
-  );
-  if (res != null) {
-    await GStorage.setting.put(SettingBoxKey.downloadVideoQa, res);
-    setState();
-  }
-}
-
-Future<void> _showDownloadAudioQaDialog(
-  BuildContext context,
-  VoidCallback setState,
-) async {
-  final res = await showDialog<int>(
-    context: context,
-    builder: (context) => SelectDialog<int>(
-      title: '下载默认音质',
-      value: Pref.downloadAudioQa,
-      values: [
-        (Pref.followPlaybackQa, '跟随默认音质'),
-        ...AudioQuality.values.map((e) => (e.code, e.desc)),
-      ],
-    ),
-  );
-  if (res != null) {
-    await GStorage.setting.put(SettingBoxKey.downloadAudioQa, res);
     setState();
   }
 }

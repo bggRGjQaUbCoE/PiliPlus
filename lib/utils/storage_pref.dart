@@ -243,18 +243,21 @@ abstract final class Pref {
     defaultValue: AudioQuality.k192.code,
   );
 
-  /// 下载默认画质/音质未单独设置时，跟随播放的「默认画质/默认音质」
-  static const int followPlaybackQa = -1;
-
   static int get downloadVideoQa => _setting.get(
     SettingBoxKey.downloadVideoQa,
-    defaultValue: followPlaybackQa,
+    defaultValue: defaultVideoQa,
   );
+
+  static set downloadVideoQa(VideoQuality quality) =>
+      _setting.put(SettingBoxKey.downloadVideoQa, quality.code);
 
   static int get downloadAudioQa => _setting.get(
     SettingBoxKey.downloadAudioQa,
-    defaultValue: followPlaybackQa,
+    defaultValue: defaultAudioQa,
   );
+
+  static set downloadAudioQa(AudioQuality quality) =>
+      _setting.put(SettingBoxKey.downloadAudioQa, quality.code);
 
   static List<VideoDecodeFormatType> get preferCodecs {
     final codecs = _setting.get(SettingBoxKey.preferCodecs);

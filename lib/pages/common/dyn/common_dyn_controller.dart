@@ -33,7 +33,6 @@ abstract class CommonDynController extends ReplyController<MainListReply>
   late final RxBool showTitle = false.obs;
 
   late final horizontalPreview = Pref.horizontalPreview;
-  late double ratio = Pref.dynamicDetailRatioV2;
 
   late final showDynActionBar = Pref.showDynActionBar;
 

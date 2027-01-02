@@ -56,8 +56,15 @@ abstract final class Pref {
   static UserInfoData? get userInfoCache =>
       GStorage.userInfo.get('userInfoCache');
 
-  static double get dynamicDetailRatioV2 =>
-      _setting.get(SettingBoxKey.dynamicDetailRatioV2, defaultValue: 0.6);
+  static const double kDynDetailRatio = 0.6;
+
+  static double get dynamicDetailRatioV2 => _setting.get(
+    SettingBoxKey.dynamicDetailRatioV2,
+    defaultValue: kDynDetailRatio,
+  );
+
+  static set dynamicDetailRatioV2(double value) =>
+      _setting.put(SettingBoxKey.dynamicDetailRatioV2, value);
 
   static Set<int> get blackMids =>
       _localCache.get(LocalCacheKey.blackMids, defaultValue: <int>{});

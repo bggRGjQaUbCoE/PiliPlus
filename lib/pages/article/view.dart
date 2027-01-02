@@ -120,6 +120,7 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
   Widget _buildPage() {
     if (isPortrait) {
       return DynLayout(
+        indicatorColor: indicatorColor,
         left: SelectionArea(
           child: CustomScrollView(
             primary: true,
@@ -151,6 +152,7 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
 
     _centerKey = null;
     return DynLayout(
+      indicatorColor: indicatorColor,
       left: SelectionArea(
         child: CustomScrollView(
           primary: true,
@@ -174,7 +176,6 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
           ),
         ),
       ),
-      ratio: controller.ratio,
     );
   }
 
@@ -325,7 +326,6 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
     }),
     actions: [
       const SizedBox(width: 4),
-      if (!isPortrait) ratioWidget(),
       IconButton(
         tooltip: '浏览器打开',
         onPressed: () => PageUtils.inAppWebview(controller.url),

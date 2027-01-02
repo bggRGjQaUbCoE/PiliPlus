@@ -1,7 +1,6 @@
 import 'package:PiliPlus/common/skeleton/video_reply.dart';
 import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/style.dart';
-import 'package:PiliPlus/common/widgets/icon/custom_icons.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/mini_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -13,18 +12,13 @@ import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/enum_with_label.dart';
 import 'package:PiliPlus/pages/article/widgets/sliver_list.dart';
 import 'package:PiliPlus/pages/common/dyn/common_dyn_controller.dart';
-import 'package:PiliPlus/pages/common/dyn/dyn_layout.dart';
 import 'package:PiliPlus/pages/common/fab_mixin.dart';
 import 'package:PiliPlus/pages/common/reply/reply_footer_mixin.dart';
 import 'package:PiliPlus/pages/common/reply/vote/reply_vote_item.dart';
 import 'package:PiliPlus/pages/video/reply/widgets/reply_item_grpc.dart';
 import 'package:PiliPlus/pages/video/reply_reply/view.dart';
-import 'package:PiliPlus/utils/extension/context_ext.dart';
-import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
-import 'package:PiliPlus/utils/storage.dart';
-import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:easy_debounce/easy_throttle.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -107,6 +101,8 @@ mixin CommonDynPageMixin<T extends StatefulWidget>
   @override
   ColorScheme get colorScheme => theme.colorScheme;
   late bool isPortrait;
+
+  Color get indicatorColor => colorScheme.outlineVariant;
 
   @override
   void didChangeDependencies() {
@@ -302,37 +298,6 @@ mixin CommonDynPageMixin<T extends StatefulWidget>
       arguments: arguments,
     );
   }
-
-  Widget ratioWidget() => IconButton(
-    tooltip: '页面比例调节',
-    onPressed: () => showDialog(
-      context: context,
-      builder: (context) => DynRatioLayout(
-        child: Builder(
-          builder: (context) => Material(
-            type: .transparency,
-            child: Slider(
-              min: 0.1,
-              max: 0.9,
-              divisions: 80,
-              value: controller.ratio,
-              label: controller.ratio.toStringAsPrecision(2),
-              onChanged: (value) {
-                controller.ratio = value.toPrecision(2);
-                context.refresh();
-                setState(() {});
-              },
-              onChangeEnd: (_) => GStorage.setting.put(
-                SettingBoxKey.dynamicDetailRatioV2,
-                controller.ratio,
-              ),
-            ),
-          ),
-        ),
-      ),
-    ),
-    icon: const Icon(CustomIcons.splitscreen_rotate_90, size: 19),
-  );
 
   Widget get fabButton => ViewSafeArea.fab(
     minRight: kFloatingActionButtonMargin,

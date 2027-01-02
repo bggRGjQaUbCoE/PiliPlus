@@ -292,7 +292,6 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
         },
       ),
     ),
-    actions: isPortrait ? null : [ratioWidget(), const SizedBox(width: 16)],
   );
 
   Widget _buildTabBar() {
@@ -432,6 +431,7 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
 
   Widget _buildPortrait() {
     return DynLayout(
+      indicatorColor: indicatorColor,
       left: NestedScrollView(
         scrollBehavior: const NoOverscrollIndicator(),
         headerSliverBuilder: _headerSliverBuilder,
@@ -445,6 +445,7 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
 
   Widget _buildHorizontal() {
     return DynLayout(
+      indicatorColor: indicatorColor,
       left: CustomScrollView(
         primary: true,
         slivers: [
@@ -459,7 +460,6 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
           body: _buildTabBody(false),
         ),
       ),
-      ratio: controller.ratio,
     );
   }
 

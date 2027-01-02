@@ -137,7 +137,9 @@ class _RenderReplyHeaderLayout extends RenderBox
     }
 
     final uname = this.uname;
-    final unameC = BoxConstraints(maxWidth: remainWidth - _kReplyUnameDx);
+    final unameC = BoxConstraints(
+      maxWidth: math.max(0.0, remainWidth - _kReplyUnameDx),
+    );
     final unameSize = (uname..layout(unameC, parentUsesSize: true)).size;
     final ctime = this.ctime;
     final ctimeSize = (ctime..layout(unameC, parentUsesSize: true)).size;

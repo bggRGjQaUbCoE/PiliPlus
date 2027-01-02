@@ -34,8 +34,14 @@ import 'package:PiliPlus/models_new/video/video_detail/dimension.dart';
 import 'package:PiliPlus/models_new/video/video_detail/episode.dart' as ugc;
 import 'package:PiliPlus/models_new/video/video_pbp/data.dart';
 import 'package:PiliPlus/models_new/video/video_play_info/subtitle.dart';
+import 'package:PiliPlus/models_new/video/video_stein_edgeinfo/choice.dart'
+    as stein;
 import 'package:PiliPlus/models_new/video/video_stein_edgeinfo/data.dart';
 import 'package:PiliPlus/pages/audio/view.dart';
+import 'package:PiliPlus/pages/video/interactive/interactive_coordinator.dart';
+import 'package:PiliPlus/pages/video/interactive/interactive_graph_store.dart';
+import 'package:PiliPlus/pages/video/interactive/interactive_http.dart';
+import 'package:PiliPlus/pages/video/interactive/interactive_progress_store.dart';
 import 'package:PiliPlus/pages/common/publish/publish_route.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
 import 'package:PiliPlus/pages/sponsor_block/block_mixin.dart';
@@ -551,10 +557,7 @@ class VideoDetailController extends GetxController
       alignment: Alignment.centerLeft,
       child: SlideTransition(
         position: animation.drive(
-          Tween<Offset>(
-            begin: const Offset(-1.0, 0.0),
-            end: Offset.zero,
-          ),
+          Tween<Offset>(begin: const Offset(-1.0, 0.0), end: Offset.zero),
         ),
         child: Padding(
           padding: const EdgeInsets.only(top: 5),
@@ -863,6 +866,9 @@ class VideoDetailController extends GetxController
         final progress = args.remove('progress');
         if (progress != null) {
           defaultST = Duration(milliseconds: progress);
+        } else if (graphVersion != null) {
+          defaultST = _steinRestoreST ?? Duration.zero;
+          _steinRestoreST = null;
         } else {
           defaultST = Duration(milliseconds: data.lastPlayTime);
         }
@@ -1098,30 +1104,140 @@ class VideoDetailController extends GetxController
   // interactive video
   int? graphVersion;
   EdgeInfoData? steinEdgeInfo;
+
+  /// 恢复存档进度时，下一个分P初始化要用的起播位置。
+  Duration? _steinRestoreST;
   late final RxBool showSteinEdgeInfo = false.obs;
+  late final InteractiveCoordinator interactive = InteractiveCoordinator(
+    onSwitchPart: _onSteinSwitchPart,
+    getBvid: () => bvid,
+    getGraphVersion: () => graphVersion,
+    onShowQuestion: () {
+      showSteinEdgeInfo.value = true;
+    },
+    onHideQuestion: () {
+      showSteinEdgeInfo.value = false;
+    },
+    onPausePlayer: plPlayerController.pause,
+    onResumePlayer: plPlayerController.play,
+    isPlaying: () => plPlayerController.playerStatus.isPlaying,
+    onReplaySegment: () {
+      plPlayerController.seekTo(Duration.zero);
+      plPlayerController.play();
+    },
+    onHideControls: () => plPlayerController.controls = false,
+    fetchNode: InteractiveHttp.edgeInfo,
+    loadGraph: () => InteractiveGraphStore.load(bvid, graphVersion ?? 0),
+    saveGraph: (graph) =>
+        InteractiveGraphStore.save(bvid, graphVersion ?? 0, graph),
+    loadProgress: () {
+      final int? gv = graphVersion;
+      return gv == null ? null : InteractiveProgressStore.load(bvid, gv);
+    },
+    saveProgress: (data) {
+      final int? gv = graphVersion;
+      if (gv != null) InteractiveProgressStore.save(bvid, gv, data);
+    },
+    clearProgress: () {
+      final int? gv = graphVersion;
+      if (gv != null) InteractiveProgressStore.clear(bvid, gv);
+    },
+  );
+
+  /// 互动节点切换分P：复用 UGC 切集（isStein: true 保留 graphVersion）。
+  Future<bool> _onSteinSwitchPart(int cid, String? title) async {
+    try {
+      final stein.Choice episode = stein.Choice(cid: cid, title: title);
+      return await ugcIntroCtr.onChangeEpisode(episode, isStein: true);
+    } catch (e) {
+      if (kDebugMode) debugPrint('onSteinSwitchPart: $e');
+      return false;
+    }
+  }
+
+  /// 播放完成 → 交互逻辑接管判断（互动视频返回 true 抑制普通连播）。
+  bool onPlaybackCompleted() {
+    if (graphVersion == null) {
+      return false;
+    }
+    return interactive.onPlaybackCompleted();
+  }
+
+  /// 播放器开始/恢复播放：复位本段完成标记（回拖重看后能再次触发互动）。
+  void onPlaybackStarted() => interactive.onPlaybackStarted();
+
+  /// 播放进度上报：驱动 start_time_r 提前展示 / 回拖收起。
+  void onPlaybackPosition(Duration position) {
+    final int total = plPlayerController.durationInMilliseconds > 0
+        ? plPlayerController.durationInMilliseconds
+        : (data.timeLength ?? 0);
+    interactive.onPlaybackPosition(
+      position,
+      totalDuration: Duration(milliseconds: total),
+    );
+  }
 
   Future<void> getSteinEdgeInfo([int? edgeId]) async {
-    steinEdgeInfo = null;
+    await interactive.enterNode(edgeId);
+    steinEdgeInfo = interactive.currentNode;
+  }
+
+  /// 从本地自动存档恢复上次的节点、分P、变量与播放位置。
+  Future<void> _restoreSteinProgress(InteractiveProgressData saved) async {
     try {
-      final res = await Request().get(
-        '/x/stein/edgeinfo_v2',
-        queryParameters: {
-          'bvid': bvid,
-          'graph_version': graphVersion,
-          'edge_id': ?edgeId,
-        },
+      final int? edgeId = saved.edgeId;
+      if (edgeId == null) {
+        getSteinEdgeInfo();
+        return;
+      }
+      final List<InteractiveCheckpoint> hist = saved.history
+          .map(InteractiveCheckpoint.fromJson)
+          .toList();
+      final bool ok = await interactive.restoreNode(
+        edgeId: edgeId,
+        cid: saved.cid,
+        savedHistory: hist,
+        savedVars: saved.vars,
+        positionMs: saved.positionMs,
       );
-      if (res.data['code'] == 0) {
-        steinEdgeInfo = EdgeInfoData.fromJson(res.data['data']);
+      if (!ok) {
+        InteractiveProgressStore.clear(bvid, graphVersion ?? 0);
+        getSteinEdgeInfo();
+        return;
+      }
+      steinEdgeInfo = interactive.currentNode;
+      final Duration pos = Duration(milliseconds: saved.positionMs);
+      if (saved.cid != null && saved.cid != cid.value) {
+        _steinRestoreST = pos;
+        try {
+          await ugcIntroCtr.onChangeEpisode(
+            stein.Choice(cid: saved.cid),
+            isStein: true,
+          );
+        } catch (e) {
+          _steinRestoreST = null;
+          if (kDebugMode) debugPrint('restore stein switch part: $e');
+        }
       } else {
-        if (kDebugMode) {
-          debugPrint('getSteinEdgeInfo error: ${res.data['message']}');
+        playedTime = pos;
+        if (plPlayerController.videoPlayerController != null) {
+          plPlayerController.seekTo(pos);
         }
       }
     } catch (e) {
-      if (kDebugMode) debugPrint('getSteinEdgeInfo: $e');
+      if (kDebugMode) debugPrint('restore stein progress: $e');
+      getSteinEdgeInfo();
     }
   }
+
+  /// 互动视频进度回溯（issue #2419）：回到上一个节点。
+  Future<void> steinBacktrack() async {
+    await interactive.backtrack();
+    steinEdgeInfo = interactive.currentNode;
+  }
+
+  /// 互动视频从头开始（叶子节点“重新体验”）。
+  Future<void> steinRestart() => interactive.restart();
 
   late bool continuePlayingPart = Pref.continuePlayingPart;
 
@@ -1142,15 +1258,35 @@ class VideoDetailController extends GetxController
       if (isUgc && graphVersion == null) {
         try {
           if (ugcIntroCtr.videoDetail.value.rights?.isSteinGate == 1) {
-            graphVersion = response.interaction?.graphVersion;
-            getSteinEdgeInfo();
+            final int? gv = response.interaction?.graphVersion;
+            if (gv != null) {
+              graphVersion = gv;
+              interactive.initSession();
+              final InteractiveProgressData? saved =
+                  InteractiveProgressStore.load(bvid, gv);
+              if (saved?.edgeId != null) {
+                _restoreSteinProgress(saved!);
+              } else {
+                // issue #1969：没有本地存档时从起始节点开始播放。
+                playedTime = Duration.zero;
+                if (plPlayerController.videoPlayerController != null) {
+                  plPlayerController.seekTo(Duration.zero);
+                }
+                getSteinEdgeInfo();
+              }
+            }
           }
         } catch (e) {
           if (kDebugMode) debugPrint('handle stein: $e');
         }
       }
 
-      if (isUgc && continuePlayingPart) {
+      // 互动视频（Stein Gate / 流程图）始终从片头节点开始播放，
+      // 不能用 lastPlayCid 自动切到历史结局分P（#1969）。
+      if (isUgc &&
+          continuePlayingPart &&
+          graphVersion == null &&
+          ugcIntroCtr.videoDetail.value.rights?.isSteinGate != 1) {
         continuePlayingPart = false;
         final lastCid = response.lastPlayCid;
         if (lastCid != null && lastCid != 0 && lastCid != cid.value) {
@@ -1223,12 +1359,15 @@ class VideoDetailController extends GetxController
         !plPlayerController.playerStatus.isCompleted &&
         playedTime != null) {
       try {
+        final int time = graphVersion != null
+            ? playedTime!.inSeconds
+            : data.timeLength != null
+            ? (data.timeLength! - playedTime!.inMilliseconds).abs() <= 1000
+                  ? -1
+                  : playedTime!.inSeconds
+            : playedTime!.inSeconds;
         plPlayerController.makeHeartBeat(
-          data.timeLength != null
-              ? (data.timeLength! - playedTime!.inMilliseconds).abs() <= 1000
-                    ? -1
-                    : playedTime!.inSeconds
-              : playedTime!.inSeconds,
+          time,
           type: HeartBeatType.completed,
           isManual: true,
           aid: aid,
@@ -1246,6 +1385,7 @@ class VideoDetailController extends GetxController
   @override
   void onClose() {
     cid.close();
+    interactive.dispose();
     if (isFileSource) {
       cacheLocalProgress();
     }
@@ -1304,6 +1444,7 @@ class VideoDetailController extends GetxController
 
       // interactive video
       if (!isStein) {
+        interactive.dispose();
         graphVersion = null;
       }
       steinEdgeInfo = null;
@@ -1602,25 +1743,21 @@ class VideoDetailController extends GetxController
       String? title;
       try {
         if (isUgc) {
-          title = Get.find<UgcIntroController>(
-            tag: heroTag,
-          ).videoDetail.value.title;
+          title = Get.find<UgcIntroController>(tag: heroTag)
+              .videoDetail
+              .value
+              .title;
         } else {
-          title = Get.find<PgcIntroController>(
-            tag: heroTag,
-          ).videoDetail.value.title;
+          title = Get.find<PgcIntroController>(tag: heroTag)
+              .videoDetail
+              .value
+              .title;
         }
       } catch (_) {}
       if (kDebugMode) {
         debugPrint(title);
       }
-      Get.toNamed(
-        '/dlna',
-        parameters: {
-          'url': url,
-          'title': ?title,
-        },
-      );
+      Get.toNamed('/dlna', parameters: {'url': url, 'title': ?title});
     } else {
       res.toast();
     }

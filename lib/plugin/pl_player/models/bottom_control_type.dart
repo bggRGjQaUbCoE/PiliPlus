@@ -13,4 +13,5 @@ enum BottomControlType {
   dmChart,
   qa,
   aiTranslate,
+  story,
 }

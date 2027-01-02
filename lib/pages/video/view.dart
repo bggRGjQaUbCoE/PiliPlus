@@ -19,13 +19,13 @@ import 'package:PiliPlus/common/widgets/svg/play_icon.dart';
 import 'package:PiliPlus/models/common/episode_panel_type.dart';
 import 'package:PiliPlus/models/common/pgc_episode_type.dart';
 import 'package:PiliPlus/models_new/pgc/pgc_info_model/result.dart';
-import 'package:PiliPlus/models_new/video/video_stein_edgeinfo/choice.dart';
 import 'package:PiliPlus/models_new/video/video_tag/data.dart';
 import 'package:PiliPlus/pages/common/common_intro_controller.dart';
 import 'package:PiliPlus/pages/danmaku/view.dart';
 import 'package:PiliPlus/pages/episode_panel/view.dart';
 import 'package:PiliPlus/pages/video/ai_conclusion/view.dart';
 import 'package:PiliPlus/pages/video/controller.dart';
+import 'package:PiliPlus/pages/video/interactive/interactive_overlay.dart';
 import 'package:PiliPlus/pages/video/introduction/local/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/local/view.dart';
 import 'package:PiliPlus/pages/video/introduction/pgc/controller.dart';
@@ -198,6 +198,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
   void positionListener(Duration position) {
     videoDetailController.playedTime = position;
+    videoDetailController.onPlaybackPosition(position);
   }
 
   @override
@@ -234,6 +235,10 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   // 播放器状态监听
   Future<void> playerListener(PlayerStatus status) async {
     _overlayContext?.refresh();
+    if (status.isPlaying) {
+      // 回拖重看/重新播放本段时复位互动完成标记，避免再次播完被去重吞掉。
+      videoDetailController.onPlaybackStarted();
+    }
 
     final positions = videoDetailController.nestedScrollController.positions;
     if (positions.isNotEmpty) {
@@ -252,19 +257,11 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     }
 
     if (status.isCompleted) {
-      try {
-        if (videoDetailController
-                .steinEdgeInfo
-                ?.edges
-                ?.questions
-                ?.firstOrNull
-                ?.choices
-                ?.isNotEmpty ==
-            true) {
-          videoDetailController.showSteinEdgeInfo.value = true;
-          return;
-        }
-      } catch (_) {}
+      // 互动视频：由 InteractiveCoordinator 决定展示选项 / 自动推进 /
+      // 结束态；返回 true 表示已接管，抑制普通连播逻辑。
+      if (videoDetailController.onPlaybackCompleted()) {
+        return;
+      }
 
       bool exitFlag = true;
 
@@ -1009,6 +1006,15 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         child: child,
       );
     }
+    // 剧情面板（进度回溯/分支图）挂在页面级 Stack：竖屏折叠后视频区域很小，
+    // 面板留在播放器小窗里会被裁切，也会被下方简介/评论顶掉。
+    child = Stack(
+      fit: StackFit.passthrough,
+      children: [
+        child,
+        SteinStoryPanelLayer(coordinator: videoDetailController.interactive),
+      ],
+    );
     child = Material(child: child);
     return videoDetailController.plPlayerController.darkVideoPage
         ? Theme(data: theme, child: child)
@@ -1266,69 +1272,14 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         //     child: const Text('index'),
         //   ),
         // ),
-
-        Obx(_buildSteinEdge),
-
         ?overlay,
+
+        SteinOverlay(
+          coordinator: videoDetailController.interactive,
+          plPlayerController: videoDetailController.plPlayerController,
+        ),
       ],
     );
-  }
-
-  Widget _buildSteinItem(Choice item) {
-    return FilledButton.tonal(
-      style: FilledButton.styleFrom(
-        shape: const RoundedRectangleBorder(
-          borderRadius: .all(.circular(6)),
-        ),
-        backgroundColor: theme.colorScheme.secondaryContainer.withValues(
-          alpha: 0.8,
-        ),
-        padding: const EdgeInsets.symmetric(
-          horizontal: 15,
-          vertical: 10,
-        ),
-        visualDensity: VisualDensity.compact,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
-      onPressed: () {
-        ugcIntroController.onChangeEpisode(item, isStein: true);
-        videoDetailController.getSteinEdgeInfo(item.id);
-      },
-      child: Text(item.option!),
-    );
-  }
-
-  Widget _buildSteinEdge() {
-    if (videoDetailController.showSteinEdgeInfo.value) {
-      try {
-        return Align(
-          alignment: Alignment.bottomCenter,
-          child: Padding(
-            padding: EdgeInsets.only(
-              left: 16,
-              right: 16,
-              bottom: plPlayerController?.showControls.value == true ? 75 : 16,
-            ),
-            child: Wrap(
-              spacing: 25,
-              runSpacing: 10,
-              children: videoDetailController
-                  .steinEdgeInfo!
-                  .edges!
-                  .questions!
-                  .first
-                  .choices!
-                  .map(_buildSteinItem)
-                  .toList(),
-            ),
-          ),
-        );
-      } catch (e) {
-        if (kDebugMode) debugPrint('build stein edges: $e');
-        return const SizedBox.shrink();
-      }
-    }
-    return const SizedBox.shrink();
   }
 
   Widget localIntroPanel({bool needCtr = true}) {

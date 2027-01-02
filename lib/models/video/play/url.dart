@@ -337,9 +337,12 @@ class AudioItem extends BaseItem {
 extension BaseItemExt<T extends BaseItem> on List<T> {
   void merge(List<T>? other) {
     if (other == null) return;
-    final keys = {for (final item in this) (item.id, item.codecid)};
+    // Supplementary responses can omit codecid on different video tracks.
+    (int, Object?) key(T item) =>
+        (item.id, item.codecid ?? (item is VideoItem ? item.codecs : null));
+    final keys = {for (final item in this) key(item)};
     for (final item in other) {
-      if (keys.add((item.id, item.codecid))) {
+      if (keys.add(key(item))) {
         add(item);
       }
     }

@@ -154,6 +154,7 @@ dependencies:
     git:
       url: https://github.com/bggRGjQaUbCoE/piliplus_share.git
       ref: main
+  pointycastle: ^3.9.1
   pretty_qr_code: ^3.3.0
   protobuf: ^6.0.0
   re_highlight: ^0.0.3

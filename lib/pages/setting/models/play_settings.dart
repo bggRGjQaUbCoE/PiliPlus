@@ -334,6 +334,14 @@ List<SettingsModel> get playSettings => [
       setKey: SettingBoxKey.continuePlayInBackground,
       defaultVal: false,
     ),
+  if (Platform.isAndroid)
+    const SwitchModel(
+      title: '后台暂停视频解码（实验）',
+      subtitle: '仅限开启后台播放的双轨点播，返回时画面可能稍有延迟',
+      leading: Icon(Icons.videocam_off_outlined),
+      setKey: SettingBoxKey.suspendBackgroundVideo,
+      defaultVal: false,
+    ),
   if ((Platform.isAndroid && PiliAndroidHelper.isPipAvailable) ||
       (Platform.isIOS && IOSPipHelper.isAvailable))
     SwitchModel(

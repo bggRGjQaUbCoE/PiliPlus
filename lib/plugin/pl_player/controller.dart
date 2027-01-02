@@ -27,6 +27,7 @@ import 'package:PiliPlus/plugin/pl_player/models/heart_beat_type.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_repeat.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_status.dart';
 import 'package:PiliPlus/plugin/pl_player/models/video_fit_type.dart';
+import 'package:PiliPlus/plugin/pl_player/utils/background_video_track.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/danmaku_options.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/screenshot_layout.dart';
@@ -700,6 +701,35 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       .._playerCount += 1;
   }
 
+  final _backgroundTrack = BackgroundVideoTrack();
+  AppLifecycleListener? _trackLifecycle;
+
+  void _syncBackgroundTrack() {
+    if (!Platform.isAndroid || _processing || _playerCount == 0) return;
+    final player = _videoPlayerController;
+    if (player == null || dataStatus.value != DataStatus.loaded) return;
+    final source = dataSource;
+    bool background() =>
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.paused;
+    _backgroundTrack.sync(
+      visible: !background(),
+      audioOnly: onlyPlayAudio.value,
+      playing: player.state.playing,
+      canDisable: () => background() && player.state.playing,
+      eligible: () =>
+          identical(player, _videoPlayerController) &&
+          identical(source, dataSource) &&
+          !isLive &&
+          !isPipMode &&
+          !onlyPlayAudio.value &&
+          source.audioSource?.isNotEmpty == true &&
+          continuePlayInBackground.value &&
+          setting.get(SettingBoxKey.suspendBackgroundVideo) == true,
+      read: player.getProperty,
+      select: (id) => player.setProperty('file-local-options/vid', id),
+    );
+  }
+
   bool _processing = false;
   bool get processing => _processing;
 
@@ -735,6 +765,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   }) async {
     try {
       _processing = true;
+      _backgroundTrack.reset();
       this.isLive = isLive;
       _videoType = videoType ?? VideoType.ugc;
       this.width = width;
@@ -793,6 +824,14 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       }
     } finally {
       _processing = false;
+      if (Platform.isAndroid &&
+          _playerCount > 0 &&
+          setting.get(SettingBoxKey.suspendBackgroundVideo) == true) {
+        _trackLifecycle ??= AppLifecycleListener(
+          onStateChange: (_) => _syncBackgroundTrack(),
+        );
+        _syncBackgroundTrack();
+      }
     }
   }
 
@@ -1049,6 +1088,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     _subscriptions = [
       /// playing
       stream.playing.listen((bool playing) {
+        if (_trackLifecycle != null) _syncBackgroundTrack();
         if (playing) {
           playerStatus = .playing;
           _stopWakeLockTimer();
@@ -1693,6 +1733,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     }
 
     _playerCount = 0;
+    _trackLifecycle?.dispose();
+    _trackLifecycle = null;
+    _backgroundTrack.reset();
     if (removeSafeArea) {
       showSystemBar();
     }

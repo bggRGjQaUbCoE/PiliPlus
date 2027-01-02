@@ -1683,6 +1683,12 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   }
 
   void dispose() {
+    // Ignore late disposal of a stale controller after a new instance has
+    // replaced it as the active singleton.
+    if (_instance != this) {
+      return;
+    }
+
     // 每次减1，最后销毁
     resetScreenRotation();
     cancelLongPressTimer();

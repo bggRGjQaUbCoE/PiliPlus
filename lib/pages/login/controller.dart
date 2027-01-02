@@ -410,6 +410,13 @@ class LoginPageController extends GetxController
                   style: const TextStyle(fontSize: 15),
                   controller: textFieldController,
                   textAlign: TextAlign.center,
+                  keyboardType: Platform.isIOS
+                      ? TextInputType.visiblePassword
+                      : TextInputType.number,
+                  autofillHints: const [AutofillHints.oneTimeCode],
+                  inputFormatters: <TextInputFormatter>[
+                    FilteringTextInputFormatter.digitsOnly,
+                  ],
                   decoration: InputDecoration(
                     hintText: "请输入短信验证码",
                     hintStyle: const TextStyle(fontSize: 15),
@@ -598,6 +605,13 @@ class LoginPageController extends GetxController
                   style: const TextStyle(fontSize: 15),
                   controller: textFieldController,
                   textAlign: TextAlign.center,
+                  keyboardType: Platform.isIOS
+                      ? TextInputType.visiblePassword
+                      : TextInputType.number,
+                  autofillHints: const [AutofillHints.oneTimeCode],
+                  inputFormatters: <TextInputFormatter>[
+                    FilteringTextInputFormatter.digitsOnly,
+                  ],
                   decoration: InputDecoration(
                     hintText: "请输入短信验证码",
                     hintStyle: const TextStyle(fontSize: 15),

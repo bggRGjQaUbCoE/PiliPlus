@@ -76,6 +76,7 @@ import 'package:get/get.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart' hide Subtitle;
+import 'package:synchronized/synchronized.dart';
 
 typedef SubtitleData = ({bool isData, String id});
 
@@ -742,7 +743,7 @@ class VideoDetailController extends GetxController
       videoType: videoType,
       onInit: () {
         videoState.value = true;
-        setSubtitle(vttSubtitlesIndex.value);
+        restoreSubtitle();
       },
       width: firstVideo.width,
       height: firstVideo.height,
@@ -1024,75 +1025,178 @@ class VideoDetailController extends GetxController
     required String path,
     required String fileName,
   }) async {
-    SubtitleData? data;
-    final length = subtitles.length;
+    final session = _subtitleLock;
     if (SubtitleUtils.isJson(fileName)) {
       final file = File(path);
       final stream = file.openRead().transform(utf8.decoder);
       final buffer = StringBuffer();
       await for (final chunk in stream) {
-        if (isClosed) return null;
+        if (isClosed || session != _subtitleLock) return null;
         buffer.write(chunk);
       }
-      if (isClosed) return null;
+      if (isClosed || session != _subtitleLock) return null;
       String sub = buffer.toString();
       sub = await compute<List, String>(
         SubtitleUtils.json2Vtt,
         jsonDecode(sub)['body'],
       );
-      if (isClosed) return null;
-      data = (isData: true, id: sub);
-      vttSubtitles[length] = data;
-    } else {
-      data = (isData: false, id: path);
-      vttSubtitles[length] = data;
+      if (isClosed || session != _subtitleLock) return null;
+      return (isData: true, id: sub);
     }
-    return data;
+    return (isData: false, id: path);
   }
+
+  Subtitle? _lastSubtitle;
+  // Desired track index while a download or player init is pending.
+  int? _targetSubtitle;
+  // Monotonic id for the latest subtitle selection intent.
+  int _subtitleRequestId = 0;
+  // Deduplicate in-flight downloads for the same subtitle track.
+  final Map<Subtitle, Future<SubtitleData?>> _loadingSubtitles = {};
+  // Serialize player track updates within one video only.
+  late var _subtitleLock = Lock();
+
+  Future<void> toggleSubtitle() {
+    final current = _targetSubtitle ?? vttSubtitlesIndex.value;
+    if (current > 0) return setSubtitle(0);
+    final index = subtitles.indexWhere((sub) => sub == _lastSubtitle);
+    return setSubtitle(index < 0 ? 1 : index + 1);
+  }
+
+  Future<void> restoreSubtitle() => _setSubtitleTarget(
+    _targetSubtitle ?? vttSubtitlesIndex.value,
+    fromInit: true,
+  );
 
   // 设定字幕轨道
-  Future<void> setSubtitle(int index) async {
-    if (index <= 0) {
-      await plPlayerController.videoPlayerController?.setSubtitleTrack(.no());
-      vttSubtitlesIndex.value = index;
-      return;
-    }
+  Future<void> setSubtitle(int index) => _setSubtitleTarget(index);
 
-    var subtitle = vttSubtitles[index - 1];
-    if (subtitle == null) {
-      final rawSub = subtitles[index - 1];
-      if (rawSub is LocalSubtitle) {
-        subtitle = await loadFileSubtitle(
-          path: rawSub.path,
-          fileName: PathUtils.subtitleExt,
-        );
-      } else {
-        final result = await VideoHttp.getSubtitles(
-          subtitles[index - 1].subtitleUrl!,
-        );
-        if (!isClosed && result != null) {
-          subtitle = (isData: true, id: result);
-          vttSubtitles[index - 1] = subtitle;
-        } else {
-          return;
-        }
-      }
+  Future<void> _setSubtitleTarget(int index, {bool fromInit = false}) {
+    if (isClosed) return Future.value();
+    final sub = index > 0 ? subtitles.elementAtOrNull(index - 1) : null;
+    if (index > 0 && sub == null) return Future.value();
+    final session = _subtitleLock;
+    final requestId = ++_subtitleRequestId;
+    if (index >= 0) {
+      _targetSubtitle = index;
     }
-    if (subtitle == null) return;
-    await _setSub(index, subtitle);
+    return _applySubtitle(
+      index,
+      sub,
+      session,
+      requestId,
+      fromInit: fromInit,
+    );
   }
 
-  Future<void> _setSub(int index, SubtitleData subtitle) async {
-    final sub = subtitles[index - 1];
+  bool get _ownsPlayer {
+    final owner = PlPlayerController.playOwner?.tag;
+    return owner == null || owner == heroTag;
+  }
 
-    String subUri = subtitle.id;
-    if (subtitle.isData) {
-      subUri = 'memory://$subUri';
+  Future<SubtitleData?> _loadSubtitle(Subtitle sub) {
+    if (sub is! LocalSubtitle &&
+        (sub.subtitleUrl == null || sub.subtitleUrl!.isEmpty)) {
+      return Future.value();
     }
-    await plPlayerController.videoPlayerController?.setSubtitleTrack(
-      SubtitleTrack(subUri, sub.lanDoc, sub.lan, uri: true),
-    );
-    vttSubtitlesIndex.value = index;
+    final existing = _loadingSubtitles[sub];
+    if (existing != null) return existing;
+    final future = _fetchSubtitle(sub);
+    _loadingSubtitles[sub] = future;
+    future.whenComplete(() {
+      if (identical(_loadingSubtitles[sub], future)) {
+        _loadingSubtitles.remove(sub);
+      }
+    });
+    return future;
+  }
+
+  Future<SubtitleData?> _fetchSubtitle(Subtitle sub) async {
+    try {
+      if (sub is LocalSubtitle) {
+        return await loadFileSubtitle(
+          path: sub.path,
+          fileName: PathUtils.subtitleExt,
+        );
+      }
+      final result = await VideoHttp.getSubtitles(sub.subtitleUrl!);
+      return result == null ? null : (isData: true, id: result);
+    } catch (e) {
+      if (kDebugMode) debugPrint('load subtitle error: $e');
+      return null;
+    }
+  }
+
+  Future<void> _applySubtitle(
+    int index,
+    Subtitle? sub,
+    Lock session,
+    int requestId, {
+    bool fromInit = false,
+  }) async {
+    bool isSameVideo() =>
+        !isClosed &&
+        session == _subtitleLock &&
+        (index <= 0 || subtitles.elementAtOrNull(index - 1) == sub);
+    bool isLatest() => isSameVideo() && requestId == _subtitleRequestId;
+    void rollbackTargetLocked() {
+      if (!isLatest()) return;
+      if (fromInit && vttSubtitlesIndex.value > 0) {
+        vttSubtitlesIndex.value = 0;
+        _targetSubtitle = 0;
+      } else {
+        _targetSubtitle = vttSubtitlesIndex.value >= 0
+            ? vttSubtitlesIndex.value
+            : null;
+      }
+    }
+
+    if (!isLatest() || !_ownsPlayer) return;
+    if (plPlayerController.videoPlayerController == null) return;
+
+    SubtitleData? subtitle;
+    if (index > 0) {
+      subtitle = vttSubtitles[index - 1];
+      if (subtitle == null) {
+        subtitle = await _loadSubtitle(sub!);
+        if (subtitle == null) {
+          await session.synchronized(rollbackTargetLocked);
+          return;
+        }
+        if (!isSameVideo()) return;
+        vttSubtitles[index - 1] = subtitle;
+      }
+    }
+
+    await session.synchronized(() async {
+      final player = plPlayerController.videoPlayerController;
+      if (player == null || !isLatest() || !_ownsPlayer) return;
+      try {
+        if (index <= 0) {
+          await player.setSubtitleTrack(.no());
+        } else {
+          final uri = subtitle!.isData
+              ? 'memory://${subtitle.id}'
+              : subtitle.id;
+          await player.setSubtitleTrack(
+            SubtitleTrack(uri, sub!.lanDoc, sub.lan, uri: true),
+          );
+        }
+      } catch (e) {
+        if (kDebugMode) debugPrint('setSubtitleTrack error: $e');
+        rollbackTargetLocked();
+        return;
+      }
+      if (!isSameVideo() ||
+          !_ownsPlayer ||
+          player != plPlayerController.videoPlayerController) {
+        return;
+      }
+      if (sub != null) _lastSubtitle = sub;
+      if (index >= 0) {
+        vttSubtitlesIndex.value = index;
+      }
+    });
   }
 
   // interactive video
@@ -1126,6 +1230,7 @@ class VideoDetailController extends GetxController
   late bool continuePlayingPart = Pref.continuePlayingPart;
 
   Future<void> _queryPlayInfo() async {
+    final session = _subtitleLock;
     vttSubtitles.clear();
     vttSubtitlesIndex.value = 0;
     if (plPlayerController.showViewPoints) {
@@ -1137,6 +1242,7 @@ class VideoDetailController extends GetxController
       seasonId: seasonId,
       epId: epId,
     );
+    if (isClosed || session != _subtitleLock) return;
     if (res case Success(:final response)) {
       // interactive video
       if (isUgc && graphVersion == null) {
@@ -1180,6 +1286,7 @@ class VideoDetailController extends GetxController
         _setSubtitle(sub);
       } else if (!Accounts.main.isLogin) {
         final res = await DmGrpc.dmView(aid, cid.value);
+        if (isClosed || session != _subtitleLock) return;
         if (res case Success(:final response)) {
           if (DmGrpc.dmViewToSubtitle(response) case final sub?
               when (sub.isNotEmpty)) {
@@ -1193,6 +1300,8 @@ class VideoDetailController extends GetxController
   }
 
   Future<void> _setSubtitle(List<Subtitle> sub) async {
+    final session = _subtitleLock;
+    final prevTarget = _targetSubtitle;
     subtitles.value = sub;
     final idx = switch (Pref.subtitlePreferenceV2) {
       .off => 0,
@@ -1205,6 +1314,8 @@ class VideoDetailController extends GetxController
             ? 1
             : 0,
     };
+    if (isClosed || session != _subtitleLock) return;
+    if (_targetSubtitle != prevTarget) return;
     await setSubtitle(idx);
   }
 
@@ -1253,6 +1364,7 @@ class VideoDetailController extends GetxController
     introScrollCtr = null;
     tabCtr.dispose();
     _nestedScrollController?.dispose();
+    _loadingSubtitles.clear();
     subtitles.clear();
     vttSubtitles.clear();
     _toolbarAnimCtr?.dispose();
@@ -1275,6 +1387,11 @@ class VideoDetailController extends GetxController
     savedDanmaku = null;
 
     // subtitle
+    _subtitleLock = Lock();
+    _subtitleRequestId++;
+    _targetSubtitle = null;
+    _lastSubtitle = null;
+    _loadingSubtitles.clear();
     subtitles.clear();
     vttSubtitlesIndex.value = -1;
     vttSubtitles.clear();

@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io' show exit, Platform;
 import 'dart:math' as math;
 
+import 'package:PiliPlus/common/widgets/flutter/text_field/text_field.dart'
+    show RichTextField;
 import 'package:PiliPlus/pages/common/common_intro_controller.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
@@ -33,6 +35,12 @@ class PlayerFocus extends StatelessWidget {
   final ValueGetter<bool>? canPlay;
   final ValueGetter<bool>? onSkipSegment;
   final VoidCallback? onRefresh;
+
+  static bool get _isEditing {
+    final context = FocusManager.instance.primaryFocus?.context;
+    return context?.findAncestorStateOfType<EditableTextState>() != null ||
+        context?.findAncestorWidgetOfExactType<RichTextField>() != null;
+  }
 
   static bool _shouldHandle(LogicalKeyboardKey logicalKey) {
     return logicalKey == LogicalKeyboardKey.tab ||
@@ -276,6 +284,27 @@ class PlayerFocus extends StatelessWidget {
         }
 
         switch (key) {
+          case LogicalKeyboardKey.keyC:
+            if (!(Platform.isMacOS || Platform.isWindows) ||
+                event.synthesized ||
+                !const SingleActivator(LogicalKeyboardKey.keyC)
+                    .accepts(event, HardwareKeyboard.instance) ||
+                !hasPlayer ||
+                plPlayerController.processing) {
+              return false;
+            }
+            if (_isEditing) {
+              return false;
+            }
+            final video = introController?.videoDetailCtr;
+            if (video == null ||
+                !video.videoState.value ||
+                video.subtitles.isEmpty) {
+              return false;
+            }
+            video.toggleSubtitle();
+            return true;
+
           case LogicalKeyboardKey.keyW:
             if (HardwareKeyboard.instance.isMetaPressed) {
               return true;

@@ -5,8 +5,35 @@ import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager.LayoutParams
 import com.ryanheise.audioservice.AudioServiceActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : AudioServiceActivity() {
+    private var hdrChannel: MethodChannel? = null
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
+        flutterEngine.platformViewsController.registry.registerViewFactory(
+            HdrSurface.VIEW_TYPE, HdrSurface.Factory(messenger)
+        )
+        hdrChannel = MethodChannel(messenger, HdrSurface.VIEW_TYPE).apply {
+            setMethodCallHandler { call, result ->
+                if (call.method == "support") {
+                    result.success(HdrSurface.support(window.decorView.display, call))
+                } else {
+                    result.notImplemented()
+                }
+            }
+        }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        hdrChannel?.setMethodCallHandler(null)
+        hdrChannel = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         if (AndroidHelper.isFoldable) {

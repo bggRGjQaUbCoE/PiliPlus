@@ -75,6 +75,8 @@ class _PlDanmakuState extends State<PlDanmaku> {
       );
     }
     if (widget.cid != oldWidget.cid) {
+      latestAddedPosition = -1;
+      _controller?.clear();
       _plDanmakuController.reset(widget.cid);
     }
   }

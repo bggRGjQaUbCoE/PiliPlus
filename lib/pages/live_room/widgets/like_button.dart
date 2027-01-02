@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:PiliPlus/pages/live_room/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/widgets/triple_widget.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
+import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
-import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:get/get_rx/src/rx_types/rx_types.dart';
 import 'package:get/get_state_manager/src/rx_flutter/rx_obx_widget.dart';
 import 'package:material_ui/material_ui.dart';
@@ -68,7 +68,7 @@ class LiveLikeButtonState extends State<LiveLikeButton>
 
   void _onLongPress() {
     if (!mounted) return;
-    HapticFeedback.lightImpact();
+    feedBack();
     animController.forward().whenComplete(_onLongPressLike);
   }
 

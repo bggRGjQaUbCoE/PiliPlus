@@ -24,13 +24,20 @@ class VideoCardV extends StatelessWidget {
   final BaseRcmdVideoItemModel videoItem;
   final VoidCallback? onRemove;
 
+  /// A token for the currently visible recommendation tab, or null when hidden.
+  final Object? Function()? navigationToken;
+
   const VideoCardV({
     super.key,
     required this.videoItem,
     this.onRemove,
+    this.navigationToken,
   });
 
-  Future<void> onPushDetail() async {
+  Future<void> onPushDetail(BuildContext context) async {
+    if (ModalRoute.isCurrentOf(context) == false) return;
+    final token = navigationToken?.call();
+    if (navigationToken != null && token == null) return;
     switch (videoItem.goto) {
       case 'bangumi':
         PageUtils.viewPgc(epId: videoItem.param!);
@@ -47,6 +54,16 @@ class VideoCardV extends StatelessWidget {
               case final res?) {
             cid = res.cid;
             dimension ??= res.dimension;
+            if (!context.mounted ||
+                !identical(
+                  (context.widget as VideoCardV).videoItem,
+                  videoItem,
+                ) ||
+                ModalRoute.isCurrentOf(context) == false ||
+                (navigationToken != null &&
+                    !identical(token, navigationToken!()))) {
+              return;
+            }
           }
         }
         if (cid != null) {
@@ -87,7 +104,7 @@ class VideoCardV extends StatelessWidget {
       children: [
         Card(
           child: InkWell(
-            onTap: onPushDetail,
+            onTap: () => onPushDetail(context),
             onLongPress: onLongPress,
             onSecondaryTap: PlatformUtils.isMobile ? null : onLongPress,
             borderRadius: const .all(.circular(12)),

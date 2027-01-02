@@ -181,6 +181,7 @@ dependencies:
   webkit_webview_wayland_view: ^0.2.0
   win32: ^6.3.0
   window_manager: ^0.7.2
+  yaml: ^3.1.4
 
 dependency_overrides:
   flutter_inappwebview_android:

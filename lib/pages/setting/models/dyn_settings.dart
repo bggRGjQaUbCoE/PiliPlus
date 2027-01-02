@@ -55,6 +55,13 @@ List<SettingsModel> get dynSettings => [
     defaultVal: false,
     onChanged: (value) => DynamicsDataModel.antiGoodsDyn = value,
   ),
+  SwitchModel(
+    title: '屏蔽投票动态',
+    leading: const Icon(Icons.how_to_vote),
+    setKey: SettingBoxKey.antiVoteDyn,
+    defaultVal: false,
+    onChanged: (value) => DynamicsDataModel.antiVoteDyn = value,
+  ),
   const SwitchModel(
     title: '动态/专栏详情页展示底部操作栏',
     leading: Icon(Icons.more_horiz),

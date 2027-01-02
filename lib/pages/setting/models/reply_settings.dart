@@ -70,6 +70,13 @@ List<SettingsModel> get replySettings => [
     defaultVal: false,
     onChanged: (value) => ReplyGrpc.antiGoodsReply = value,
   ),
+  SwitchModel(
+    title: '屏蔽投票评论',
+    leading: const Icon(Icons.how_to_vote),
+    setKey: SettingBoxKey.antiVoteReply,
+    defaultVal: false,
+    onChanged: (value) => ReplyGrpc.antiVoteReply = value,
+  ),
   const NormalModel(
     title: '屏蔽评论@数量',
     getSubtitle: _replyAtBlockSubtitle,

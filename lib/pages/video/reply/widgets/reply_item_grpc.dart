@@ -291,7 +291,7 @@ class ReplyItemGrpc extends StatelessWidget {
 
       final replyControl = replyItem.replyControl;
 
-      vote = replyControl.hasVoteOption()
+      vote = !Pref.hideVote && replyControl.hasVoteOption()
           ? _buildVoteOption(colorScheme, replyControl.voteOption)
           : null;
 
@@ -943,15 +943,17 @@ class ReplyItemGrpc extends StatelessWidget {
             ),
           );
         } else if (_voteRegExp.hasMatch(matchStr)) {
-          spanChildren.add(
-            TextSpan(
-              text: '投票: ${content.vote.title}',
-              style: TextStyle(color: colorScheme.primary),
-              recognizer: NoDeadlineTapGestureRecognizer()
-                ..onTap = () =>
-                    showVoteDialog(context, content.vote.id.toInt()),
-            ),
-          );
+          if (!Pref.hideVote) {
+            spanChildren.add(
+              TextSpan(
+                text: '投票: ${content.vote.title}',
+                style: TextStyle(color: colorScheme.primary),
+                recognizer: NoDeadlineTapGestureRecognizer()
+                  ..onTap = () =>
+                      showVoteDialog(context, content.vote.id.toInt()),
+              ),
+            );
+          }
         } else if (_timeRegExp.hasMatch(matchStr)) {
           matchStr = matchStr.replaceAll('：', ':');
           bool isValid = false;

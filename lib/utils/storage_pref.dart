@@ -536,6 +536,15 @@ abstract final class Pref {
   static bool get antiGoodsReply =>
       _setting.get(SettingBoxKey.antiGoodsReply, defaultValue: false);
 
+  static bool get antiVoteDyn =>
+      _setting.get(SettingBoxKey.antiVoteDyn, defaultValue: false);
+
+  static bool get antiVoteReply =>
+      _setting.get(SettingBoxKey.antiVoteReply, defaultValue: false);
+
+  static bool get hideVote =>
+      _setting.get(SettingBoxKey.hideVote, defaultValue: false);
+
   static bool get expandDynLivePanel =>
       _setting.get(SettingBoxKey.expandDynLivePanel, defaultValue: false);
 

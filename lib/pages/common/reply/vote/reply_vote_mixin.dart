@@ -2,6 +2,7 @@ import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
     show MainListReply, VoteCard, ReplyInfo;
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/pages/common/common_list_controller.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
 
 mixin ReplyVoteMixin on CommonListController<MainListReply, ReplyInfo> {
   VoteCard? voteCard;
@@ -10,7 +11,7 @@ mixin ReplyVoteMixin on CommonListController<MainListReply, ReplyInfo> {
   bool customHandleResponse(bool isRefresh, Success<MainListReply> response) {
     if (isRefresh) {
       final res = response.response;
-      if (res.hasVoteCard()) {
+      if (!Pref.hideVote && res.hasVoteCard()) {
         voteCard = res.voteCard;
       }
     }

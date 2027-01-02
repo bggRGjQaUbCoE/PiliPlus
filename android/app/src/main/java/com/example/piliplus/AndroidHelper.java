@@ -5,6 +5,7 @@ import static com.example.piliplus.MediaHelper.getRemoteAction;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.app.PendingIntent;
 import android.app.PictureInPictureParams;
 import android.app.RemoteAction;
@@ -64,6 +65,14 @@ public final class AndroidHelper {
 
     public static int sdkInt() {
         return Build.VERSION.SDK_INT;
+    }
+
+    public static int imageCacheMiB() {
+        ActivityManager manager = getContext().getSystemService(ActivityManager.class);
+        if (manager == null) return 48;
+        if (manager.isLowRamDevice()) return 24;
+        // Heap class is a device tier hint, not a limit on Flutter allocations.
+        return Math.max(32, Math.min(80, manager.getMemoryClass() / 4));
     }
 
     public static void back() {

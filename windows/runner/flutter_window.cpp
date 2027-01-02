@@ -1,6 +1,7 @@
 #include "flutter_window.h"
 
-#include <optional>
+#include <flutter/method_channel.h>
+#include <flutter/standard_method_codec.h>
 
 #include "flutter/generated_plugin_registrant.h"
 
@@ -28,6 +29,26 @@ bool FlutterWindow::OnCreate() {
 
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
+  flutter::MethodChannel<> player_keyboard(
+      flutter_controller_->engine()->messenger(), "piliplus/player_keyboard",
+      &flutter::StandardMethodCodec::GetInstance());
+  player_keyboard.SetMethodCallHandler([this](const auto& call, auto result) {
+    if (call.method_name() != "setActive") {
+      result->NotImplemented();
+      return;
+    }
+    const auto* active = std::get_if<bool>(call.arguments());
+    if (!active) {
+      result->Error("invalid-argument", "Expected a bool.");
+      return;
+    }
+    if (!SetPlayerImeDetached(*active)) {
+      result->Error("ime-context", "Failed to update the window IME context.");
+      return;
+    }
+    result->Success();
+  });
+
   // flutter_controller_->engine()->SetNextFrameCallback([&]() {
   //   this->Show();
   // });
@@ -42,10 +63,35 @@ bool FlutterWindow::OnCreate() {
 
 void FlutterWindow::OnDestroy() {
   if (flutter_controller_) {
+    SetPlayerImeDetached(false);
     flutter_controller_ = nullptr;
   }
 
   Win32Window::OnDestroy();
+}
+
+bool FlutterWindow::SetPlayerImeDetached(bool detached) {
+  if (detached == player_ime_context_.has_value()) {
+    return true;
+  }
+  HWND view = flutter_controller_->view()->GetNativeWindow();
+  if (detached) {
+    // Let Windows deliver shortcut keys while preserving the user's IME mode.
+    HIMC context = ImmGetContext(view);
+    if (context) {
+      ImmReleaseContext(view, context);
+    }
+    if (!ImmAssociateContextEx(view, nullptr, 0)) {
+      return false;
+    }
+    player_ime_context_ = context;
+  } else {
+    if (!ImmAssociateContextEx(view, *player_ime_context_, 0)) {
+      return false;
+    }
+    player_ime_context_.reset();
+  }
+  return true;
 }
 
 LRESULT

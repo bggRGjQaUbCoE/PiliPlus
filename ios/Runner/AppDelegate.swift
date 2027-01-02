@@ -16,5 +16,13 @@ import UIKit
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "PipPlugin") {
       PipPlugin.register(with: registrar)
     }
+    if #available(iOS 26.0, *),
+      let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "GlassTabBar")
+    {
+      registrar.register(
+        GlassTabBarFactory(messenger: registrar.messenger()),
+        withId: GlassTabBarFactory.viewType
+      )
+    }
   }
 }

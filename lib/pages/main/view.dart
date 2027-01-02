@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:PiliPlus/common/style.dart';
@@ -9,11 +10,14 @@ import 'package:PiliPlus/common/widgets/route_aware_mixin.dart';
 import 'package:PiliPlus/models/common/nav_bar_config.dart';
 import 'package:PiliPlus/pages/home/view.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
+import 'package:PiliPlus/pages/main/widgets/duo_status_backdrop.dart';
+import 'package:PiliPlus/pages/main/widgets/ios_glass_navigation_view.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/desktop/tray_controller.dart';
 import 'package:PiliPlus/utils/desktop/window_controller.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
+import 'package:PiliPlus/utils/ios/vertical_bar_edge.dart';
 import 'package:PiliPlus/utils/mobile_observer.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
@@ -35,6 +39,7 @@ class _MainAppState extends PopScopeState<MainApp>
   late EdgeInsets _padding;
   late ColorScheme _colorScheme;
   Brightness? _brightness;
+  StreamSubscription<IOSNavigationLayout>? _navigationLayoutSubscription;
 
   @override
   bool get initCanPop => false;
@@ -43,6 +48,18 @@ class _MainAppState extends PopScopeState<MainApp>
   void initState() {
     super.initState();
     addObserverMobile(this);
+    if (Platform.isIOS) {
+      _navigationLayoutSubscription = IOSNavigationLayout.changes.listen(
+        (layout) => _mainController.iosNavigationLayout.value = layout,
+        onError: (Object error, StackTrace stack) => FlutterError.reportError(
+          FlutterErrorDetails(
+            exception: error,
+            stack: stack,
+            context: ErrorDescription('while observing iOS navigation layout'),
+          ),
+        ),
+      );
+    }
     if (Platform.isMacOS) {
       HardwareKeyboard.instance.addHandler(_handleKeyEvent);
     }
@@ -71,9 +88,7 @@ class _MainAppState extends PopScopeState<MainApp>
         );
       }
     }
-    if (!_mainController.useSideBar) {
-      _mainController.isPortrait = MediaQuery.isPortraitOf(context);
-    }
+    _mainController.isPortrait = MediaQuery.isPortraitOf(context);
   }
 
   @override
@@ -104,6 +119,7 @@ class _MainAppState extends PopScopeState<MainApp>
 
   @override
   void dispose() {
+    _navigationLayoutSubscription?.cancel();
     if (Platform.isMacOS) {
       HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
     }
@@ -210,10 +226,7 @@ class _MainAppState extends PopScopeState<MainApp>
         if (_mainController.barOffset case final barOffset?) {
           return Obx(
             () => FractionalTranslation(
-              translation: Offset(
-                0.0,
-                barOffset.value / Style.topBarHeight,
-              ),
+              translation: Offset(0.0, barOffset.value / Style.topBarHeight),
               child: bottomNav,
             ),
           );
@@ -274,10 +287,7 @@ class _MainAppState extends PopScopeState<MainApp>
                                 )
                               : Text(e.label),
                           icon: _buildIcon(type: e),
-                          selectedIcon: _buildIcon(
-                            type: e,
-                            selected: true,
-                          ),
+                          selectedIcon: _buildIcon(type: e, selected: true),
                         ),
                       )
                       .toList(),
@@ -315,13 +325,28 @@ class _MainAppState extends PopScopeState<MainApp>
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(_buildLayout);
+
+  Widget _buildLayout() {
+    final layout = _mainController.iosNavigationLayout.value;
+    final verticalBar = layout.verticalBar;
+    final placement = _mainController.navigationPlacement;
+    final systemTabs = placement == .verticalGlass || placement == .bottomGlass;
+    final mediaQuery = MediaQuery.of(context);
+    final inlineSearch = placement == .bottomGlass && _mainController.hasHome
+        ? layout.inlineHeaderIn(
+            mediaQuery.size,
+            _padding,
+            height: MainSearchHeader.inlineHeight,
+            minWidth: MainSearchHeader.minInlineWidth,
+          )
+        : null;
     Widget child;
     if (_mainController.mainTabBarView) {
       child = TabBarView(
         controller: _mainController.controller,
         physics: const NeverScrollableScrollPhysics(),
-        scrollDirection: _mainController.useBottomNav ? .horizontal : .vertical,
+        scrollDirection: placement == .sidebar ? .vertical : .horizontal,
         children: _mainController.navigationBars.map((i) => i.page).toList(),
       );
     } else {
@@ -333,9 +358,34 @@ class _MainAppState extends PopScopeState<MainApp>
     }
 
     Widget? sideBar;
+    Widget? systemOverlay;
     Widget? bottomNav;
     final EdgeInsets padding;
-    if (_mainController.useBottomNav) {
+    if (systemTabs) {
+      padding = layout.contentPadding(_padding, mediaQuery.size);
+      systemOverlay = Stack(
+        fit: .expand,
+        children: [
+          if (verticalBar != null)
+            DuoStatusBackdrop(layout: verticalBar)
+          else
+            const SizedBox.shrink(),
+          if (_mainController.navigationBars.length > 1)
+            Obx(
+              () => IOSGlassNavigationView(
+                items: _glassDestinations,
+                hidden:
+                    placement == .bottomGlass &&
+                    (_mainController.showBottomBar?.value == false ||
+                        (_mainController.barOffset?.value ?? 0) >=
+                            Style.topBarHeight),
+                onTap: _onGlassNavigationTap,
+              ),
+            ),
+          if (inlineSearch != null) _inlineHomeSearch(inlineSearch),
+        ],
+      );
+    } else if (_mainController.useBottomNav) {
       bottomNav = _bottomNav;
       if (bottomNav != null) {
         bottomNav = MediaQuery.removePadding(
@@ -363,7 +413,37 @@ class _MainAppState extends PopScopeState<MainApp>
       child: MainLayout(
         sideBar: sideBar,
         bottomNav: bottomNav,
-        body: Padding(padding: padding, child: child),
+        body: Padding(
+          padding: padding,
+          child: MediaQuery(
+            data: systemTabs
+                ? mediaQuery.removeViewPadding(removeTop: true)
+                : mediaQuery,
+            child: DuoHeaderInsets(
+              padding: verticalBar?.headerPadding(_padding) ?? .zero,
+              inlineSearch: inlineSearch != null,
+              child: Column(
+                children: [
+                  if (verticalBar != null)
+                    SizedBox(
+                      height: Style.topBarHeight,
+                      child: Padding(
+                        padding: verticalBar.headerPadding(_padding),
+                        child: MainSearchHeader(
+                          mainController: _mainController,
+                        ),
+                      ),
+                    ),
+                  Expanded(
+                    key: const ValueKey('main-tab-content'),
+                    child: child,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        systemOverlay: systemOverlay,
       ),
     );
 
@@ -384,22 +464,89 @@ class _MainAppState extends PopScopeState<MainApp>
     return child;
   }
 
+  Widget _inlineHomeSearch(Rect rect) => Obx(() {
+    final index = _mainController.selectedIndex.value;
+    if (_mainController.navigationBars[index] != .home) {
+      return const SizedBox.shrink();
+    }
+
+    final home = _mainController.homeController;
+    final offset = home.hideTopBar ? _mainController.barOffset?.value : null;
+    final double opacity;
+    if (offset != null) {
+      opacity = (1 - offset / Style.topBarHeight).clamp(0, 1).toDouble();
+    } else {
+      opacity = home.hideTopBar && home.showTopBar?.value == false ? 0 : 1;
+    }
+    return Positioned.fromRect(
+      rect: rect,
+      child: IgnorePointer(
+        ignoring: opacity == 0,
+        child: AnimatedOpacity(
+          duration: offset == null
+              ? const Duration(milliseconds: 300)
+              : Duration.zero,
+          opacity: opacity,
+          child: MainSearchHeader(
+            mainController: _mainController,
+            inline: true,
+          ),
+        ),
+      ),
+    );
+  });
+
+  List<DuoNavigationItem> get _glassDestinations {
+    final bars = _mainController.navigationBars;
+    final selectedIndex = _mainController.selectedIndex.value;
+    final dynCount = _mainController.dynCount.value;
+    return [
+      for (final (index, type) in bars.indexed)
+        (
+          id: type.name,
+          label: type.label,
+          symbol: switch (type) {
+            .home => selectedIndex == index ? 'house.fill' : 'house',
+            .dynamics =>
+              selectedIndex == index ? 'play.rectangle.fill' : 'play.rectangle',
+            .mine => selectedIndex == index ? 'person.fill' : 'person',
+          },
+          badge: type == .dynamics && dynCount > 0
+              ? switch (_mainController.dynamicBadgeMode) {
+                  .hidden => null,
+                  .point => '',
+                  .number => dynCount > 99 ? '99+' : dynCount.toString(),
+                }
+              : null,
+          selected: selectedIndex == index,
+        ),
+    ];
+  }
+
+  void _onGlassNavigationTap(String id) {
+    final index = _mainController.navigationBars.indexWhere(
+      (bar) => bar.name == id,
+    );
+    if (index < 0) {
+      throw ArgumentError.value(id, 'id', 'Unknown navigation destination');
+    }
+    _mainController.setIndex(index);
+  }
+
   Widget _buildIcon({required NavigationBarType type, bool selected = false}) {
     final icon = selected ? type.selectIcon : type.icon;
     return type == .dynamics
-        ? Obx(
-            () {
-              final dynCount = _mainController.dynCount.value;
-              return Badge(
-                isLabelVisible: dynCount > 0,
-                label: _mainController.dynamicBadgeMode == .number
-                    ? Text(dynCount.toString())
-                    : null,
-                padding: const .symmetric(horizontal: 6),
-                child: icon,
-              );
-            },
-          )
+        ? Obx(() {
+            final dynCount = _mainController.dynCount.value;
+            return Badge(
+              isLabelVisible: dynCount > 0,
+              label: _mainController.dynamicBadgeMode == .number
+                  ? Text(dynCount.toString())
+                  : null,
+              padding: const .symmetric(horizontal: 6),
+              child: icon,
+            );
+          })
         : icon;
   }
 
@@ -411,10 +558,7 @@ class _MainAppState extends PopScopeState<MainApp>
         msgBadge(_mainController),
         IconButton(
           tooltip: '搜索',
-          icon: const Icon(
-            Icons.search_outlined,
-            semanticLabel: '搜索',
-          ),
+          icon: const Icon(Icons.search_outlined, semanticLabel: '搜索'),
           onPressed: () => Get.toNamed('/search'),
         ),
       ],

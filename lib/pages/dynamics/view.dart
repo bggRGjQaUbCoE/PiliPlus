@@ -1,15 +1,16 @@
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/dynamic/dynamics_type.dart';
-import 'package:PiliPlus/models/common/dynamic/up_panel_position.dart';
 import 'package:PiliPlus/models/dynamics/up.dart';
 import 'package:PiliPlus/pages/common/common_page.dart';
 import 'package:PiliPlus/pages/dynamics/controller.dart';
 import 'package:PiliPlus/pages/dynamics/widgets/up_panel.dart';
+import 'package:PiliPlus/pages/dynamics/widgets/up_panel_layout.dart';
 import 'package:PiliPlus/pages/dynamics_create/view.dart';
 import 'package:PiliPlus/pages/dynamics_tab/view.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
+import 'package:PiliPlus/utils/ios/vertical_bar_edge.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart' hide DraggableScrollableSheet;
 
@@ -23,7 +24,6 @@ class DynamicsPage extends StatefulWidget {
 class _DynamicsPageState extends CommonPageState<DynamicsPage>
     with AutomaticKeepAliveClientMixin {
   final _dynamicsController = Get.putOrFind(DynamicsController.new);
-  UpPanelPosition get upPanelPosition => _dynamicsController.upPanelPosition;
   late final MainController _mainController = Get.find<MainController>();
 
   @override
@@ -51,37 +51,49 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
         ),
       );
 
-  Widget upPanelPart(ColorScheme colorScheme) {
-    final isTop = upPanelPosition == .top;
-    final needBg = upPanelPosition.index > 2;
-    return Material(
-      type: needBg ? .canvas : .transparency,
-      color: needBg ? colorScheme.surface : null,
-      child: SizedBox(
-        width: isTop ? null : 64,
-        height: isTop ? 76 : null,
-        child: NotificationListener<ScrollEndNotification>(
-          onNotification: (notification) {
-            final metrics = notification.metrics;
-            if (metrics.pixels >= metrics.maxScrollExtent - 300) {
-              _dynamicsController.onLoadMore();
-            }
-            return false;
-          },
-          child: Obx(
-            () => _buildUpPanel(_dynamicsController.loadingState.value),
+  Widget _upPanel(ColorScheme colorScheme, UpPanelLayout layout) {
+    final color = layout.isDrawer
+        ? colorScheme.surface
+        : layout.readable && !layout.isTop
+        ? colorScheme.surfaceContainerLow
+        : null;
+    return Padding(
+      key: const ValueKey('dynamics-followed-up'),
+      padding: layout.clearance,
+      child: Material(
+        type: color == null ? .transparency : .canvas,
+        color: color,
+        child: SizedBox(
+          width: layout.width,
+          height: layout.height(MediaQuery.textScalerOf(context)),
+          child: NotificationListener<ScrollEndNotification>(
+            onNotification: (notification) {
+              final metrics = notification.metrics;
+              if (metrics.pixels >= metrics.maxScrollExtent - 300) {
+                _dynamicsController.onLoadMore();
+              }
+              return false;
+            },
+            child: Obx(
+              () =>
+                  _buildUpPanel(_dynamicsController.loadingState.value, layout),
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildUpPanel(LoadingState<FollowUpModel> upState) {
+  Widget _buildUpPanel(
+    LoadingState<FollowUpModel> upState,
+    UpPanelLayout layout,
+  ) {
     return switch (upState) {
       Loading() => const SizedBox.shrink(),
       Success(:final response) => UpPanel(
         upData: response,
         dynamicsController: _dynamicsController,
+        layout: layout,
       ),
       Error() => Center(
         child: IconButton(
@@ -115,55 +127,67 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final colorScheme = ColorScheme.of(context);
+    final sideClearance = DuoHeaderInsets.of(context);
+    final isPortrait = MediaQuery.isPortraitOf(context);
+    return Obx(() {
+      final navigation = _mainController.iosNavigationLayout.value;
+      final adaptForDuo =
+          navigation.verticalBar != null ||
+          (navigation.supportsGlassTabs &&
+              navigation.regularWidth &&
+              isPortrait);
+      return LayoutBuilder(
+        builder: (context, constraints) => _buildPage(
+          ColorScheme.of(context),
+          UpPanelLayout.forViewport(
+            preference: _dynamicsController.upPanelPosition,
+            width: constraints.maxWidth,
+            adaptForDuo: adaptForDuo,
+            sideClearance: sideClearance,
+          ),
+        ),
+      );
+    });
+  }
 
+  Widget _buildPage(ColorScheme colorScheme, UpPanelLayout layout) {
     Widget? drawer;
     Widget? endDrawer;
+    Widget? fixedPanel;
 
     Widget? leading;
     Widget actions;
 
-    Widget child = tabBarView(
+    final feed = tabBarView(
       controller: _dynamicsController.tabController,
       children: DynamicsTabType.values
           .map((e) => DynamicsTabPage(dynamicsType: e))
           .toList(),
     );
 
-    switch (upPanelPosition) {
-      case .top:
-        child = Column(
-          children: [
-            upPanelPart(colorScheme),
-            Expanded(child: child),
-          ],
-        );
-        actions = _createDynamicBtn(colorScheme);
-      case .leftFixed:
-        child = Row(
-          children: [
-            upPanelPart(colorScheme),
-            Expanded(child: child),
-          ],
-        );
-        actions = _createDynamicBtn(colorScheme);
-      case .rightFixed:
-        child = Row(
-          children: [
-            Expanded(child: child),
-            upPanelPart(colorScheme),
-          ],
-        );
+    switch (layout.position) {
+      case .top || .leftFixed || .rightFixed:
+        fixedPanel = _upPanel(colorScheme, layout);
         actions = _createDynamicBtn(colorScheme);
       case .leftDrawer:
-        drawer = upPanelPart(colorScheme);
+        drawer = _upPanel(colorScheme, layout);
         actions = _createDynamicBtn(colorScheme);
         leading = const DrawerButton();
       case .rightDrawer:
-        endDrawer = upPanelPart(colorScheme);
+        endDrawer = _upPanel(colorScheme, layout);
         leading = _createDynamicBtn(colorScheme, isRight: false);
         actions = const EndDrawerButton();
     }
+
+    final panelLast = layout.position == .rightFixed;
+    final child = Flex(
+      direction: layout.isTop ? .vertical : .horizontal,
+      children: [
+        if (fixedPanel != null && !panelLast) fixedPanel,
+        Expanded(key: const ValueKey('dynamics-feed'), child: feed),
+        if (fixedPanel != null && panelLast) fixedPanel,
+      ],
+    );
 
     return Scaffold(
       primary: false,
@@ -171,35 +195,38 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
       backgroundColor: Colors.transparent,
       appBar: PreferredSize(
         preferredSize: const .fromHeight(50),
-        child: Row(
-          children: [
-            ?leading,
-            Expanded(
-              child: TabBar(
-                dividerHeight: 0,
-                isScrollable: true,
-                tabAlignment: .start,
-                dividerColor: Colors.transparent,
-                labelColor: colorScheme.primary,
-                indicatorColor: colorScheme.primary,
-                controller: _dynamicsController.tabController,
-                unselectedLabelColor: colorScheme.onSurface,
-                labelStyle:
-                    TabBarTheme.of(context).labelStyle
-                        ?.copyWith(fontSize: 13) ??
-                    const TextStyle(fontSize: 13),
-                tabs: DynamicsTabType.values
-                    .map((e) => Tab(text: e.label))
-                    .toList(),
-                onTap: (index) {
-                  if (!_dynamicsController.tabController.indexIsChanging) {
-                    _dynamicsController.animateToTop();
-                  }
-                },
+        child: Padding(
+          padding: DuoHeaderInsets.of(context),
+          child: Row(
+            children: [
+              ?leading,
+              Expanded(
+                child: TabBar(
+                  dividerHeight: 0,
+                  isScrollable: true,
+                  tabAlignment: .start,
+                  dividerColor: Colors.transparent,
+                  labelColor: colorScheme.primary,
+                  indicatorColor: colorScheme.primary,
+                  controller: _dynamicsController.tabController,
+                  unselectedLabelColor: colorScheme.onSurface,
+                  labelStyle:
+                      TabBarTheme.of(context).labelStyle
+                          ?.copyWith(fontSize: 13) ??
+                      const TextStyle(fontSize: 13),
+                  tabs: DynamicsTabType.values
+                      .map((e) => Tab(text: e.label))
+                      .toList(),
+                  onTap: (index) {
+                    if (!_dynamicsController.tabController.indexIsChanging) {
+                      _dynamicsController.animateToTop();
+                    }
+                  },
+                ),
               ),
-            ),
-            actions,
-          ],
+              actions,
+            ],
+          ),
         ),
       ),
       drawer: drawer,

@@ -19,7 +19,7 @@ import 'package:PiliPlus/common/widgets/slotted_layout_helper.dart';
 import 'package:flutter/rendering.dart' show ChildLayoutHelper;
 import 'package:material_ui/material_ui.dart';
 
-enum MainType { sideBar, bottomNav, body }
+enum MainType { systemOverlay, sideBar, bottomNav, body }
 
 class MainLayout
     extends SlottedMultiChildRenderObjectWidget<MainType, RenderBox> {
@@ -28,17 +28,20 @@ class MainLayout
     required this.sideBar,
     required this.bottomNav,
     required this.body,
+    this.systemOverlay,
   });
 
   final Widget? sideBar;
   final Widget? bottomNav;
   final Widget body;
+  final Widget? systemOverlay;
 
   @override
   Iterable<MainType> get slots => MainType.values;
 
   @override
   Widget? childForSlot(slot) => switch (slot) {
+    .systemOverlay => systemOverlay,
     .sideBar => sideBar,
     .bottomNav => bottomNav,
     .body => body,
@@ -56,6 +59,7 @@ class _RenderMainLayout extends RenderBox
     with
         SlottedContainerRenderObjectMixin<MainType, RenderBox>,
         SlottedLayoutMixin {
+  RenderBox? get systemOverlay => childForSlot(.systemOverlay);
   RenderBox? get sideBar => childForSlot(.sideBar);
   RenderBox? get bottomNav => childForSlot(.bottomNav);
   RenderBox get body => childForSlot(.body)!;
@@ -109,6 +113,10 @@ class _RenderMainLayout extends RenderBox
 
     final body = this.body..layout(bodyConstraints);
     setOffset(body, bodyOffset);
+    if (systemOverlay case final overlay?) {
+      overlay.layout(BoxConstraints.tight(size));
+      setOffset(overlay, .zero);
+    }
   }
 
   @override
@@ -122,5 +130,6 @@ class _RenderMainLayout extends RenderBox
     doPaint(sideBar);
     doPaint(body);
     doPaint(bottomNav);
+    doPaint(systemOverlay);
   }
 }

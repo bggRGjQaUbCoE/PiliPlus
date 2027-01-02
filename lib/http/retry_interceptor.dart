@@ -4,6 +4,11 @@ import 'package:dio/dio.dart';
 import 'package:http2/http2.dart';
 
 class RetryInterceptor extends Interceptor {
+  // 超时时服务端可能已收到请求，不默认重发 POST 等写操作。
+  static bool _canRetry(RequestOptions options) =>
+      options.extra['retryable'] == true ||
+      const {'GET', 'HEAD', 'OPTIONS'}.contains(options.method.toUpperCase());
+
   final Dio _client;
   final int _count;
   final int _delay;
@@ -56,7 +61,8 @@ class RetryInterceptor extends Interceptor {
         case DioExceptionType.connectionTimeout:
         case DioExceptionType.sendTimeout:
         case DioExceptionType.unknown:
-          if ((err.requestOptions.extra['_rt'] ??= 0) < _count &&
+          if (_canRetry(err.requestOptions) &&
+              (err.requestOptions.extra['_rt'] ??= 0) < _count &&
               err.error
                   is! TransportConnectionException // 网络中断, 此时请求可能已经被服务器所接收
                   ) {

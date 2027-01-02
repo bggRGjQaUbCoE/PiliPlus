@@ -1296,6 +1296,6 @@ extension on PlayRepeat {
     .listOrder => Icons.keyboard_double_arrow_right_rounded,
     .singleCycle => Icons.play_circle_outline_rounded,
     .listCycle => Icons.sync_rounded,
-    .autoPlayRelated => throw UnimplementedError(),
+    .autoPlayRelated || .partsOnly => throw UnimplementedError(),
   };
 }

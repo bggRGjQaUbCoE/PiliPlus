@@ -68,6 +68,9 @@ abstract class CommonIntroController extends GetxController
   bool prevPlay();
   bool nextPlay();
 
+  /// 仅连播当前视频的分 P，不切换到其他视频或剧集。
+  bool nextPart() => false;
+
   void actionShareVideo(BuildContext context);
 
   void onChangeEpisode(BaseEpisodeItem episode);

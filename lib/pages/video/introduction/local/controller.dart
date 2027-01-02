@@ -4,6 +4,7 @@ import 'package:PiliPlus/models_new/video/video_detail/stat_detail.dart';
 import 'package:PiliPlus/pages/common/common_intro_controller.dart';
 import 'package:PiliPlus/pages/download/download/controller.dart';
 import 'package:PiliPlus/services/service_locator.dart';
+import 'package:PiliPlus/utils/extension/iterable_ext.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/scroll_offset_helper.dart';
 import 'package:extended_nested_scroll_view/extended_nested_scroll_view.dart'
@@ -65,6 +66,15 @@ class LocalIntroController extends CommonIntroController {
 
   final index = (-1).obs;
   late final RxList<BiliDownloadEntryInfo> list;
+
+  @override
+  bool nextPart() {
+    final nextIndex = index.rawValue + 1;
+    final next = list.getOrNull(nextIndex);
+    if (next == null || next.avid != aid) return false;
+    playIndex(nextIndex, entry: next);
+    return true;
+  }
 
   @override
   bool nextPlay({bool manual = true}) {

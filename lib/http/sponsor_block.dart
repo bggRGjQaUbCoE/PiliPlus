@@ -78,18 +78,37 @@ abstract final class SponsorBlock {
   static Future<LoadingState<List<SegmentItemModel>>> getSkipSegments({
     required String bvid,
     required int cid,
-  }) async {
-    final res = await _get(
-      SponsorBlockApi.skipSegments,
-      queryParameters: {'videoID': bvid, 'cid': cid},
+  }) {
+    final server = _blockServer;
+    return loadSegments(
+      cid,
+      (withCid) => Request().get(
+        '$server/api/${SponsorBlockApi.skipSegments}',
+        queryParameters: {'videoID': bvid, if (withCid) 'cid': cid},
+        options: _options,
+      ),
     );
+  }
 
-    if (res.statusCode == 200) {
-      if (res.data case final List list) {
-        return Success(list.map((i) => SegmentItemModel.fromJson(i)).toList());
+  static Future<LoadingState<List<SegmentItemModel>>> loadSegments(
+    int cid,
+    Future<Response> Function(bool withCid) request,
+  ) async {
+    final first = await request(true);
+    // Some mirrors only cache the whole BV. Retry once on server errors.
+    final status = first.statusCode ?? 0;
+    final fallback = status >= 500 && status < 600;
+    final res = fallback ? await request(false) : first;
+    if (res.statusCode == 200 && res.data is List) {
+      final segments = <SegmentItemModel>[];
+      for (final item in (res.data as List).whereType<Map<String, dynamic>>()) {
+        final part = item['cid']?.toString();
+        if (part == null ? fallback : part != '$cid') continue;
+        segments.add(SegmentItemModel.fromJson({...item, 'cid': part}));
       }
+      return Success(segments);
     }
-    return _getErrMsg(res);
+    return _getErrMsg(first);
   }
 
   static Future<LoadingState<void>> voteOnSponsorTime({

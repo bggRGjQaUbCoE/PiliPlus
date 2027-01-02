@@ -652,19 +652,10 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
 
   @override
   bool nextPart() {
-    final pages = videoDetail.value.pages;
-    if (pages == null || pages.length < 2) return false;
-
-    final currentCid = cid.rawValue;
-    final current = pages.indexWhere((part) => part.cid == currentCid);
-    if (current == -1) return false;
-
-    final next = pages.indexWhere(
-      (part) => part.cid != null && part.cid != currentCid,
-      current + 1,
-    );
-    if (next == -1) return false;
-
+    final pages = videoDetail.rawValue.pages;
+    if (pages == null) return false;
+    final next = partIndex + 1;
+    if (next < 0 || next >= pages.length) return false;
     onChangeEpisode(pages[next]);
     return true;
   }

@@ -6,7 +6,7 @@ enum PlayRepeat implements EnumWithLabel {
   singleCycle('单个循环'),
   listCycle('列表循环'),
   autoPlayRelated('自动连播'),
-  partsOnly('传统连播模式'),
+  partsOnly('分 P 顺序播放'),
   ;
 
   @override

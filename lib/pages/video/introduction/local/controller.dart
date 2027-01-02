@@ -4,6 +4,7 @@ import 'package:PiliPlus/models_new/video/video_detail/stat_detail.dart';
 import 'package:PiliPlus/pages/common/common_intro_controller.dart';
 import 'package:PiliPlus/pages/download/download/controller.dart';
 import 'package:PiliPlus/services/service_locator.dart';
+import 'package:PiliPlus/utils/extension/iterable_ext.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/scroll_offset_helper.dart';
 import 'package:extended_nested_scroll_view/extended_nested_scroll_view.dart'
@@ -68,17 +69,10 @@ class LocalIntroController extends CommonIntroController {
 
   @override
   bool nextPart() {
-    final current = index.value;
-    if (current < 0 || current + 1 >= list.length) return false;
-
-    final entry = list[current];
-    final next = list[current + 1];
-    if (entry.pageData == null ||
-        next.pageData == null ||
-        entry.avid != next.avid) {
-      return false;
-    }
-    playIndex(current + 1);
+    final nextIndex = index.rawValue + 1;
+    final next = list.getOrNull(nextIndex);
+    if (next == null || next.avid != aid) return false;
+    playIndex(nextIndex, entry: next);
     return true;
   }
 

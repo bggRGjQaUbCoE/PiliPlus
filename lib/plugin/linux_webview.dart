@@ -1,8 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:webview_all_linux/webview_all_linux.dart';
-import 'package:webview_platform_interface/webview_platform_interface.dart';
+import 'package:webkit_webview/webkit_webview.dart';
 
 /// App callbacks and initialization for the Linux WebView plugin.
 class LinuxWebview extends StatefulWidget {
@@ -10,15 +9,14 @@ class LinuxWebview extends StatefulWidget {
   final String? initialHtml;
   final String? userAgent;
   final bool incognito;
-  final List<WebViewUserScript> userScripts;
-  final ValueChanged<LinuxWebViewController>? onWebViewCreated;
+  final List<WebkitUserScript> userScripts;
+  final ValueChanged<WebkitEmbeddedWebview>? onWebViewCreated;
   final ValueChanged<String>? onUrlChanged;
   final ValueChanged<double>? onProgress;
   final ValueChanged<String>? onTitleChanged;
   final ValueChanged<String>? onWebMessageReceived;
-  final FutureOr<NavigationDecision> Function(NavigationRequest request)?
+  final FutureOr<bool> Function(WebkitNavigationRequest request)?
   onNavigationRequest;
-  final void Function(String url, String error)? onLoadFailed;
 
   const LinuxWebview({
     super.key,
@@ -33,7 +31,6 @@ class LinuxWebview extends StatefulWidget {
     this.onTitleChanged,
     this.onWebMessageReceived,
     this.onNavigationRequest,
-    this.onLoadFailed,
   });
 
   @override
@@ -41,7 +38,11 @@ class LinuxWebview extends StatefulWidget {
 }
 
 class _LinuxWebviewState extends State<LinuxWebview> {
-  LinuxWebViewController? _controller;
+  WebkitEmbeddedWebview? _webview;
+  VoidCallback? _urlListener;
+  VoidCallback? _titleListener;
+  VoidCallback? _progressListener;
+  WebkitMessageCallback? _messageCallback;
   bool _ready = false;
   Object? _error;
 
@@ -53,84 +54,76 @@ class _LinuxWebviewState extends State<LinuxWebview> {
 
   Future<void> _initialize() async {
     try {
-      final controller = LinuxWebViewController(
-        LinuxWebViewControllerCreationParams(incognito: widget.incognito),
-      );
-      _controller = controller;
-      await controller.prepareSession();
-      if (!mounted) return;
-      final delegate = LinuxNavigationDelegate(
-        const LinuxNavigationDelegateCreationParams(),
-      );
-      await delegate.setOnNavigationRequest((request) {
-        if (!mounted) return NavigationDecision.prevent;
-        return widget.onNavigationRequest?.call(request) ??
-            NavigationDecision.navigate;
-      });
-      await delegate.setOnUrlChange((change) {
-        if (mounted && change.url != null) {
-          widget.onUrlChanged?.call(change.url!);
-        }
-      });
-      await delegate.setOnTitleChange((title) {
-        if (mounted) widget.onTitleChanged?.call(title);
-      });
-      await delegate.setOnProgress((progress) {
-        if (mounted) widget.onProgress?.call(progress / 100);
-      });
-      await delegate.setOnPageFinished((url) {
-        if (mounted) widget.onProgress?.call(1);
-      });
-      await delegate.setOnWebResourceError((error) {
-        if (mounted && error.isForMainFrame != false) {
-          widget.onProgress?.call(1);
-          widget.onLoadFailed?.call(
-            error.url ?? widget.initialUrl ?? '',
-            error.description,
-          );
-        }
-      });
-      await controller.setPlatformNavigationDelegate(delegate);
-      await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
-      await controller.setUserAgent(widget.userAgent);
-      await controller.addJavaScriptChannel(
-        JavaScriptChannelParams(
-          name: 'PiliPlus',
-          onMessageReceived: (message) {
-            if (mounted) {
-              widget.onWebMessageReceived?.call(message.message);
-            }
-          },
+      final webview = await WebkitWindow.createEmbedded(
+        configuration: WebkitConfiguration(
+          userAgent: widget.userAgent,
+          incognito: widget.incognito,
+          userScripts: widget.userScripts,
         ),
       );
-      for (final script in widget.userScripts) {
-        await controller.addUserScript(script);
+      if (!mounted) {
+        webview.close();
+        return;
       }
-      if (!mounted) return;
-      widget.onWebViewCreated?.call(controller);
+      _webview = webview;
+      if (widget.onNavigationRequest case final onNavigationRequest?) {
+        webview.setOnNavigationRequestCallback((request) {
+          if (!mounted) return false;
+          return onNavigationRequest(request);
+        });
+      }
+      _urlListener = () {
+        if (mounted) {
+          if (webview.url.value case final url?) {
+            widget.onUrlChanged?.call(url);
+          }
+        }
+      };
+      _titleListener = () {
+        if (mounted) widget.onTitleChanged?.call(webview.title.value);
+      };
+      _progressListener = () {
+        if (mounted) widget.onProgress?.call(webview.progress.value);
+      };
+      _messageCallback = (message) {
+        if (mounted) widget.onWebMessageReceived?.call(message);
+      };
+      webview.url.addListener(_urlListener!);
+      webview.title.addListener(_titleListener!);
+      webview.progress.addListener(_progressListener!);
+      webview.addOnWebMessageReceivedCallback(_messageCallback!);
+      widget.onWebViewCreated?.call(webview);
       if (!mounted) return;
       setState(() => _ready = true);
       if (widget.initialHtml case final html?) {
-        await controller.loadHtmlString(html);
+        webview.loadHtml(html);
       } else if (widget.initialUrl case final url?) {
-        await controller.loadRequest(LoadRequestParams(uri: Uri.parse(url)));
+        webview.launch(url);
       }
     } catch (error) {
       if (!mounted) return;
       debugPrint('LinuxWebview initialization failed: $error');
       setState(() => _error = error);
-      widget.onLoadFailed?.call(widget.initialUrl ?? '', error.toString());
     }
   }
 
   @override
   void dispose() {
-    if (_controller case final controller?) {
-      unawaited(
-        controller.dispose().catchError((Object error) {
-          debugPrint('LinuxWebview.close failed: $error');
-        }),
-      );
+    if (_webview case final webview?) {
+      if (_urlListener case final listener?) {
+        webview.url.removeListener(listener);
+      }
+      if (_titleListener case final listener?) {
+        webview.title.removeListener(listener);
+      }
+      if (_progressListener case final listener?) {
+        webview.progress.removeListener(listener);
+      }
+      if (_messageCallback case final callback?) {
+        webview.removeOnWebMessageReceivedCallback(callback);
+      }
+      webview.setOnNavigationRequestCallback(null);
+      webview.close();
     }
     super.dispose();
   }
@@ -143,8 +136,6 @@ class _LinuxWebviewState extends State<LinuxWebview> {
     if (!_ready) {
       return const Center(child: CircularProgressIndicator());
     }
-    return LinuxWebViewWidget(
-      LinuxWebViewWidgetCreationParams(controller: _controller!),
-    ).build(context);
+    return WebkitView(webview: _webview!);
   }
 }

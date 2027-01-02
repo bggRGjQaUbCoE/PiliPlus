@@ -177,8 +177,8 @@ dependencies:
     git:
       url: https://github.com/wgh136/webdav_client.git
       ref: main
-  webview_all_linux: ^1.4.9
-  webview_platform_interface: ^1.4.9
+  webkit_webview: ^0.2.0
+  webkit_webview_wayland_view: ^0.2.0
   win32: ^6.3.0
   window_manager: ^0.7.2
 

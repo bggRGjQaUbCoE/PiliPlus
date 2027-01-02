@@ -241,6 +241,7 @@ abstract final class SettingBoxKey {
       dynamicColor = 'dynamicColor',
       customColor = 'customColor',
       displayMode = 'displayMode',
+      matchVideoRefreshRate = 'matchVideoRefreshRate',
       smallCardWidth = 'smallCardWidth',
       recommendCardWidth = 'recommendCardWidth',
       dynamicsWaterfallFlow = 'dynamicsWaterfallFlow',

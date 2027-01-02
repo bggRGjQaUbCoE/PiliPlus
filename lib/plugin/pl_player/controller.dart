@@ -34,6 +34,7 @@ import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/android/android_helper.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
+import 'package:PiliPlus/utils/android/video_refresh.dart';
 import 'package:PiliPlus/utils/asset_utils.dart';
 import 'package:PiliPlus/utils/desktop/window_controller.dart';
 import 'package:PiliPlus/utils/device_utils.dart';
@@ -606,7 +607,55 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
   Box video = GStorage.video;
 
-  bool visible = true;
+  bool _visible = true;
+  bool get visible => _visible;
+  set visible(bool value) {
+    _visible = value;
+    _syncRefresh();
+  }
+
+  StreamSubscription<bool>? _audioMode;
+  Timer? _refreshDelay;
+  bool get _canMatchRefresh =>
+      _playerCount > 0 &&
+      !processing &&
+      dataStatus.value == DataStatus.loaded &&
+      isFullScreen.value &&
+      !isLive &&
+      playerStatus.isPlaying &&
+      !onlyPlayAudio.value &&
+      visible &&
+      VideoRefresh.allowed(
+        enabled:
+            GStorage.setting.get(SettingBoxKey.matchVideoRefreshRate) == true,
+        preference: GStorage.setting.get(SettingBoxKey.displayMode),
+        pip: isPipMode,
+      );
+
+  void _syncRefresh() {
+    if (!Platform.isAndroid) return;
+    _refreshDelay?.cancel();
+    final player = _videoPlayerController;
+    if (player is! NativePlayer || !_canMatchRefresh) {
+      VideoRefresh.update(null);
+      return;
+    }
+    // Wait for stream metadata and avoid switching during a brief gesture.
+    final source = dataSource;
+    _refreshDelay = Timer(const Duration(milliseconds: 750), () {
+      _refreshDelay = null;
+      if (!identical(player, _videoPlayerController) ||
+          !identical(source, dataSource)) {
+        return;
+      }
+      if (!_canMatchRefresh) {
+        VideoRefresh.update(null);
+        return;
+      }
+      final fps = double.tryParse(player.getProperty('container-fps'));
+      VideoRefresh.update(fps == null ? null : fps * playbackSpeed);
+    });
+  }
 
   DeviceOrientation? _orientation;
   late final checkIsAutoRotate = Platform.isAndroid && mode != .gravity;
@@ -660,6 +709,10 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
   // 添加一个私有构造函数
   PlPlayerController._() {
+    if (Platform.isAndroid) {
+      VideoRefresh.bind(_syncRefresh);
+      _audioMode = onlyPlayAudio.listen((_) => _syncRefresh());
+    }
     if (PlatformUtils.isMobile && !DeviceUtils.isChromeOS) {
       _orientationListener = NativeDeviceOrientationPlatform.instance
           .onOrientationChanged(
@@ -735,6 +788,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   }) async {
     try {
       _processing = true;
+      _syncRefresh();
       this.isLive = isLive;
       _videoType = videoType ?? VideoType.ugc;
       this.width = width;
@@ -793,6 +847,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       }
     } finally {
       _processing = false;
+      if (identical(_instance, this)) _syncRefresh();
     }
   }
 
@@ -1051,6 +1106,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       stream.playing.listen((bool playing) {
         if (playing) {
           playerStatus = .playing;
+          _syncRefresh();
           _stopWakeLockTimer();
           _updatePlaybackState();
           WakelockPlus.enable();
@@ -1064,6 +1120,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
           }
         } else {
           playerStatus = .paused;
+          _syncRefresh();
           _startWakeLockTimer();
           _disableAutoEnterPip();
           _updateIOSPip();
@@ -1083,6 +1140,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       stream.completed.listen((bool completed) {
         if (completed) {
           playerStatus = .completed;
+          _syncRefresh();
           _startWakeLockTimer();
 
           for (final element in _statusListeners) {
@@ -1220,7 +1278,10 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     if (speed == _videoPlayerController?.state.rate) return;
 
     await _videoPlayerController?.setRate(speed);
-    if (!isLive) _playbackSpeed.value = speed;
+    if (!isLive) {
+      _playbackSpeed.value = speed;
+      _syncRefresh();
+    }
     _updatePlaybackState();
     if (danmakuController != null) {
       try {
@@ -1493,6 +1554,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
   void _setFullScreen(bool val) {
     isFullScreen.value = val;
+    _syncRefresh();
     updateSubtitleStyle();
   }
 
@@ -1693,6 +1755,12 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     }
 
     _playerCount = 0;
+    if (Platform.isAndroid) {
+      _audioMode?.cancel();
+      _refreshDelay?.cancel();
+      VideoRefresh.bind(null);
+      VideoRefresh.update(null);
+    }
     if (removeSafeArea) {
       showSystemBar();
     }
